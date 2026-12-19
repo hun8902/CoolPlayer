@@ -111,7 +111,7 @@ final class Studio {
         "Cool Player Studio",
         parts(
             "보관함 탐색|여러 곡 선택 · 현재 화면|재생목록 관리|현재 대기열 저장|북마크|재생 · 기록 설정|자동 백업|사운드 스튜디오|스마트 셔플|목록 일괄"
-                + " 추출|화면 꾸미기|Mac 파일 교환|네트워크 음악|Mac 무선 연결"),
+                + " 추출|화면 꾸미기|Mac 파일 교환|네트워크 음악|Mac 무선 연결|스마트 목록 · 라디오 · 리포트"),
         i -> {
           switch (i) {
             case 0:
@@ -134,6 +134,9 @@ final class Studio {
               break;
             case 7:
               new SoundLab(this).show();
+              break;
+            case 14:
+              new Discovery(this).show();
               break;
             case 13:
               new Bridge(this).pair();
@@ -368,6 +371,7 @@ final class Studio {
   }
 
   static String compact(String s) {
+    if (s == null) return "";
     StringBuilder b = new StringBuilder();
     for (int i = 0; i < s.length(); i++)
       if (!Character.isWhitespace(s.charAt(i))) b.append(Character.toLowerCase(s.charAt(i)));

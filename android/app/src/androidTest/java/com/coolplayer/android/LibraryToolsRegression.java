@@ -124,6 +124,15 @@ public final class LibraryToolsRegression extends Instrumentation {
                 .size()
             == 1,
         "same server only");
+    check(Discovery.cell("=1+1").equals("\"'=1+1\""), "spreadsheet value escaped");
+    Listening.Row row = new Listening.Row();
+    row.bpm = 110;
+    row.last = 0;
+    song.rating = 3;
+    String[] rule = {"mix", "b", "", "", "", "3", "100", "120", "20", "1"};
+    check(Discovery.matches(song, row, rule, 22000), "rule match");
+    row.bpm = 0;
+    check(!Discovery.matches(song, row, rule, 22000), "unknown BPM rejected");
     check(meter.phase < -.99, "negative phase");
     t.next = new ToneProcessor.Settings(new ToneProcessor.Profile(), 0);
     b.rewind();

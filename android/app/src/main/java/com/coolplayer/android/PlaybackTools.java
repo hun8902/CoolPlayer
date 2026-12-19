@@ -167,7 +167,12 @@ final class PlaybackTools implements Player.Listener {
         settings.getBoolean("advancedEq", false)
             ? ToneProcessor.profile(settings, device)
             : new ToneProcessor.Profile();
-    tone.config = SoundLab.profile(settings, t);
+    tone.config =
+        "1".equals(settings.getString("studio.sound.off", ""))
+            ? ""
+            : settings.getString(
+                "studio.route." + device + "." + Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
+                SoundLab.profile(settings, t));
     tone.next = new ToneProcessor.Settings(profile, Signal.gain(owner, t));
     boolean skip = settings.getBoolean("skipSilence", false);
     if (player.getSkipSilenceEnabled() != skip) player.setSkipSilenceEnabled(skip);

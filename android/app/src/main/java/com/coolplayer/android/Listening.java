@@ -151,6 +151,10 @@ final class Listening {
   }
 
   static Report read(Context c, List<Library.Track> songs, long now) {
+    return read(c, songs, now, 0, Integer.MAX_VALUE);
+  }
+
+  static Report read(Context c, List<Library.Track> songs, long now, int from, int until) {
     Report report = new Report();
     Calendar date = Calendar.getInstance();
     date.setTimeInMillis(now);
@@ -160,7 +164,11 @@ final class Listening {
     for (Library.Track t : songs)
       for (String old : t.merged.split(",")) if (!old.isEmpty()) aliases.put(old, t.id);
     for (Library.Track t : songs) aliases.remove(t.id);
-    try (Cursor row = database(c).rawQuery("SELECT * FROM daily", null)) {
+    try (Cursor row =
+        database(c)
+            .rawQuery(
+                "SELECT * FROM daily WHERE day BETWEEN ? AND ?",
+                new String[] {"" + from, "" + until})) {
       while (row.moveToNext()) {
         Row r = report.get(aliases.getOrDefault(row.getString(0), row.getString(0)));
         int plays = row.getInt(4), h = row.getInt(2);

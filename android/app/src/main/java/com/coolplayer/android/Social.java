@@ -21,6 +21,7 @@ final class Social {
     NotificationManager manager = c.getSystemService(NotificationManager.class);
     if (p == null
         || p.getCurrentMediaItem() == null
+        || "1".equals(c.getSharedPreferences("settings", 0).getString("studio.private", ""))
         || !"1".equals(c.getSharedPreferences("settings", 0).getString("studio.watch", ""))) {
       manager.cancel(3054);
       return;
@@ -72,7 +73,7 @@ final class Social {
     s.menu(
         "함께 듣기",
         Studio.parts(
-            "워치 알림 제어 "
+            "워치 앱 · 알림 제어 "
                 + (s.on("watch") ? "끄기" : "켜기")
                 + "|투표 목록 만들기|투표 파일 열기 · 응답 저장|응답 취합|득표순 듣기|재생목록 이전 · 내보내기|어두운 위젯 "
                 + (s.on("widgetDark") ? "끄기" : "켜기")),

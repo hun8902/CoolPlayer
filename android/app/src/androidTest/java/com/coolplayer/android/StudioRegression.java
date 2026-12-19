@@ -77,6 +77,30 @@ public final class StudioRegression extends Instrumentation {
             a.play(Arrays.asList(first, second), 0);
           });
       waitUntil("playing", () -> a.player.isPlaying() && a.current() == first);
+      runOnMainSync(
+          () -> {
+            PlaybackService srv = PlaybackService.active();
+            try {
+              s.put("watch", "");
+              check(
+                  WatchCommands.run(a, srv, "next").has("status")
+                      && srv.player.getCurrentMediaItemIndex() == 0,
+                  "watch disabled");
+              s.put("watch", "1");
+              check(
+                  WatchCommands.run(a, srv, "status").getString("title").equals("Cool Player"),
+                  "private title");
+              check(WatchCommands.run(a, srv, "unrecognized").has("status"), "unknown command");
+              WatchCommands.run(a, srv, "toggle");
+              check(!srv.player.getPlayWhenReady(), "remote pause");
+              WatchCommands.run(a, srv, "toggle");
+              check(srv.player.getPlayWhenReady(), "remote play");
+            } catch (Exception e) {
+              throw new AssertionError(e);
+            } finally {
+              s.put("watch", "");
+            }
+          });
       dialog(s::home);
       dialog(() -> s.track(first));
       dialog(s::appearance);

@@ -33,6 +33,7 @@ android {
     } }
 }
 dependencies {
+    implementation 'com.google.android.gms:play-services-wearable:20.0.1'
     implementation files("libs/jump3r-1.0.5.jar")
     implementation 'androidx.core:core:1.17.0'
     implementation 'androidx.car.app:app:1.7.0'

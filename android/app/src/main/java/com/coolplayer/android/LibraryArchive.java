@@ -52,7 +52,8 @@ final class LibraryArchive {
 
   static String kind(String k) {
     if (k.startsWith("offset:")) return "long";
-    if (k.startsWith("studio.route.") || k.equals("studio.stop")) return "";
+    if (k.startsWith("studio.route.") || k.equals("studio.stop") || k.equals("studio.watch"))
+      return "";
     if (k.startsWith("studio.")
         || k.startsWith("tone.")
         || k.startsWith("preset.")

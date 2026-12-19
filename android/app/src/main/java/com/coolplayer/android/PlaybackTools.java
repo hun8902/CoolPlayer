@@ -63,7 +63,10 @@ final class PlaybackTools implements Player.Listener {
       player.setHandleAudioBecomingNoisy(settings.getBoolean(k, true));
     if (closed || player == null) return;
     if ("studio.overlap".equals(k)) overlap.schedule();
-    if ("studio.private".equals(k)) history.sync(player, -1, driving());
+    if ("studio.private".equals(k)) {
+      history.sync(player, -1, driving());
+      Social.watch(owner, player);
+    }
     if ("studio.fade".equals(k)) owner.syncTimer();
     if (k == null
         || k.startsWith("studio.sound.")

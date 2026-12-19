@@ -429,12 +429,19 @@ public class MainActivity extends Activity {
                 && (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                     == Configuration.UI_MODE_NIGHT_YES;
     if (now && (fullLyrics || compactLandscapePlayer())) dark = true;
+    if (studio.on("black")) dark = true;
     darkTheme = dark;
     bg = Color.parseColor(dark ? "#15181E" : "#FAFBFD");
     card = Color.parseColor(dark ? "#232831" : "#EEF2F7");
     ink = Color.parseColor(dark ? "#F2F4F8" : "#202633");
     muted = Color.parseColor(dark ? "#A3ADBD" : "#758094");
     accent = Color.parseColor(dark ? "#BDCAE9" : "#526FA7");
+    if (studio.on("black")) {
+      bg = Color.BLACK;
+      card = Color.rgb(23, 23, 24);
+    }
+    String custom = studio.get("accent");
+    if (custom.matches("#[A-Fa-f0-9]{6}")) accent = Color.parseColor(custom);
     setTheme(dark ? R.style.DarkTheme : R.style.AppTheme);
     // The compatibility controller preserves edge-to-edge layout flags on older devices.
     View decor = getWindow().getDecorView();
@@ -754,7 +761,12 @@ public class MainActivity extends Activity {
         && current() != null
         && current().video) {
       LinearLayout pip = column();
-      setContentView(pip);
+      if (screenHost == null) {
+        screenHost = new FrameLayout(this);
+        setContentView(screenHost);
+      }
+      screenHost.removeAllViews();
+      screenHost.addView(pip, new FrameLayout.LayoutParams(-1, -1));
       media.display(pip);
       return;
     }
@@ -791,7 +803,7 @@ public class MainActivity extends Activity {
     root.setBackgroundColor(bg);
     if (now) {
       backdrop = new ArtworkBackdrop(darkTheme, wasNow ? previousBackdrop : null);
-      backdrop.artworkEnabled = fullLyrics || compactLandscapePlayer();
+      backdrop.artworkEnabled = studio.on("artback") || fullLyrics || compactLandscapePlayer();
       root.setBackground(backdrop);
     }
     if (screenHost == null) {
@@ -1699,7 +1711,7 @@ public class MainActivity extends Activity {
     parent.addView(frame, new LinearLayout.LayoutParams(-1, 0, 1));
     nowArt = new ImageView(this);
     nowArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
-    nowArt.setBackground(shape(card, 22));
+    nowArt.setBackground(shape(card, studio.on("disc") ? 450 : 22));
     nowArt.setClipToOutline(true);
     nowArt.setElevation(dp(4));
     FrameLayout.LayoutParams initial = new FrameLayout.LayoutParams(1, 1, Gravity.CENTER);

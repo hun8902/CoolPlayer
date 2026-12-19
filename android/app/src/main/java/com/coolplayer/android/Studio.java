@@ -95,7 +95,7 @@ final class Studio {
         "Cool Player Studio",
         parts(
             "보관함 탐색|여러 곡 선택 · 현재 화면|재생목록 관리|현재 대기열 저장|북마크|재생 · 기록 설정|자동 백업|사운드 스튜디오|스마트 셔플|목록 일괄"
-                + " 추출"),
+                + " 추출|화면 꾸미기"),
         i -> {
           switch (i) {
             case 0:
@@ -119,6 +119,9 @@ final class Studio {
             case 7:
               new SoundLab(this).show();
               break;
+            case 10:
+              appearance();
+              break;
             case 9:
               Concert.batch(this);
               break;
@@ -130,6 +133,54 @@ final class Studio {
               break;
           }
         });
+  }
+
+  void appearance() {
+    LinearLayout box = a.column();
+    toggle(box, "OLED 블랙", "black");
+    toggle(box, "표지 색상으로 배경 꾸미기", "artback");
+    toggle(box, "원형 앨범 표지", "disc");
+    box.addView(
+        a.button(
+            "강조색",
+            () ->
+                menu(
+                    "강조색",
+                    parts("기본|민트|바이올렛|코랄|골드|직접 입력"),
+                    i -> {
+                      if (i == 5)
+                        a.prompt(
+                            "HEX 색상 #RRGGBB",
+                            get("accent"),
+                            v -> {
+                              if (v.matches("#[A-Fa-f0-9]{6}")) {
+                                put("accent", v);
+                                a.render();
+                              } else a.toast("색상 형식을 확인하세요");
+                            });
+                      else {
+                        put(
+                            "accent",
+                            new String[] {"", "#149B81", "#9969DD", "#DC6852", "#BB862C"}[i]);
+                        a.render();
+                      }
+                    })));
+    box.addView(
+        a.button(
+            "꾸미기 초기화",
+            () -> {
+              for (String k : parts("black|artback|disc|accent")) put(k, "");
+              a.render();
+              a.toast("초기화했습니다");
+            }));
+    TestPurchases.add(this, box);
+    SheetDialog dialog =
+        new SheetDialog.Builder(a)
+            .setTitle("화면 꾸미기")
+            .setView(box)
+            .setPositiveButton("완료", null)
+            .show();
+    dialog.setOnDismissListener(d -> a.render());
   }
 
   void track(Track t) {

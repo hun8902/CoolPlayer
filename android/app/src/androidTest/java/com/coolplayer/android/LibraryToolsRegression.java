@@ -117,6 +117,12 @@ public final class LibraryToolsRegression extends Instrumentation {
       LibraryStore store = LibraryStore.get(c);
       Library editor = store.editing();
       check(store.failure == null, "existing catalog");
+      SharedPreferences testStore = c.getSharedPreferences("qa_store", 0);
+      TestPurchases.simulate(testStore, 0);
+      TestPurchases.simulate(testStore, 2);
+      check(TestPurchases.simulate(testStore, 5).equals("구매 복원됨"), "simulated restore");
+      TestPurchases.simulate(testStore, 4);
+      check(TestPurchases.simulate(testStore, 5).equals("복원할 구매 없음"), "simulated refund");
       Library lib = Library.empty(c);
       FixtureProvider.entry = "A.mp3";
       check(scan(lib).added == 1, "SAF add");

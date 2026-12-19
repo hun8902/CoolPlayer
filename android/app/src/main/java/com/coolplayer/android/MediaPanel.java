@@ -29,7 +29,7 @@ final class MediaPanel {
   }
 
   void detach() {
-    PlaybackService s = PlaybackService.active;
+    PlaybackService s = PlaybackService.active();
     if (s != null && screen != null && s.surface == screen) s.video(null);
     if (resize != null && a.player != null) a.player.removeListener(resize);
     screen = null;
@@ -68,7 +68,7 @@ final class MediaPanel {
     a.player.addListener(resize);
     view.post(
         () -> {
-          PlaybackService s = PlaybackService.active;
+          PlaybackService s = PlaybackService.active();
           if (screen == view
               && s != null
               && a.visibleScreen

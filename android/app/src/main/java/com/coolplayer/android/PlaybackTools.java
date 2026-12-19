@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.*;
 @androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 final class PlaybackTools implements Player.Listener {
   final PlaybackService owner;
+  final PlaybackContinuity continuity;
   final ToneProcessor tone = new ToneProcessor();
   final Listening history;
   final SharedPreferences settings;
@@ -57,6 +58,8 @@ final class PlaybackTools implements Player.Listener {
   final SharedPreferences.OnSharedPreferenceChangeListener changed = this::changed;
 
   void changed(SharedPreferences prefs, String k) {
+    if (!closed && player != null && "pauseDisconnect".equals(k))
+      player.setHandleAudioBecomingNoisy(settings.getBoolean(k, true));
     if (closed || player == null) return;
     if (k == null
         || k.startsWith("tone.")
@@ -73,6 +76,7 @@ final class PlaybackTools implements Player.Listener {
 
   PlaybackTools(PlaybackService service) {
     owner = service;
+    continuity = new PlaybackContinuity(this);
     settings = service.getSharedPreferences("settings", 0);
     car = new CarBluetooth(service);
     projection = new androidx.car.app.connection.CarConnection(service).getType();
@@ -130,14 +134,19 @@ final class PlaybackTools implements Player.Listener {
 
   void attach(ExoPlayer p) {
     player = p;
+    continuity.start();
     player.addListener(this);
     settings.registerOnSharedPreferenceChangeListener(changed);
     car.start(this::vehicleSync);
     projection.observeForever(carChanged);
     AnalysisStore.work.execute(
         () -> {
-          AnalysisStore.open(owner);
-          AnalysisStore.notifyPlayer();
+          try {
+            AnalysisStore.open(owner);
+            AnalysisStore.notifyPlayer();
+          } catch (RuntimeException e) {
+            android.util.Log.w("CoolPlayer", "Analysis cache unavailable", e);
+          }
         });
     update();
   }
@@ -236,6 +245,7 @@ final class PlaybackTools implements Player.Listener {
 
   void shutdown() {
     closed = true;
+    continuity.stop();
     stop.set(true);
 
     handler.removeCallbacksAndMessages(null);

@@ -19,7 +19,8 @@ final class AudioPanel {
   }
 
   PlaybackTools tools() {
-    return PlaybackService.active == null ? null : PlaybackService.active.tools;
+    PlaybackService live = PlaybackService.active();
+    return live == null ? null : live.tools;
   }
 
   void settings(LinearLayout group) {

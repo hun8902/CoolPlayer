@@ -28,7 +28,7 @@ final class QueuePanel {
     if (index < 0 || index >= tracks.size()) return;
     ArrayList<MediaItem> items = new ArrayList<>();
     for (Library.Track t : new ArrayList<>(tracks)) items.add(t.media());
-    host.player.setMediaItems(items, index, 0);
+    host.player.setMediaItems(items, index, PlaybackContinuity.position(host, tracks.get(index)));
     host.player.prepare();
     host.player.play();
   }

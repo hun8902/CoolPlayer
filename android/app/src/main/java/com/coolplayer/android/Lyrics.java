@@ -78,10 +78,16 @@ final class Lyrics {
 
   static final class HttpFailure extends IOException {
     final int status;
-    HttpFailure(int status, String message) { super(message); this.status = status; }
+
+    HttpFailure(int status, String message) {
+      super(message);
+      this.status = status;
+    }
   }
+
   private static final Map<String, Long> nextRequest = new HashMap<>();
   private static final Map<String, Long> blockedUntil = new HashMap<>();
+
   static synchronized String request(String address) throws Exception {
     URL url = new URL(address);
     String host = url.getHost();
@@ -95,16 +101,20 @@ final class Lyrics {
     HttpURLConnection c = (HttpURLConnection) url.openConnection();
     c.setConnectTimeout(8000);
     c.setReadTimeout(12000);
-    c.setRequestProperty("User-Agent", "CoolPlayer/1.6.0 (https://hun8902.github.io/CoolPlayer/)");
+    c.setRequestProperty(
+        "User-Agent",
+        "CoolPlayer/" + BuildConfig.VERSION_NAME + " (https://hun8902.github.io/CoolPlayer/)");
     c.setRequestProperty("Accept", "application/json,text/html");
     try {
       int code = c.getResponseCode();
       if (code == 429 || code == 503) {
         long retry = code == 429 ? 60_000 : 5000;
         String header = c.getHeaderField("Retry-After");
-        if (header != null) try { retry = Math.max(0, Long.parseLong(header.trim()) * 1000); }
-        catch (NumberFormatException ignored) {
+        if (header != null)
           try {
+            retry = Math.max(0, Long.parseLong(header.trim()) * 1000);
+          } catch (NumberFormatException ignored) {
+            try {
               retry =
                   Math.max(
                       0,
@@ -112,9 +122,9 @@ final class Lyrics {
                               .parse(header)
                               .getTime()
                           - System.currentTimeMillis());
+            } catch (Exception ignoredDate) {
             }
-          catch (Exception ignoredDate) { }
-        }
+          }
         blockedUntil.put(host, System.currentTimeMillis() + retry);
       }
       if (code != 200) throw new HttpFailure(code, "가사 서비스 응답 " + code);
@@ -243,18 +253,21 @@ final class Lyrics {
     return Normalizer.normalize(query, Normalizer.Form.NFKC)
         .replaceAll("(?i)요아소비|ヨアソビ", "YOASOBI")
         .replaceAll("요네즈[\\s]*[켄캔]시|米津玄師", "Kenshi Yonezu")
-        .replace("아이묭", "aimyon").replace("아도", "Ado");
+        .replace("아이묭", "aimyon")
+        .replace("아도", "Ado");
   }
 
   private static final Map<String, String> normalForms = new LinkedHashMap<>();
+
   static synchronized String norm(String s) {
     String cached = normalForms.get(s);
     if (cached != null) return cached;
-    String normalized = Normalizer.normalize(international(s), Normalizer.Form.NFKC)
-        .toLowerCase(Locale.ROOT)
-        .replace("십센치", "10cm")
-        .replace("아이유", "iu")
-        .replaceAll("[^\\p{L}\\p{N}]", "");
+    String normalized =
+        Normalizer.normalize(international(s), Normalizer.Form.NFKC)
+            .toLowerCase(Locale.ROOT)
+            .replace("십센치", "10cm")
+            .replace("아이유", "iu")
+            .replaceAll("[^\\p{L}\\p{N}]", "");
     if (normalForms.size() >= 4096) normalForms.clear();
     normalForms.put(s, normalized);
     return normalized;
@@ -265,9 +278,18 @@ final class Lyrics {
     try {
       String title = t.title.replace("\\", " ").replace("\"", " ").trim();
       String artist = international(t.artist).replace("\\", " ").replace("\"", " ").trim();
-      String query = "artist:\"" + artist + "\" AND (recording:\"" + title
-          + "\" OR alias:\"" + title + "\") AND dur:[" + Math.max(0, t.duration - 3000)
-          + " TO " + (t.duration + 3000) + "]";
+      String query =
+          "artist:\""
+              + artist
+              + "\" AND (recording:\""
+              + title
+              + "\" OR alias:\""
+              + title
+              + "\") AND dur:["
+              + Math.max(0, t.duration - 3000)
+              + " TO "
+              + (t.duration + 3000)
+              + "]";
       JSONArray recordings =
           new JSONObject(
                   request(
@@ -282,24 +304,29 @@ final class Lyrics {
             || Math.abs(item.optLong("length", -1) - t.duration) > 3000) continue;
         JSONArray credits = item.optJSONArray("artist-credit");
         boolean artistMatches = false;
-        if (credits != null) for (int j = 0; j < credits.length(); j++) {
-          JSONObject credit = credits.optJSONObject(j);
-          if (credit == null) continue;
-          JSONObject person = credit.optJSONObject("artist");
+        if (credits != null)
+          for (int j = 0; j < credits.length(); j++) {
+            JSONObject credit = credits.optJSONObject(j);
+            if (credit == null) continue;
+            JSONObject person = credit.optJSONObject("artist");
             if (LyricsAuto.sameArtist(credit.optString("name"), t.artist)
                 || (person != null && LyricsAuto.sameArtist(person.optString("name"), t.artist)))
               artistMatches = true;
-        }
+          }
         String candidate = item.optString("title", "").trim();
         if (artistMatches && !candidate.isEmpty()) candidates.add(candidate);
       }
       return candidates.size() == 1 ? candidates.iterator().next() : "";
-    } catch (Exception ignored) { return ""; }
+    } catch (Exception ignored) {
+      return "";
+    }
   }
 
-  static String automatic(android.content.Context context, Library.Track track, boolean refresh) throws Exception {
+  static String automatic(android.content.Context context, Library.Track track, boolean refresh)
+      throws Exception {
     return LyricsAuto.automatic(context, track, refresh, Lyrics::request);
   }
+
   static String automatic(android.content.Context context, Library.Track track) throws Exception {
     return LyricsAuto.automatic(context, track);
   }

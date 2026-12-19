@@ -1778,5 +1778,185 @@
   "MP3 인코더 · Jump3r": [
     "MP3 encoder · Jump3r",
     "MP3エンコーダー · Jump3r"
+  ],
+  "폴더 자동 동기화": [
+    "Automatic folder sync",
+    "フォルダの自動同期"
+  ],
+  "연결 끊긴 파일 찾기": [
+    "Find missing files",
+    "見つからないファイルを探す"
+  ],
+  "M3U · M3U8 가져오기": [
+    "Import M3U / M3U8",
+    "M3U・M3U8を読み込む"
+  ],
+  "M3U · M3U8 내보내기": [
+    "Export M3U / M3U8",
+    "M3U・M3U8を書き出す"
+  ],
+  "백업 및 복원": [
+    "Backup and restore",
+    "バックアップと復元"
+  ],
+  "마지막 변경 취소": [
+    "Undo last change",
+    "直前の変更を取り消す"
+  ],
+  "자동 동기화 폴더 추가": [
+    "Add a folder to sync",
+    "同期するフォルダを追加"
+  ],
+  "지금 동기화": [
+    "Sync now",
+    "今すぐ同期"
+  ],
+  "동기화 폴더": [
+    "Synced folder",
+    "同期フォルダ"
+  ],
+  "권한 다시 선택": [
+    "Grant access again",
+    "アクセス権を再設定"
+  ],
+  "동기화 해제": [
+    "Stop syncing",
+    "同期を停止"
+  ],
+  "재생목록 내보내기": [
+    "Export playlist",
+    "プレイリストを書き出す"
+  ],
+  "다시 연결할 파일": [
+    "Files to relink",
+    "再接続するファイル"
+  ],
+  "파일 다시 연결": [
+    "Relink file",
+    "ファイルを再接続"
+  ],
+  "백업 만들기": [
+    "Create backup",
+    "バックアップを作成"
+  ],
+  "백업 파일에서 복원": [
+    "Restore from file",
+    "ファイルから復元"
+  ],
+  "복원 직전 상태로 돌아가기": [
+    "Undo the last restore",
+    "復元前の状態に戻す"
+  ],
+  "현재 보관함을 교체할까요?": [
+    "Replace the current library?",
+    "現在のライブラリを置き換えますか？"
+  ],
+  "복원": [
+    "Restore",
+    "復元"
+  ],
+  "구간 편집": [
+    "Edit clip",
+    "区間を編集"
+  ],
+  "처음부터 재생": [
+    "Play from the start",
+    "最初から再生"
+  ],
+  "재생 오류": [
+    "Playback error",
+    "再生エラー"
+  ],
+  "저장공간 관리": [
+    "Manage storage",
+    "ストレージを管理"
+  ],
+  "미사용 데이터 정리": [
+    "Clean up unused data",
+    "未使用データを整理"
+  ],
+  "오디오 추출 작업": [
+    "Audio export jobs",
+    "音声抽出の管理"
+  ],
+  "오디오 추출 · 저장": [
+    "Extract and save audio",
+    "音声の抽出と保存"
+  ],
+  "백그라운드로": [
+    "Continue in background",
+    "バックグラウンドで続行"
+  ],
+  "추출 완료 · 저장 대기": [
+    "Audio ready to save",
+    "抽出完了・保存待ち"
+  ],
+  "오디오 추출 다시 시작": [
+    "Restart audio export",
+    "音声抽出を再開"
+  ],
+  "작업 삭제": [
+    "Discard job",
+    "ジョブを削除"
+  ],
+  "저장 위치 선택": [
+    "Choose destination",
+    "保存先を選択"
+  ],
+  "다시 추출": [
+    "Extract again",
+    "再抽出"
+  ],
+  "전체 분석은 충전 중에만": [
+    "Analyze library only while charging",
+    "充電中のみ全曲を解析"
+  ],
+  "분석 일시 정지": [
+    "Pause analysis",
+    "解析を一時停止"
+  ],
+  "전체 분석 시작 · 이어서 분석": [
+    "Start or resume library analysis",
+    "全曲解析を開始・再開"
+  ],
+  "영상과 10분 이상 곡 이어 듣기": [
+    "Resume videos and tracks over 10 minutes",
+    "動画と10分以上の曲を続きから再生"
+  ],
+  "이어폰 분리 시 일시 정지": [
+    "Pause when headphones disconnect",
+    "イヤホンを外すと一時停止"
+  ],
+  "같은 이어폰 2분 내 재연결 시 재생": [
+    "Resume on reconnect within 2 minutes",
+    "同じイヤホンを2分以内に再接続すると再生"
+  ],
+  "파일 내용 일치 · SHA-256": [
+    "Identical files · SHA-256",
+    "同一ファイル・SHA-256"
+  ],
+  "곡명 · 아티스트 · 길이 유사": [
+    "Similar title, artist and duration",
+    "曲名・アーティスト・長さで比較"
+  ],
+  "남길 곡 선택": [
+    "Choose the track to keep",
+    "残す曲を選択"
+  ],
+  "보관함에서 합치기": [
+    "Merge library entries",
+    "ライブラリで統合"
+  ],
+  "보관함만 합치기 · 원본 유지": [
+    "Merge entries and keep files",
+    "元ファイルを残して統合"
+  ],
+  "원본 파일 삭제 선택": [
+    "Choose files to delete",
+    "削除する元ファイルを選択"
+  ],
+  "재생목록, 구간, 가사, 표지, EQ, 설정과 청취 기록을 암호화되지 않은 ZIP에 저장합니다. 원본 음악과 영상은 별도로 복사하고 새 기기에서 폴더 권한을 다시 허용하세요.": [
+    "The unencrypted ZIP contains playlists, clips, lyrics, covers, EQ, settings and listening history. Copy your media separately and grant folder access on the new device.",
+    "暗号化されていないZIPにプレイリスト、区間、歌詞、画像、EQ、設定、再生履歴を保存します。音楽と動画は別途コピーし、新しい端末でフォルダへのアクセスを許可してください。"
   ]
 }

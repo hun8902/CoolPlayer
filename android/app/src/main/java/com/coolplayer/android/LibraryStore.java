@@ -29,6 +29,11 @@ final class LibraryStore {
   private volatile Library view;
   volatile Exception failure;
   private long revision;
+
+  synchronized long nextRevision() {
+    return revision + 1;
+  }
+
   private final Handler main = new Handler(Looper.getMainLooper());
 
   interface Result {
@@ -91,6 +96,8 @@ final class LibraryStore {
         view = read(db);
         revision = 1;
       }
+      if (primary.getParentFile().equals(context.getFilesDir()))
+        LibraryArchive.recover(context, revision);
       if (!marker.exists()) marker.createNewFile();
       context
           .getSharedPreferences("settings", 0)
@@ -319,6 +326,40 @@ final class LibraryStore {
   }
 
   private Library editor;
+  volatile Library undo;
+  boolean skipUndo;
+
+  void irreversible() {
+    undo = null;
+    skipUndo = true;
+  }
+
+  void undo(MainActivity a) {
+    Library before = undo;
+    if (before == null) {
+      a.toast("취소할 변경이 없습니다.");
+      return;
+    }
+    Library now = a.library;
+    for (Library.Track t : before.tracks) {
+      Library.Track live = now.find(t.id);
+      if (live == null) {
+        now.append(t.copy());
+        FolderSync.exclude(context, t, false);
+      }
+    }
+    Map<String, Integer> order = new HashMap<>();
+    for (int i = 0; i < before.tracks.size(); i++) order.put(before.tracks.get(i).id, i);
+    now.tracks.sort(Comparator.comparingInt(t -> order.getOrDefault(t.id, Integer.MAX_VALUE)));
+    now.playlists.clear();
+    for (Map.Entry<String, ArrayList<String>> pair : before.playlists.entrySet())
+      now.playlists.put(pair.getKey(), new ArrayList<>(pair.getValue()));
+    irreversible();
+    now.save();
+    a.playlistFilter = "";
+    a.render();
+    a.toast("마지막 보관함 변경을 취소했습니다.");
+  }
 
   synchronized Library editing() {
     if (editor == null) {
@@ -350,7 +391,13 @@ final class LibraryStore {
       return;
     }
     Library next = single == null ? source.copy() : previous;
+    boolean removed = single == null && previous.tracks.size() > next.tracks.size();
     boolean listsChanged = single == null && !previous.playlists.equals(next.playlists);
+    if (single == null) {
+      if (!skipUndo && (listsChanged || previous.tracks.size() > next.tracks.size()))
+        undo = previous;
+      skipUndo = false;
+    }
     if (single != null) next.replace(single);
     view = next;
     long rev = ++revision;
@@ -379,6 +426,8 @@ final class LibraryStore {
             } catch (Exception e) {
               disableMirror(e);
             }
+          if (removed && primary.getParentFile().equals(context.getFilesDir()))
+            StorageCare.auto(context);
           if (listsChanged) main.post(() -> PlaylistWidget.updateAll(context));
         });
   }

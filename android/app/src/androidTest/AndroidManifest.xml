@@ -5,4 +5,5 @@
     <instrumentation android:name="com.coolplayer.android.LibraryRegression" android:targetPackage="com.coolplayer.android"/>
     <instrumentation android:name="com.coolplayer.android.PlayerRegression" android:targetPackage="com.coolplayer.android"/>
     <instrumentation android:name="com.coolplayer.android.MediaRegression" android:targetPackage="com.coolplayer.android"/>
+    <instrumentation android:name="com.coolplayer.android.LibraryToolsRegression" android:targetPackage="com.coolplayer.android"/>
 </manifest>

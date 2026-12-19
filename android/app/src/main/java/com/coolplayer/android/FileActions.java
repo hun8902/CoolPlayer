@@ -107,6 +107,7 @@ final class FileActions {
                     && target.playlists.getOrDefault(playlist, new ArrayList<>()).isEmpty())
                   target.playlists.remove(playlist);
                 PlaybackService.removeDeleted(removed);
+                LibraryStore.get(app).irreversible();
                 target.save(
                     null,
                     ok -> {
@@ -125,11 +126,97 @@ final class FileActions {
   }
 
   void scanDuplicates() {
+    new SheetDialog.Builder(host)
+        .setTitle("곡 중복 정리")
+        .setItems(new String[] {"파일 내용 일치 · SHA-256", "곡명 · 아티스트 · 길이 유사"}, (d, w) -> scan(w == 0))
+        .show();
+  }
+
+  static String metadata(Library.Track t) {
+    return (t.title.trim() + "\n" + t.artist.trim()).toLowerCase(Locale.ROOT)
+        + "\n"
+        + Math.round(t.duration / 1000.);
+  }
+
+  static void combine(Library lib, Library.Track keep, List<Library.Track> group) {
+    Set<String> remove = new HashSet<>();
+    for (Library.Track t : group) {
+      if (t.id.equals(keep.id)) continue;
+      remove.add(t.id);
+      keep.favorite |= t.favorite;
+      if (keep.art.isEmpty()) keep.art = t.art;
+      if (keep.lyrics.isEmpty()) {
+        keep.lyrics = t.lyrics;
+        keep.lyricUri = t.lyricUri;
+        keep.lyricSearchTitle = t.lyricSearchTitle;
+      }
+    }
+    for (ArrayList<String> list : lib.playlists.values()) {
+      boolean present = list.contains(keep.id);
+      for (ListIterator<String> it = list.listIterator(); it.hasNext(); ) {
+        if (!remove.contains(it.next())) continue;
+        if (present) it.remove();
+        else {
+          it.set(keep.id);
+          present = true;
+        }
+      }
+    }
+    lib.tracks.removeIf(t -> remove.contains(t.id));
+    lib.reindex();
+  }
+
+  void choose(List<Library.Track> group, boolean exact) {
+    String[] labels = new String[group.size()];
+    for (int i = 0; i < labels.length; i++) {
+      Library.Track t = group.get(i);
+      labels[i] =
+          t.title + " · " + t.format + " · " + Library.time(t.duration) + "\n" + Uri.decode(t.uri);
+    }
+    new SheetDialog.Builder(host)
+        .setTitle("남길 곡 선택")
+        .setMessage(exact ? "파일 내용이 같습니다." : "곡 정보가 비슷합니다. 녹음이나 음질이 다를 수 있습니다.")
+        .setItems(
+            labels,
+            (d, w) -> {
+              Library.Track keep = group.get(w);
+              new SheetDialog.Builder(host)
+                  .setTitle(keep.title + " 유지")
+                  .setMessage(
+                      "나머지 항목만 보관함에서 제거합니다. 재생목록과 즐겨찾기는 합치고 빈 가사·표지를 채웁니다. 별도 기록과 다른 편집 내용은 합쳐지지"
+                          + " 않습니다. 원본 파일은 유지됩니다.")
+                  .setNegativeButton("취소", null)
+                  .setPositiveButton(
+                      "보관함에서 합치기",
+                      (dd, ww) -> {
+                        for (Library.Track t : group)
+                          if (host.library.find(t.id) != t) {
+                            host.toast("보관함이 바뀌었습니다. 다시 검색하세요.");
+                            return;
+                          }
+                        Set<String> removed = new HashSet<>();
+                        for (Library.Track t : group)
+                          if (t != keep) {
+                            removed.add(t.id);
+                            FolderSync.exclude(host, t, true);
+                          }
+                        combine(host.library, keep, group);
+                        PlaybackService.removeDeleted(removed);
+                        host.library.save();
+                        host.render();
+                        host.toast("정리했습니다. 설정에서 마지막 변경을 취소할 수 있습니다.");
+                      })
+                  .show();
+            })
+        .show();
+  }
+
+  void scan(boolean exact) {
     android.widget.ProgressBar spinner = new android.widget.ProgressBar(host);
     SheetDialog loading =
         new SheetDialog.Builder(host)
             .setTitle("곡 중복 정리")
-            .setMessage("같은 파일 내용을 가진 곡을 찾고 있습니다. 자동으로 삭제하지 않습니다.")
+            .setMessage(exact ? "같은 파일 내용을 가진 곡을 찾고 있습니다. 자동으로 삭제하지 않습니다." : "곡 정보를 비교하고 있습니다.")
             .setView(spinner)
             .show();
     java.util.concurrent.atomic.AtomicBoolean cancelled =
@@ -145,25 +232,12 @@ final class FileActions {
           for (Library.Track track : snapshot) {
             if (cancelled.get() || host.destroyed) return;
             if (track.clip() || !documents.add(MusicFiles.key(track.uri))) continue;
-            String fileId = MusicFiles.fileId(host.getContentResolver(), Uri.parse(track.uri));
-            if (fileId == null) {
-              unreadable++;
-              continue;
-            }
-            if (!physical.add(fileId)) continue;
-            try (InputStream stream =
-                host.getContentResolver().openInputStream(Uri.parse(track.uri))) {
-              if (stream == null) throw new IOException();
-              java.security.MessageDigest digest =
-                  java.security.MessageDigest.getInstance("SHA-256");
-              byte[] buffer = new byte[65536];
-              int count;
-              while ((count = stream.read(buffer)) != -1) {
-                if (cancelled.get() || host.destroyed) return;
-                digest.update(buffer, 0, count);
-              }
+            String fileId =
+                exact ? MusicFiles.fileId(host.getContentResolver(), Uri.parse(track.uri)) : null;
+            if (fileId != null && !physical.add(fileId)) continue;
+            try {
               String key =
-                  android.util.Base64.encodeToString(digest.digest(), android.util.Base64.NO_WRAP);
+                  exact ? FolderSync.hash(host, Uri.parse(track.uri), cancelled) : metadata(track);
               ArrayList<Library.Track> group = groups.computeIfAbsent(key, k -> new ArrayList<>());
               boolean sameUri = false;
               for (Library.Track existing : group)
@@ -185,7 +259,7 @@ final class FileActions {
                   new SheetDialog.Builder(host)
                       .setTitle("곡 중복 정리")
                       .setMessage(
-                          host.tr("내용이 같은 중복 파일이 없습니다.")
+                          host.tr("일치하는 중복 후보가 없습니다.")
                               + (skipped > 0
                                   ? "\n" + skipped + " " + host.tr("개 파일을 읽지 못했습니다")
                                   : ""))
@@ -197,18 +271,35 @@ final class FileActions {
                   labels[i] = duplicates.get(i).get(0).title + " · " + duplicates.get(i).size();
                 new SheetDialog.Builder(host)
                     .setTitle("곡 중복 정리")
-                    .setMessage("내용이 일치하는 파일만 표시합니다. 그룹을 열어 삭제할 파일을 직접 선택하세요.")
+                    .setMessage(exact ? "동일한 파일을 선택해 정리하세요." : "정보가 비슷한 곡을 직접 확인하세요.")
                     .setNavigationItems(
                         labels,
                         (d, index) -> {
                           ArrayList<Library.Track> group = duplicates.get(index);
+                          if (!exact) {
+                            choose(group, false);
+                            return;
+                          }
                           String[] files = new String[group.size()];
                           for (int i = 0; i < files.length; i++)
                             files[i] = group.get(i).title + "\n" + Uri.decode(group.get(i).uri);
                           new SheetDialog.Builder(host)
-                              .setTitle("삭제할 파일 선택")
+                              .setTitle("중복 파일 정리")
                               .setItems(
-                                  files, (dd, selected) -> confirmDeleteFile(group.get(selected)))
+                                  new String[] {"보관함만 합치기 · 원본 유지", "원본 파일 삭제 선택"},
+                                  (d2, w2) -> {
+                                    if (w2 == 0) {
+                                      choose(group, true);
+                                      return;
+                                    }
+                                    new SheetDialog.Builder(host)
+                                        .setTitle("삭제할 파일 선택")
+                                        .setItems(
+                                            files,
+                                            (dd, selected) ->
+                                                confirmDeleteFile(group.get(selected)))
+                                        .show();
+                                  })
                               .show();
                         })
                     .show();

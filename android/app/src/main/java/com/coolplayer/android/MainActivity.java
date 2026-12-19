@@ -22,6 +22,7 @@ import java.util.concurrent.*;
 
 public class MainActivity extends Activity {
   Library library;
+  final LibraryPanel organizer = new LibraryPanel(this);
   final FileActions files = new FileActions(this);
   final QueuePanel queuePanel = new QueuePanel(this);
   final AudioPanel audioPanel = new AudioPanel(this);
@@ -235,6 +236,8 @@ public class MainActivity extends Activity {
 
   void startUi(Bundle b) {
     StorageCare.auto(this);
+    FolderSync.schedule(this);
+    organizer.sync(false);
     if (b != null) {
       media.video = b.getBoolean("video");
       artworkTrackId = b.getString("artworkTrackId", "");
@@ -290,7 +293,7 @@ public class MainActivity extends Activity {
 
                   @Override
                   public void onPlayerError(PlaybackException e) {
-                    toast("이 음원을 재생하지 못했습니다. 파일 접근 권한 또는 지원 형식을 확인해 주세요.");
+                    TrackDetails.error(MainActivity.this, current(), e);
                   }
 
                   @Override
@@ -323,6 +326,7 @@ public class MainActivity extends Activity {
     super.onStart();
     visibleScreen = true;
     if (library != null) {
+      organizer.sync(false);
       if (now || adapter == null) render();
       else {
         adapter.notifyDataSetChanged();
@@ -1023,7 +1027,7 @@ public class MainActivity extends Activity {
       row.addView(art, new LinearLayout.LayoutParams(dp(52), dp(52)));
       LinearLayout labels = column();
       labels.setPadding(dp(12), 0, dp(4), 0);
-      TextView title = text(t.title, 15, selected ? accent : ink);
+      TextView title = text((t.missing ? "[연결 끊김] " : "") + t.title, 15, selected ? accent : ink);
       title.setMaxLines(1);
       title.setEllipsize(TextUtils.TruncateAt.END);
       labels.addView(title);
@@ -1170,7 +1174,9 @@ public class MainActivity extends Activity {
               new SheetDialog.Builder(this)
                   .setTitle(name)
                   .setItems(
-                      new String[] {"재생목록 열기", "재생목록만 삭제", "음악 파일도 함께 삭제", "없는 가사 한 번에 가져오기"},
+                      new String[] {
+                        "재생목록 열기", "재생목록만 삭제", "음악 파일도 함께 삭제", "없는 가사 한 번에 가져오기", "M3U · M3U8 내보내기"
+                      },
                       (dialog, which) -> {
                         if (which == 0) {
                           playlistFilter = name;
@@ -1179,6 +1185,10 @@ public class MainActivity extends Activity {
                         }
                         if (which == 2) {
                           deletePlaylistFiles(name);
+                          return;
+                        }
+                        if (which == 4) {
+                          organizer.export(name);
                           return;
                         }
                         if (which == 3) {
@@ -1306,17 +1316,37 @@ public class MainActivity extends Activity {
     if (!playlistFilter.isEmpty()) choices.add("이 재생목록에서 제거");
     int mediaIndex = choices.size();
     choices.add(t.video ? "영상 재생 · 곡 분리 · 음원 추출" : "곡 분리 · 음원 추출 · 자동 매칭");
+    int reconnect = choices.size();
+    choices.add("파일 다시 연결");
+    int edit = choices.size();
+    if (t.clip()) choices.add("구간 편집");
+    int restart = choices.size();
+    boolean canRestart = PlaybackContinuity.eligible(this, t);
+    if (canRestart) choices.add("처음부터 재생");
     if (!t.clip()) choices.add("원본 파일 삭제");
     new SheetDialog.Builder(this)
         .setTitle(t.title)
         .setItems(
             choices.toArray(new String[0]),
             (d, w) -> {
+              if (w == reconnect) {
+                organizer.relink(t);
+                return;
+              }
+              if (t.clip() && w == edit) {
+                TrackDetails.edit(this, t);
+                return;
+              }
+              if (w == restart && canRestart) {
+                PlaybackContinuity.save(this, t.id, 0, true);
+                play(Collections.singletonList(t), 0);
+                return;
+              }
               if (w == mediaIndex) {
                 media.menu(t);
                 return;
               }
-              if (w == choices.size() - 1) {
+              if (!t.clip() && w == choices.size() - 1) {
                 confirmDeleteFile(t);
                 return;
               }
@@ -1353,7 +1383,9 @@ public class MainActivity extends Activity {
                       .setPositiveButton(
                           "제거",
                           (dd, ww) -> {
+                            FolderSync.exclude(this, t, true);
                             library.tracks.remove(t);
+                            toast("제거했습니다. 설정에서 마지막 변경을 취소할 수 있습니다.");
                             for (ArrayList<String> ids : library.playlists.values())
                               ids.remove(t.id);
                             if (player != null)
@@ -1429,25 +1461,7 @@ public class MainActivity extends Activity {
   }
 
   void info(Library.Track t) {
-    new SheetDialog.Builder(this)
-        .setTitle(t.title)
-        .setMessage(
-            t.artist
-                + "\n"
-                + t.album
-                + "\n\n"
-                + t.format
-                + " · "
-                + Library.time(t.duration)
-                + (t.sampleRate > 0 ? "\n" + t.sampleRate + " Hz" : "")
-                + (t.bitDepth > 0 ? " · " + t.bitDepth + " bit" : "")
-                + "\n\n"
-                + (t.clip()
-                    ? "원본 구간  " + Chapters.time(t.startMs) + " – " + Chapters.time(t.endMs) + "\n"
-                    : "")
-                + t.uri)
-        .setPositiveButton("닫기", null)
-        .show();
+    TrackDetails.show(this, t);
   }
 
   void renderFullLyrics(Library.Track t) {
@@ -2090,6 +2104,7 @@ public class MainActivity extends Activity {
 
   void handleFile(int request, Intent data) {
     Uri uri = data.getData();
+    if (organizer.result(request, uri, data.getFlags())) return;
     if (request == MediaPanel.SAVE) {
       media.result(uri);
       return;
@@ -2946,6 +2961,7 @@ public class MainActivity extends Activity {
                 .show());
     settingRow(audio, "eq", "앱 이퀄라이저", "", this::showAppEqualizer);
     audioPanel.settings(audio);
+    PlaybackContinuity.settings(this, audio);
     settingRow(
         audio,
         "settings",
@@ -2962,6 +2978,7 @@ public class MainActivity extends Activity {
         () -> carScreenAwake.bluetooth.showPicker());
     LinearLayout libraryGroup = settingsGroup(stack, "보관함과 홈 화면");
     settingRow(libraryGroup, "settings", "저장공간 관리", "", () -> StorageCare.show(this, false));
+    organizer.settings(libraryGroup);
     settingRow(libraryGroup, "add", "음악 가져오기", "", this::importMenu);
     settingRow(libraryGroup, "sort", "곡 중복 정리", "", this::scanDuplicates);
     settingRow(

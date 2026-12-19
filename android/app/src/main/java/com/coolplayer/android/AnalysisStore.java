@@ -66,7 +66,11 @@ final class AnalysisStore {
         return prefix + row.getLong(0) + ":" + row.getLong(1);
     } catch (RuntimeException ignored) {
     }
-    return "";
+    try {
+      return prefix + FolderSync.hash(c, u, new AtomicBoolean());
+    } catch (Exception unavailable) {
+      return "";
+    }
   }
 
   static synchronized void open(Context c) {
@@ -176,7 +180,7 @@ final class AnalysisStore {
     new android.os.Handler(android.os.Looper.getMainLooper())
         .post(
             () -> {
-              PlaybackService s = PlaybackService.active;
+              PlaybackService s = PlaybackService.active();
               if (s != null && s.tools != null) s.tools.refreshSoon();
             });
   }

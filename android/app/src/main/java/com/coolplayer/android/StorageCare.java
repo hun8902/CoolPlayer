@@ -47,6 +47,14 @@ final class StorageCare {
       retain(used, t.uri);
       retain(used, t.lyricUri);
     }
+    Library before = store.undo;
+    if (before != null)
+      for (Library.Track t : before.tracks) {
+        ids.add(t.id);
+        art.add(t.art);
+        retain(used, t.uri);
+        retain(used, t.lyricUri);
+      }
     retain(used, ExportService.state(c).getString("uri", ""));
     used.addAll(c.getSharedPreferences("sync", 0).getStringSet("trees", Collections.emptySet()));
     File pending = ExportService.staged(c);
@@ -90,7 +98,9 @@ final class StorageCare {
         try {
           c.getContentResolver()
               .releasePersistableUriPermission(
-                  u, (grant.isReadPermission() ? 1 : 0) | (grant.isWritePermission() ? 2 : 0));
+                  u,
+                  (grant.isReadPermission() ? Intent.FLAG_GRANT_READ_URI_PERMISSION : 0)
+                      | (grant.isWritePermission() ? Intent.FLAG_GRANT_WRITE_URI_PERMISSION : 0));
           released++;
         } catch (SecurityException ignored) {
         }
@@ -131,7 +141,8 @@ final class StorageCare {
                     b.setPositiveButton(
                         "미사용 데이터 정리",
                         (d, w) -> {
-                          if (!a.importing && !ExportService.busy) show(a, true);
+                          if (!a.importing && !ExportService.busy && !FolderSync.busy.get())
+                            show(a, true);
                           else a.toast("파일 작업이 끝난 뒤 시도하세요.");
                         });
                   b.show();

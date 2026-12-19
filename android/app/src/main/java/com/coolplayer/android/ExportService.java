@@ -67,7 +67,12 @@ public final class ExportService extends Service {
     manager.createNotificationChannel(
         new NotificationChannel(CHANNEL, "오디오 추출", NotificationManager.IMPORTANCE_LOW));
     String title = target == null ? "오디오 추출 중" : "오디오 저장 중";
-    startForeground(1711, notice(title));
+    try {
+      startForeground(1711, notice(title));
+    } catch (RuntimeException e) {
+      finishWork("백그라운드 실행이 제한되었습니다. 앱에서 다시 시도하세요.");
+      return START_NOT_STICKY;
+    }
     AtomicBoolean token = stop;
     new Thread(
             () -> {
@@ -95,7 +100,10 @@ public final class ExportService extends Service {
                       v -> {
                         if (v >= progress + 2) {
                           progress = v;
-                          manager.notify(1711, notice(title));
+                          try {
+                            manager.notify(1711, notice(title));
+                          } catch (SecurityException ignored) {
+                          }
                         }
                       });
                   AudioExport.check(token);
@@ -131,7 +139,7 @@ public final class ExportService extends Service {
                         if (p.getBoolean("full", false)) t.lyrics = src.lyrics;
                       }
                       if (lib.byDocument(t.uri) != null) {
-                        done(f, t);
+                        done(f, lib.byDocument(t.uri));
                         return;
                       }
                       lib.append(t);

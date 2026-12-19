@@ -27,6 +27,10 @@ final class Library {
     boolean same(Track t) {
       return id.equals(t.id)
           && uri.equals(t.uri)
+          && tree.equals(t.tree)
+          && fingerprint.equals(t.fingerprint)
+          && fileStamp.equals(t.fileStamp)
+          && missing == t.missing
           && title.equals(t.title)
           && artist.equals(t.artist)
           && album.equals(t.album)
@@ -51,6 +55,8 @@ final class Library {
     long duration, startMs, endMs;
     boolean video;
     String genre = "";
+    String tree = "", fingerprint = "", fileStamp = "";
+    boolean missing;
 
     boolean clip() {
       return endMs > startMs;
@@ -67,6 +73,7 @@ final class Library {
       JSONObject j = new JSONObject();
       j.put("id", id);
       j.put("uri", uri);
+      j.put("tree", tree).put("hash", fingerprint).put("stamp", fileStamp).put("missing", missing);
       j.put("title", title);
       j.put("artist", artist);
       j.put("album", album);
@@ -90,6 +97,10 @@ final class Library {
       Track t = new Track();
       t.id = j.optString("id");
       t.uri = j.optString("uri");
+      t.tree = j.optString("tree", "");
+      t.fingerprint = j.optString("hash", "");
+      t.fileStamp = j.optString("stamp", "");
+      t.missing = j.optBoolean("missing");
       t.title = j.optString("title");
       t.lyricSearchTitle = j.optString("lyricSearchTitle", "");
       t.artist = j.optString("artist");
@@ -172,6 +183,14 @@ final class Library {
     for (Map.Entry<String, Track> e : source.documents.entrySet())
       documents.put(e.getKey(), find(e.getValue().id));
     hydrated = source.hydrated;
+  }
+
+  void load(Library source) {
+    tracks.clear();
+    playlists.clear();
+    slots.clear();
+    documents.clear();
+    copyFrom(source);
   }
 
   Library copy() {
@@ -500,7 +519,17 @@ final class Library {
     walk(tree, DocumentsContract.getTreeDocumentId(tree));
   }
 
-  private void walk(Uri tree, String parent) throws Exception {
+  interface Visitor {
+    void file(Uri uri, HashMap<String, Uri> lyrics, String name, String stamp) throws Exception;
+  }
+
+  void walk(Uri tree, String parent) throws Exception {
+    walk(tree, parent, null, new HashSet<>());
+  }
+
+  void walk(Uri tree, String parent, Visitor visitor, Set<String> visited) throws Exception {
+    if (!visited.add(parent)) return;
+    HashMap<Uri, String> names = new HashMap<>(), stamps = new HashMap<>();
     Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parent);
     ArrayList<Uri> audio = new ArrayList<>();
     HashMap<String, Uri> texts = new HashMap<>();
@@ -513,21 +542,34 @@ final class Library {
                 new String[] {
                   DocumentsContract.Document.COLUMN_DOCUMENT_ID,
                   DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                  DocumentsContract.Document.COLUMN_MIME_TYPE
+                  DocumentsContract.Document.COLUMN_MIME_TYPE,
+                  DocumentsContract.Document.COLUMN_SIZE,
+                  DocumentsContract.Document.COLUMN_LAST_MODIFIED
                 },
                 null,
                 null,
                 null)) {
-      if (c == null) throw new IOException("Unreadable folder");
+      if (c == null
+          || visitor != null
+              && (c.getExtras().getBoolean(DocumentsContract.EXTRA_LOADING, false)
+                  || c.getExtras().containsKey(DocumentsContract.EXTRA_ERROR)))
+        throw new IOException("Unreadable folder");
       while (c.moveToNext()) {
         String id = c.getString(0), name = c.getString(1), mime = c.getString(2);
         Uri u = DocumentsContract.buildDocumentUriUsingTree(tree, id);
+        names.put(u, name);
+        stamps.put(
+            u, c.getColumnCount() > 4 && c.getLong(4) > 0 ? c.getLong(3) + ":" + c.getLong(4) : "");
         if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) dirs.add(id);
         else if (name.matches("(?i).*\\.(flac|m4a|mp3|wav|ogg|opus|aac|aiff|alac)$")) audio.add(u);
         else if (name.matches("(?i).*\\.(lrc|txt)$")) texts.put(name.toLowerCase(Locale.ROOT), u);
       }
     }
     for (Uri u : audio) {
+      if (visitor != null) {
+        visitor.file(u, texts, names.get(u), stamps.get(u));
+        continue;
+      }
       try {
         Track t = add(u);
         String name = "";
@@ -559,8 +601,9 @@ final class Library {
     }
     for (String d : dirs)
       try {
-        walk(tree, d);
+        walk(tree, d, visitor, visited);
       } catch (Exception bad) {
+        if (visitor != null) throw bad;
         failedFiles.add(d);
       }
   }

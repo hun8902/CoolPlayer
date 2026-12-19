@@ -39,7 +39,7 @@ final class Listening {
 
   private static Store db;
 
-  private static SQLiteDatabase database(Context c) {
+  static SQLiteDatabase database(Context c) {
     if (db == null) db = new Store(c.getApplicationContext());
     return db.getWritableDatabase();
   }

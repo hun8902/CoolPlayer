@@ -11,7 +11,13 @@ import org.json.*;
 
 @androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 public class PlaybackService extends MediaLibraryService {
-  static PlaybackService active;
+  private static java.lang.ref.WeakReference<PlaybackService> service =
+      new java.lang.ref.WeakReference<>(null);
+
+  static PlaybackService active() {
+    return service.get();
+  }
+
   PlaybackTools tools;
   boolean carActive;
   android.view.TextureView surface;
@@ -30,14 +36,15 @@ public class PlaybackService extends MediaLibraryService {
   }
 
   static void libraryRestored() {
-    if (active != null && !active.restored) active.restoreQueue();
+    PlaybackService live = active();
+    if (live != null && !live.restored) live.restoreQueue();
   }
 
   ExoPlayer player;
   boolean queueDirty, restored;
 
   static void removeDeleted(Set<String> removed) {
-    PlaybackService s = active;
+    PlaybackService s = active();
     if (s == null || s.player == null)
       return; // restoreQueue also filters deleted IDs on cold start.
     for (int i = s.player.getMediaItemCount() - 1; i >= 0; i--)
@@ -118,7 +125,8 @@ public class PlaybackService extends MediaLibraryService {
                     .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                     .build(),
                 true)
-            .setHandleAudioBecomingNoisy(true)
+            .setHandleAudioBecomingNoisy(
+                getSharedPreferences("settings", 0).getBoolean("pauseDisconnect", true))
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build();
     video(null);
@@ -134,7 +142,7 @@ public class PlaybackService extends MediaLibraryService {
             .setSessionActivity(open)
             .build();
     getSharedPreferences("settings", 0).registerOnSharedPreferenceChangeListener(eqListener);
-    active = this;
+    service = new java.lang.ref.WeakReference<>(this);
     restoreQueue();
     syncTimer();
     player.addListener(
@@ -268,6 +276,12 @@ public class PlaybackService extends MediaLibraryService {
 
   void savePosition() {
     if (!restored || player == null) return;
+    if (player.getCurrentMediaItem() != null)
+      PlaybackContinuity.save(
+          this,
+          player.getCurrentMediaItem().mediaId,
+          player.getCurrentPosition(),
+          player.getPlaybackState() == Player.STATE_ENDED);
     getSharedPreferences("playback_position", 0)
         .edit()
         .putString(
@@ -375,7 +389,7 @@ public class PlaybackService extends MediaLibraryService {
     equalizer.release();
     if (session != null) session.release();
     if (player != null) player.release();
-    active = null;
+    if (active() == this) service.clear();
     player = null;
     handler.removeCallbacksAndMessages(null);
     super.onDestroy();

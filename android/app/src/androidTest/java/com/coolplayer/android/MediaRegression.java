@@ -224,7 +224,7 @@ public final class MediaRegression extends Instrumentation {
                   new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
       waitFor(
           "controller",
-          () -> a.player != null && a.library != null && PlaybackService.active != null);
+          () -> a.player != null && a.library != null && PlaybackService.active() != null);
       AtomicBoolean stored = new AtomicBoolean();
       runOnMainSync(
           () -> {
@@ -306,7 +306,7 @@ public final class MediaRegression extends Instrumentation {
               a.player.isPlaying()
                   && a.current() == clip
                   && Math.abs(a.player.getDuration() - 4000) < 100);
-      PlaybackService service = PlaybackService.active;
+      PlaybackService service = PlaybackService.active();
       runOnMainSync(
           () -> {
             a.media.match(new ArrayList<>(Collections.singletonList(clip)), 3);

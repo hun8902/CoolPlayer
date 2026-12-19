@@ -95,7 +95,7 @@ final class Studio {
         "Cool Player Studio",
         parts(
             "보관함 탐색|여러 곡 선택 · 현재 화면|재생목록 관리|현재 대기열 저장|북마크|재생 · 기록 설정|자동 백업|사운드 스튜디오|스마트 셔플|목록 일괄"
-                + " 추출|화면 꾸미기"),
+                + " 추출|화면 꾸미기|Mac 파일 교환"),
         i -> {
           switch (i) {
             case 0:
@@ -118,6 +118,9 @@ final class Studio {
               break;
             case 7:
               new SoundLab(this).show();
+              break;
+            case 11:
+              Exchange.menu(this);
               break;
             case 10:
               appearance();
@@ -765,7 +768,7 @@ final class Studio {
     a.startActivityForResult(
         new Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("text/plain")
+            .setType(name.endsWith(".json") ? "application/json" : "text/plain")
             .putExtra(Intent.EXTRA_TITLE, name),
         303);
   }
@@ -812,7 +815,12 @@ final class Studio {
 
     if (request == 301 && uri != null) {
       try {
-        a.getContentResolver().takePersistableUriPermission(uri, flags & 3);
+        a.getContentResolver()
+            .takePersistableUriPermission(
+                uri,
+                flags
+                    & (Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        | Intent.FLAG_GRANT_WRITE_URI_PERMISSION));
         a.getSharedPreferences("backupTarget", 0).edit().putString("uri", uri.toString()).apply();
         autoBackup(true);
       } catch (Exception e) {

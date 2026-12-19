@@ -101,6 +101,18 @@ public final class LibraryToolsRegression extends Instrumentation {
     Random gen = new Random(17);
     for (int j = 0; j < 430; j++) rightEnv[j + 25] = leftEnv[j] = gen.nextDouble();
     check(VideoLab.match(leftEnv, rightEnv) == 500, "sync offset");
+    Library.Track song = new Library.Track();
+    song.title = "A";
+    song.artist = "B";
+    song.duration = 12345;
+    song.uri = "file:///private";
+    String json = Exchange.encode("QA", Arrays.asList(song, song), song, 333, false);
+    check(
+        !json.contains("private")
+            && new org.json.JSONObject(json).getJSONArray("items").length() == 2,
+        "portable repeated tracks");
+    check(Exchange.match(Arrays.asList(song, song), 12345) == null, "ambiguous song skipped");
+    check(Exchange.match(Collections.singletonList(song), 12400) == song, "music match");
     check(meter.phase < -.99, "negative phase");
     t.next = new ToneProcessor.Settings(new ToneProcessor.Profile(), 0);
     b.rewind();

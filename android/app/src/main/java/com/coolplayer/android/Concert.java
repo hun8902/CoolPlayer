@@ -239,7 +239,12 @@ final class Concert implements AudioExport.Sink {
       return;
     }
     try {
-      a.getContentResolver().takePersistableUriPermission(uri, flags & 3);
+      a.getContentResolver()
+          .takePersistableUriPermission(
+              uri,
+              flags
+                  & (Intent.FLAG_GRANT_READ_URI_PERMISSION
+                      | Intent.FLAG_GRANT_WRITE_URI_PERMISSION));
       p.edit()
           .clear()
           .putString("source", "batch")

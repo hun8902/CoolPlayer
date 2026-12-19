@@ -344,6 +344,7 @@ public class MainActivity extends Activity {
   @Override
   protected void onStop() {
     visibleScreen = false;
+    studio.rehearsal.stop();
     media.detach();
     handler.removeCallbacks(ticker);
     if (carScreenAwake != null) carScreenAwake.stop();

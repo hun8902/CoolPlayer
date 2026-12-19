@@ -246,6 +246,12 @@ final class Practice {
     return format(lines);
   }
 
+  LinearLayout wrap(EditText text) {
+    LinearLayout box = a.column();
+    box.addView(text);
+    return box;
+  }
+
   void editor(String title, String value, Consumer<String> action) {
     EditText v = new EditText(a);
     v.setTextColor(a.ink);
@@ -254,7 +260,7 @@ final class Practice {
     v.setText(value);
     new SheetDialog.Builder(a)
         .setTitle(title)
-        .setView(v)
+        .setView(wrap(v))
         .setPositiveButton("저장", (d, i) -> action.accept(v.getText().toString()))
         .setNegativeButton("취소", null)
         .show();

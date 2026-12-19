@@ -55,6 +55,9 @@ final class StorageCare {
         retain(used, t.lyricUri);
       }
     retain(used, ExportService.state(c).getString("uri", ""));
+    retain(used, ExportService.state(c).getString("tree", ""));
+    retain(used, ExportService.state(c).getString("altUri", ""));
+    retain(used, c.getSharedPreferences("backupTarget", 0).getString("uri", ""));
     used.addAll(c.getSharedPreferences("sync", 0).getStringSet("trees", Collections.emptySet()));
     File pending = ExportService.staged(c);
     long images = 0, temp = 0, freed = 0;
@@ -72,7 +75,7 @@ final class StorageCare {
         boolean cover =
             name.matches(".*\\.(jpg|png)")
                 && (dir.equals(c.getFilesDir()) || dir.getName().equals("experience"));
-        boolean staging = name.matches("audio-[\\w-]+\\.(m4a|webm|mp3|ogg)");
+        boolean staging = name.matches("audio-[\\w-]+\\.(m4a|webm|mp3|ogg|flac|wav|mp4)");
         if (!cover && !staging) continue;
         long bytes = f.length();
         if (cover) images += bytes;

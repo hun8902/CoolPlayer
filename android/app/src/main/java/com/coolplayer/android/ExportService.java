@@ -20,7 +20,7 @@ public final class ExportService extends Service {
 
   static File staged(Context c) {
     String file = state(c).getString("file", "");
-    if (!file.matches("audio-[A-Za-z0-9_-]+\\.(m4a|mp3|webm|ogg|wav|flac)")) return null;
+    if (!file.matches("audio-[A-Za-z0-9_-]+\\.(m4a|mp3|webm|ogg|wav|flac|mp4)")) return null;
     File f = new File(c.getNoBackupFilesDir(), file);
     return f.exists() ? f : new File(c.getCacheDir(), file);
   }
@@ -93,25 +93,33 @@ public final class ExportService extends Service {
                   Uri uri = Uri.parse(src.uri);
                   AudioExport.Mode mode = AudioExport.Mode.valueOf(p.getString("mode", ""));
                   AudioExport.exportAudio.set(p.getInt("audio", 0));
-                  String ext = AudioExport.extension(this, uri, mode);
+                  boolean mix = p.contains("alternate");
+                  String ext = mix ? "mp4" : AudioExport.extension(this, uri, mode);
                   temp = File.createTempFile("audio-", "." + ext, getNoBackupFilesDir());
-                  AudioExport.export(
-                      this,
-                      uri,
-                      p.getLong("from", 0),
-                      p.getLong("to", 0),
-                      mode,
-                      temp,
-                      token,
-                      v -> {
-                        if (v >= progress + 2) {
-                          progress = v;
-                          try {
-                            manager.notify(1711, notice(title));
-                          } catch (SecurityException ignored) {
+                  if (mix) {
+                    Library.Track alt = Library.catalog(this).find(p.getString("alternate", ""));
+                    if (alt == null || !alt.uri.equals(p.getString("altUri", "")))
+                      throw new IOException("대체 음원 연결을 확인하세요");
+                    Replacement.render(
+                        this, src, alt, p.getInt("delay", 0), temp, token, v -> progress = v);
+                  } else
+                    AudioExport.export(
+                        this,
+                        uri,
+                        p.getLong("from", 0),
+                        p.getLong("to", 0),
+                        mode,
+                        temp,
+                        token,
+                        v -> {
+                          if (v >= progress + 2) {
+                            progress = v;
+                            try {
+                              manager.notify(1711, notice(title));
+                            } catch (SecurityException ignored) {
+                            }
                           }
-                        }
-                      });
+                        });
                   AudioExport.check(token);
                   if (!p.edit().putString("file", temp.getName()).remove("error").commit())
                     throw new IOException("저장공간 부족");
@@ -132,6 +140,13 @@ public final class ExportService extends Service {
                         && fileId.equals(
                             MusicFiles.fileId(getContentResolver(), Uri.parse(original)))))
                   throw new IOException("원본과 같은 위치입니다.");
+                String alternate = p.getString("altUri", "");
+                if (!alternate.isEmpty()
+                    && (MusicFiles.key(alternate).equals(MusicFiles.key(target.toString()))
+                        || fileId != null
+                            && fileId.equals(
+                                MusicFiles.fileId(getContentResolver(), Uri.parse(alternate)))))
+                  throw new IOException("대체 음원과 같은 위치입니다");
                 MediaPanel.transfer(this, f, target);
                 Library.Track t = Library.empty(this).add(target);
                 ui.post(

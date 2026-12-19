@@ -150,6 +150,12 @@ public final class MediaRegression extends Instrumentation {
             signal.loudness > -30 && signal.loudness < -16, mode + " loudness " + signal.loudness);
         results.append(mode + " " + converted.duration + "ms " + signal.loudness + " LUFS\n");
       }
+      File remux = new File(c.getCacheDir(), "QA-mixed.mp4");
+      Replacement.render(c, original, original, 500, remux, stop, p -> {});
+      Library.Track resultMovie = Library.empty(c).add(Uri.fromFile(remux));
+      check(
+          resultMovie.video && Math.abs(resultMovie.duration - original.duration) < 300,
+          "replacement duration");
       File full = new File(c.getCacheDir(), "QA16-full.m4a");
       AudioExport.export(
           c, uri, 0, original.duration, AudioExport.Mode.ORIGINAL, full, stop, p -> {});

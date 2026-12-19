@@ -405,7 +405,9 @@ final class MediaPanel {
     if (f == null) return;
     String ext = f.getName().substring(f.getName().lastIndexOf('.') + 1);
     String mime =
-        ext.equals("mp3") ? "audio/mpeg" : ext.equals("m4a") ? "audio/mp4" : "audio/" + ext;
+        ext.equals("mp4")
+            ? "video/mp4"
+            : ext.equals("mp3") ? "audio/mpeg" : ext.equals("m4a") ? "audio/mp4" : "audio/" + ext;
     try {
       a.startActivityForResult(
           new Intent(Intent.ACTION_CREATE_DOCUMENT)

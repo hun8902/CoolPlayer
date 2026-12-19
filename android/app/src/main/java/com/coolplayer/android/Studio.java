@@ -11,9 +11,11 @@ import java.util.function.*;
 
 final class Studio {
   final MainActivity a;
+  final Rehearsal rehearsal;
 
   Studio(MainActivity a) {
     this.a = a;
+    rehearsal = new Rehearsal(this);
   }
 
   SharedPreferences prefs() {
@@ -217,7 +219,9 @@ final class Studio {
   void track(Track t) {
     menu(
         t.title,
-        parts("태그 · 별점 · 메모|앨범 · 디스크 정보|현재 위치 북마크|동일 앨범에 표지 적용|버전 비교|가사 편집 · 연습|공연 · 분할 · 하이라이트"),
+        parts(
+            "태그 · 별점 · 메모|앨범 · 디스크 정보|현재 위치 북마크|동일 앨범에 표지 적용|버전 비교|가사 편집 · 연습|공연 · 분할 · 하이라이트|녹음 ·"
+                + " 악기 연습실"),
         i -> {
           if (i == 0)
             form(
@@ -304,6 +308,7 @@ final class Studio {
           if (i == 4) versions(t);
           if (i == 5) new Practice(this).show(t);
           if (i == 6) Concert.show(this, t);
+          if (i == 7) rehearsal.show(t);
         });
   }
 
@@ -805,6 +810,10 @@ final class Studio {
   String batchIds, batchMode;
 
   boolean result(int request, Uri uri, int flags) {
+    if (request == 307 || request == 308) {
+      rehearsal.result(request, uri);
+      return true;
+    }
     if (request == 304 && uri != null) {
       Concert.begin(this, uri, flags);
       return true;

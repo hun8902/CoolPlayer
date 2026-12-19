@@ -11,8 +11,8 @@ android {
         testInstrumentationRunner (project.findProperty('testRunner') ?: 'com.coolplayer.android.AutoSmoke')
         minSdk 27
         targetSdk 36
-        versionCode 57
-        versionName '2.4.0'
+        versionCode 58
+        versionName '2.4.1'
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     signingConfigs {

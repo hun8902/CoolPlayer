@@ -122,7 +122,7 @@ final class VideoLab implements Runnable {
         "영상 설정 · " + t.title,
         Studio.parts(
             "대체 음원 지정|싱크 보정|시작 위치 자동 비교|원본 소리로 복원|내장 오디오 선택 · 추출|다른 앵글로 이동|화면 회전|확대 · 여백 제거|프레임"
-                + " 갤러리|작은 화면으로 보기"),
+                + " 갤러리|작은 화면으로 보기|대체 음원으로 MP4 내보내기"),
         i -> {
           if (i == 0 || i == 5) {
             List<Track> songs = new ArrayList<>(a.library.tracks);
@@ -198,6 +198,7 @@ final class VideoLab implements Runnable {
                   if (a.media.screen != null) a.media.fit(a.media.screen);
                 });
           if (i == 8) gallery(t);
+          if (i == 10) Replacement.start(a, t);
           if (i == 9) {
             if (a.media.screen == null || a.current() != t) {
               a.toast("먼저 동영상으로 재생하세요");

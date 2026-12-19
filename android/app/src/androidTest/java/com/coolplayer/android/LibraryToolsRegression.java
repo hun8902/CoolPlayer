@@ -86,6 +86,14 @@ public final class LibraryToolsRegression extends Instrumentation {
     check(pair[0] == pair[1], "mono");
     SoundLab.Meter meter = new SoundLab.Meter();
     for (int j = 0; j < 20000; j++) meter.tick(334, -334, 48000);
+    check(
+        Practice.subtitles("1\n00:00:01,234 --> 00:00:03,456\n<i>hello</i>\n\n")
+            .equals("[00:01.234]hello\n"),
+        "SRT to LRC");
+    check(
+        Practice.subtitles("Dialogue: 0,0:00:01.50,0:00:02.20,a,b,0,0,0,,hello")
+            .contains("[00:01.500]hello"),
+        "ASS to LRC");
     check(meter.phase < -.99, "negative phase");
     t.next = new ToneProcessor.Settings(new ToneProcessor.Profile(), 0);
     b.rewind();

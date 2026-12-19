@@ -191,10 +191,17 @@ final class PlaybackTools implements Player.Listener {
     }
   }
 
+  int repeats, step;
+  PlaybackParameters original;
+
   void clearLoop() {
+    repeats = step = 0;
+    PlaybackParameters restore = original;
+    original = null;
     a = b = -1;
     loopId = "";
     handler.removeCallbacks(loop);
+    if (restore != null && !closed) player.setPlaybackParameters(restore);
   }
 
   void markA() {
@@ -219,7 +226,15 @@ final class PlaybackTools implements Player.Listener {
     if (closed || b < 0 || !player.isPlaying() || !loopId.equals(id())) return;
     long pos = player.getCurrentPosition();
     if (pos >= b - 15 || pos < a - 100) {
+      boolean advance = pos >= b - 15;
+      if (advance && repeats > 0 && --repeats == 0) {
+        clearLoop();
+        player.pause();
+        return;
+      }
       player.seekTo(a);
+      if (advance && step > 0)
+        player.setPlaybackSpeed(Math.min(2f, player.getPlaybackParameters().speed + step / 100f));
       pos = a;
     }
     handler.postDelayed(

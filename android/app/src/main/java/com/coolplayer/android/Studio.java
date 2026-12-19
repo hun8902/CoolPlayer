@@ -130,7 +130,7 @@ final class Studio {
   void track(Track t) {
     menu(
         t.title,
-        parts("태그 · 별점 · 메모|앨범 · 디스크 정보|현재 위치 북마크|동일 앨범에 표지 적용|버전 비교"),
+        parts("태그 · 별점 · 메모|앨범 · 디스크 정보|현재 위치 북마크|동일 앨범에 표지 적용|버전 비교|가사 편집 · 연습"),
         i -> {
           if (i == 0)
             form(
@@ -215,6 +215,7 @@ final class Studio {
                 });
           }
           if (i == 4) versions(t);
+          if (i == 5) new Practice(this).show(t);
         });
   }
 
@@ -690,7 +691,62 @@ final class Studio {
         });
   }
 
+  Consumer<String> read;
+  String output;
+
+  void readText(Consumer<String> action) {
+    read = action;
+    a.startActivityForResult(
+        new Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("*/*"),
+        302);
+  }
+
+  void writeText(String name, String raw) {
+    output = raw;
+    a.startActivityForResult(
+        new Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_TITLE, name),
+        303);
+  }
+
   boolean result(int request, Uri uri, int flags) {
+    if (request == 302 || request == 303) {
+      String raw = output;
+      Consumer<String> callback = read;
+      output = null;
+      read = null;
+      if (uri == null) return true;
+      if (request == 302 && callback == null || request == 303 && raw == null) {
+        a.toast("파일을 다시 선택하세요");
+        return true;
+      }
+      a.io.execute(
+          () -> {
+            try {
+              if (request == 302) {
+                try (InputStream in = a.getContentResolver().openInputStream(uri)) {
+                  String value =
+                      new String(
+                          Library.readBytes(in, 2000000), java.nio.charset.StandardCharsets.UTF_8);
+                  a.organizer.ui(() -> callback.accept(value));
+                }
+              } else {
+                try (OutputStream out = a.getContentResolver().openOutputStream(uri, "wt")) {
+                  out.write(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                }
+                a.toast("파일을 저장했습니다");
+              }
+            } catch (Exception e) {
+              a.toast("파일을 처리할 수 없습니다");
+            }
+          });
+      return true;
+    }
+
     if (request == 301 && uri != null) {
       try {
         a.getContentResolver().takePersistableUriPermission(uri, flags & 3);

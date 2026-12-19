@@ -139,34 +139,17 @@ final class Signal implements AudioExport.Sink {
         cancelled,
         progress);
     AudioExport.check(cancelled);
-    c.getSharedPreferences("analysis", 0)
-        .edit()
-        .putFloat("l" + t.id, s.loudness)
-        .putFloat("p" + t.id, s.peakDb)
-        .putInt("b" + t.id, s.bpm)
-        .apply();
+    AnalysisStore.put(c, t, s);
   }
 
   static float gain(Context c, Library.Track t) {
-    SharedPreferences settings = c.getSharedPreferences("settings", 0),
-        db = c.getSharedPreferences("analysis", 0);
+    SharedPreferences settings = c.getSharedPreferences("settings", 0);
     if (t == null || !settings.getBoolean("normalize", false)) return 0;
-    float loud = db.getFloat("l" + t.id, -120), peak = db.getFloat("p" + t.id, 0);
-    if (loud < -70) return 0;
-    if (settings.getBoolean("albumGain", false) && !t.album.isEmpty() && !t.album.equals("앨범 없음")) {
-      double sum = 0, ms = 0;
-      Library source = Library.catalog(c);
-      for (Library.Track other : source.page(0, source.tracks.size())) {
-        if (!other.album.equals(t.album) || !other.artist.equals(t.artist)) continue;
-        float l = db.getFloat("l" + other.id, -120);
-        if (l < -70) continue;
-        long duration = Math.max(1, other.duration);
-        sum += duration * Math.pow(10, l / 10);
-        ms += duration;
-        peak = Math.max(peak, db.getFloat("p" + other.id, 0));
-      }
-      if (ms > 0) loud = (float) (10 * Math.log10(sum / ms));
-    }
+    AnalysisStore.Value value = AnalysisStore.get(t);
+    if (value == null || value.loud < -70) return 0;
+    if (settings.getBoolean("albumGain", false) && !t.album.isEmpty() && !t.album.equals("앨범 없음"))
+      value = AnalysisStore.album(t, value);
+    float loud = value.loud, peak = value.peak;
     float change = Math.min(12, settings.getInt("targetLufs", -14) - loud);
     if (settings.getBoolean("limitGain", true)) change = Math.min(-1 - peak, change);
     return Math.max(-30, change);

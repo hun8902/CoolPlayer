@@ -178,9 +178,14 @@ final class Listening {
         if (slot == h) r.slot += plays;
       }
     }
-    SharedPreferences analysis = c.getSharedPreferences("analysis", 0);
-    for (Library.Track t : songs) report.get(t.id).bpm = analysis.getInt("b" + t.id, 0);
+    for (Library.Track t : songs) report.get(t.id).bpm = AnalysisStore.bpm(t);
     return report;
+  }
+
+  void reset(Player p) {
+    heard = unsaved = 0;
+    counted = finished = false;
+    started = p.isPlaying() && !id.isEmpty() ? SystemClock.elapsedRealtime() : -1;
   }
 
   static void clear(Context c) {

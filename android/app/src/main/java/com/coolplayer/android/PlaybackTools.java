@@ -17,14 +17,36 @@ final class PlaybackTools implements Player.Listener {
   final PlaybackService owner;
   final ToneProcessor tone = new ToneProcessor();
   final Listening history;
-  final SharedPreferences settings, analysis;
+  final SharedPreferences settings;
   final Handler handler = new Handler(Looper.getMainLooper());
   ExoPlayer player;
   volatile AudioTrack output;
   boolean closed;
   String device = ToneProcessor.GLOBAL, label = "기본 출력", loopId = "";
   long a = -1, b = -1;
-  final ExecutorService scanner = Executors.newSingleThreadExecutor();
+  final CarBluetooth car;
+  final androidx.lifecycle.LiveData<Integer> projection;
+  final androidx.lifecycle.Observer<Integer> carChanged =
+      type ->
+          vehicle(
+              type != null
+                  && (type == androidx.car.app.connection.CarConnection.CONNECTION_TYPE_PROJECTION
+                      || type == androidx.car.app.connection.CarConnection.CONNECTION_TYPE_NATIVE));
+
+  void vehicle(boolean active) {
+    owner.carActive = active;
+    vehicleSync();
+  }
+
+  void vehicleSync() {
+    if (player != null && !closed) history.sync(player, -1, driving());
+  }
+
+  void refreshSoon() {
+    handler.removeCallbacks(refresh);
+    handler.postDelayed(refresh, 200);
+  }
+
   AtomicBoolean stop = new AtomicBoolean();
   String scanning = "";
   final android.media.AudioRouting.OnRoutingChangedListener listener =
@@ -36,26 +58,24 @@ final class PlaybackTools implements Player.Listener {
 
   void changed(SharedPreferences prefs, String k) {
     if (closed || player == null) return;
-    if (prefs == analysis) {
-      if (k == null || k.equals("l" + id())) update();
-      else if (k.startsWith("l") && albumMode()) {
-        handler.removeCallbacks(refresh);
-        handler.postDelayed(refresh, 1000);
-      }
-    } else if (k == null
+    if (k == null
         || k.startsWith("tone.")
         || k.equals("skipSilence")
         || k.equals("albumGain")
         || k.equals("normalize")
         || k.equals("targetLufs")
         || k.equals("advancedEq")
-        || k.equals("limitGain")) update();
+        || k.equals("limitGain")) {
+      handler.removeCallbacks(refresh);
+      handler.postDelayed(refresh, 35);
+    }
   }
 
   PlaybackTools(PlaybackService service) {
     owner = service;
     settings = service.getSharedPreferences("settings", 0);
-    analysis = service.getSharedPreferences("analysis", 0);
+    car = new CarBluetooth(service);
+    projection = new androidx.car.app.connection.CarConnection(service).getType();
     history = new Listening(service);
   }
 
@@ -103,14 +123,22 @@ final class PlaybackTools implements Player.Listener {
 
   boolean driving() {
     String address = settings.getString("carBluetoothAddress", "");
-    return owner.carActive || (!address.isEmpty() && device.endsWith(":" + address));
+    return owner.carActive
+        || car.connected()
+        || (!address.isEmpty() && device.endsWith(":" + address));
   }
 
   void attach(ExoPlayer p) {
     player = p;
     player.addListener(this);
     settings.registerOnSharedPreferenceChangeListener(changed);
-    analysis.registerOnSharedPreferenceChangeListener(changed);
+    car.start(this::vehicleSync);
+    projection.observeForever(carChanged);
+    AnalysisStore.work.execute(
+        () -> {
+          AnalysisStore.open(owner);
+          AnalysisStore.notifyPlayer();
+        });
     update();
   }
 
@@ -128,19 +156,19 @@ final class PlaybackTools implements Player.Listener {
     tone.next = new ToneProcessor.Settings(profile, Signal.gain(owner, t));
     boolean skip = settings.getBoolean("skipSilence", false);
     if (player.getSkipSilenceEnabled() != skip) player.setSkipSilenceEnabled(skip);
-    boolean need =
-        t != null && settings.getBoolean("normalize", false) && !analysis.contains("l" + t.id);
+    boolean need = t != null && settings.getBoolean("normalize", false);
     if (!need || !id().equals(scanning)) {
       stop.set(true);
       scanning = "";
       if (need) {
         scanning = t.id;
         AtomicBoolean token = stop = new AtomicBoolean();
-        scanner.execute(
+        AnalysisStore.work.execute(
             () -> {
               if (token.get()) return;
               try {
-                Signal.analyze(owner, t, token, n -> {});
+                AnalysisStore.analyze(owner, t, token);
+                AnalysisStore.notifyPlayer();
               } catch (Exception ignored) {
               }
             });
@@ -188,6 +216,7 @@ final class PlaybackTools implements Player.Listener {
   public void onMediaItemTransition(MediaItem item, int reason) {
     if (!id().equals(loopId) || reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
       clearLoop();
+    scanning = "";
     history.sync(player, reason, driving());
     update();
   }
@@ -208,10 +237,11 @@ final class PlaybackTools implements Player.Listener {
   void shutdown() {
     closed = true;
     stop.set(true);
-    scanner.shutdownNow();
+
     handler.removeCallbacksAndMessages(null);
     settings.unregisterOnSharedPreferenceChangeListener(changed);
-    analysis.unregisterOnSharedPreferenceChangeListener(changed);
+    projection.removeObserver(carChanged);
+    car.stop();
     if (output != null) output.removeOnRoutingChangedListener(listener);
     player.removeListener(this);
     history.sync(player, -1, driving());

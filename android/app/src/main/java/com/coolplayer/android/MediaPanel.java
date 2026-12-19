@@ -255,90 +255,128 @@ final class MediaPanel {
   }
 
   void extract(Library.Track source, long from, long to, AudioExport.Mode mode) {
-    Library.Track t = source.copy();
-    AtomicBoolean stop = new AtomicBoolean();
-    TextView status = a.text("준비 중…", 15, a.ink);
-    SheetDialog dialog =
+    SharedPreferences p = ExportService.state(a);
+    if (p.contains("source") || ExportService.busy) {
+      exportStatus();
+      return;
+    }
+    p.edit()
+        .clear()
+        .putString("source", source.id)
+        .putString("uri", source.uri)
+        .putString("title", source.title)
+        .putLong("from", source.startMs + from)
+        .putLong("to", source.startMs + to)
+        .putBoolean("full", from == 0 && to == source.duration)
+        .putString("mode", mode.name())
+        .apply();
+    ExportService.start(a, null);
+    watch(true);
+  }
+
+  boolean watching;
+
+  void watch(boolean autoSave) {
+    if (watching) return;
+    watching = true;
+    TextView label = a.text("준비 중…", 15, a.ink);
+    SheetDialog.Builder b =
         new SheetDialog.Builder(a)
-            .setTitle("오디오 추출")
-            .setView(status)
-            .setNegativeButton("취소", (d, w) -> stop.set(true))
-            .create();
-    dialog.setOnDismissListener(d -> stop.set(true));
-    dialog.show();
-    jobs.execute(
-        () -> {
-          File tmp = null;
-          try {
-            Uri uri = Uri.parse(t.uri);
-            String ext = AudioExport.extension(a, uri, mode);
-            File file = tmp = File.createTempFile("audio-", "." + ext, a.getCacheDir());
-            int[] last = {-1};
-            AudioExport.export(
-                a,
-                uri,
-                t.startMs + from,
-                t.startMs + to,
-                mode,
-                file,
-                stop,
-                v -> {
-                  if (last[0] != v) {
-                    last[0] = v;
-                    a.runOnUiThread(
-                        () ->
-                            status.setText(
-                                String.format(Locale.getDefault(), "%s  ·  %d%%", t.title, v)));
-                  }
-                });
-            a.runOnUiThread(
-                () -> {
-                  if (a.destroyed || stop.get()) {
-                    file.delete();
-                    return;
-                  }
-                  dialog.dismiss();
-                  a.getSharedPreferences("pending_audio", 0)
-                      .edit()
-                      .putString("file", file.getName())
-                      .putString("source", t.id)
-                      .putBoolean("full", from == 0 && to == t.duration)
-                      .apply();
-                  String mime =
-                      ext.equals("mp3")
-                          ? "audio/mpeg"
-                          : ext.equals("webm")
-                              ? "audio/webm"
-                              : ext.equals("ogg") ? "audio/ogg" : "audio/mp4";
-                  try {
-                    a.startActivityForResult(
-                        new Intent(Intent.ACTION_CREATE_DOCUMENT)
-                            .addCategory(Intent.CATEGORY_OPENABLE)
-                            .setType(mime)
-                            .putExtra(
-                                Intent.EXTRA_TITLE,
-                                t.title.replaceAll("[/\\\\:*?\"<>|]", "_") + "." + ext)
-                            .addFlags(
-                                Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                    | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                                    | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),
-                        SAVE);
-                  } catch (ActivityNotFoundException e) {
-                    result(null);
-                    a.toast("파일 저장 앱을 찾을 수 없습니다.");
-                  }
-                });
-          } catch (Exception e) {
-            if (tmp != null) tmp.delete();
-            a.runOnUiThread(
-                () -> {
-                  if (!a.destroyed && !stop.get()) {
-                    dialog.dismiss();
-                    a.toast("추출 실패 · " + e.getMessage());
-                  }
-                });
+            .setTitle("오디오 추출 · 저장")
+            .setView(label)
+            .setNegativeButton("백그라운드로", null);
+    if (autoSave) b.setNeutralButton("중지", (d, w) -> ExportService.stop.set(true));
+    SheetDialog dialog = b.show();
+    dialog.setOnDismissListener(d -> watching = false);
+    a.handler.postDelayed(
+        new Runnable() {
+          public void run() {
+            if (a.destroyed || !dialog.isShowing()) return;
+            if (ExportService.busy) {
+              label.setText(autoSave ? "추출 중 " + ExportService.progress + "%" : "저장 중…");
+              a.handler.postDelayed(this, 350);
+              return;
+            }
+            dialog.dismiss();
+            if (!a.visibleScreen) return;
+            if (autoSave && ExportService.staged(a) != null) chooseTarget();
+            else exportStatus();
           }
-        });
+        },
+        300);
+  }
+
+  void exportStatus() {
+    SharedPreferences p = ExportService.state(a);
+    if (ExportService.busy) {
+      watch(!p.contains("file"));
+      return;
+    }
+    if (p.contains("saved")) {
+      Library.Track t = a.library.find(p.getString("saved", ""));
+      p.edit().remove("saved").apply();
+      a.render();
+      a.toast("저장하고 보관함에 추가했습니다.");
+      if (t != null) offer(Collections.singletonList(t));
+      return;
+    }
+    if (!p.contains("source")) {
+      a.toast("대기 중인 작업이 없습니다.");
+      return;
+    }
+    File f = ExportService.staged(a);
+    boolean ready = f != null && f.isFile();
+    new SheetDialog.Builder(a)
+        .setTitle(ready ? "추출 완료 · 저장 대기" : "오디오 추출 다시 시작")
+        .setMessage(p.getString("title", "") + "\n" + p.getString("error", ""))
+        .setNegativeButton("닫기", null)
+        .setNeutralButton(
+            "작업 삭제",
+            (d, w) -> {
+              if (!ExportService.busy) {
+                if (f != null) f.delete();
+                p.edit().clear().apply();
+              }
+            })
+        .setPositiveButton(
+            ready ? "저장 위치 선택" : "다시 추출",
+            (d, w) -> {
+              if (ready) chooseTarget();
+              else {
+                p.edit().remove("file").apply();
+                ExportService.start(a, null);
+                watch(true);
+              }
+            })
+        .show();
+  }
+
+  void chooseTarget() {
+    File f = ExportService.staged(a);
+    if (f == null) return;
+    String ext = f.getName().substring(f.getName().lastIndexOf('.') + 1);
+    String mime =
+        ext.equals("mp3") ? "audio/mpeg" : ext.equals("m4a") ? "audio/mp4" : "audio/" + ext;
+    try {
+      a.startActivityForResult(
+          new Intent(Intent.ACTION_CREATE_DOCUMENT)
+              .addCategory(Intent.CATEGORY_OPENABLE)
+              .setType(mime)
+              .putExtra(
+                  Intent.EXTRA_TITLE,
+                  ExportService.state(a)
+                          .getString("title", "Audio")
+                          .replaceAll("[/\\\\:*?\"<>|]", "_")
+                      + "."
+                      + ext)
+              .addFlags(
+                  Intent.FLAG_GRANT_READ_URI_PERMISSION
+                      | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                      | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),
+          SAVE);
+    } catch (ActivityNotFoundException e) {
+      a.toast("파일 저장 앱을 찾을 수 없습니다.");
+    }
   }
 
   static void transfer(Context c, File tmp, Uri target) throws Exception {
@@ -352,24 +390,11 @@ final class MediaPanel {
   }
 
   void result(Uri target) {
-    SharedPreferences p = a.getSharedPreferences("pending_audio", 0);
-    String file = p.getString("file", ""), id = p.getString("source", "");
-    boolean full = p.getBoolean("full", false);
-    p.edit().clear().apply();
-    if (!file.matches("audio-[A-Za-z0-9_-]+\\.(m4a|mp3|webm|ogg)")) {
-      if (target != null) a.toast("추출 파일을 다시 만들어 주세요.");
-      return;
-    }
-    File tmp = new File(a.getCacheDir(), file);
     if (target == null) {
-      tmp.delete();
+      a.toast("설정의 오디오 추출 작업에서 다시 저장할 수 있습니다.");
       return;
     }
-    if (a.library.byDocument(target.toString()) != null || !"content".equals(target.getScheme())) {
-      tmp.delete();
-      a.toast("기존 파일을 덮어쓸 수 없습니다.");
-      return;
-    }
+    if (ExportService.busy || ExportService.staged(a) == null) return;
     try {
       a.getContentResolver()
           .takePersistableUriPermission(
@@ -383,70 +408,8 @@ final class MediaPanel {
         a.toast("다시 열 때 파일 접근 권한이 필요할 수 있습니다.");
       }
     }
-    Library.Track src = a.library.find(id);
-    jobs.execute(
-        () -> {
-          boolean saved = false;
-          try {
-            if (!tmp.isFile()) throw new IOException("임시 파일이 없습니다.");
-            if (src != null) {
-              String srcKey = MusicFiles.fileId(a.getContentResolver(), Uri.parse(src.uri));
-              if (srcKey != null
-                  && srcKey.equals(MusicFiles.fileId(a.getContentResolver(), target)))
-                throw new IOException("원본 파일과 같은 위치입니다.");
-            }
-            transfer(a, tmp, target);
-            saved = true;
-            Library.Track t = Library.empty(a).add(target);
-            a.runOnUiThread(
-                () -> {
-                  if (a.destroyed) return;
-                  if (a.library.byDocument(t.uri) != null) {
-                    a.toast("저장했습니다.");
-                    return;
-                  }
-                  if (src != null) {
-                    t.title = src.title;
-                    t.artist = src.artist;
-                    t.album = src.album;
-                    t.genre = src.genre;
-                    t.art = src.art;
-                    if (full) t.lyrics = src.lyrics;
-                  }
-                  a.library.append(t);
-                  a.library.save(
-                      null,
-                      ok -> {
-                        if (ok && !a.destroyed) {
-                          a.toast("저장하고 보관함에 추가했습니다.");
-                          offer(Collections.singletonList(t));
-                        }
-                      });
-                  a.render();
-                });
-            tmp.delete();
-          } catch (Exception e) {
-            if (saved) {
-              tmp.delete();
-              a.toast("파일은 저장했지만 보관함에 추가하지 못했습니다.");
-            } else
-              a.runOnUiThread(
-                  () -> {
-                    if (a.destroyed) return;
-                    new SheetDialog.Builder(a)
-                        .setTitle("저장 실패")
-                        .setMessage("저장 위치에 불완전한 파일이 남을 수 있습니다. " + e.getMessage())
-                        .setNegativeButton("닫기", null)
-                        .setPositiveButton(
-                            "다시 시도",
-                            (d, w) -> {
-                              if (src != null) a.media.range(src);
-                            })
-                        .show();
-                    tmp.delete();
-                  });
-          }
-        });
+    ExportService.start(a, target);
+    watch(false);
   }
 
   void offer(List<Library.Track> items) {

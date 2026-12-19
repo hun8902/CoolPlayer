@@ -84,7 +84,8 @@ final class ToneProcessor extends BaseAudioProcessor {
   Settings current;
   Signal.Filter[][] filters;
   Signal.Filter[] analyzer;
-  double scale, left, right;
+  double scale, left, right, attenuation = 1, release;
+  double[] frame = new double[0];
   boolean bypass, metering;
 
   @Override
@@ -95,6 +96,7 @@ final class ToneProcessor extends BaseAudioProcessor {
   @Override
   protected void onFlush() {
     current = null;
+    attenuation = 1;
   }
 
   static Signal.Filter band(int rate, int hz, double q, int gain, boolean meter) {
@@ -108,7 +110,15 @@ final class ToneProcessor extends BaseAudioProcessor {
   }
 
   void setup(Settings s, int rate, int channels) {
+    if (current != null
+        && current.gain == s.gain
+        && current.profile.save().equals(s.profile.save())) {
+      current = s;
+      return;
+    }
     current = s;
+    if (frame.length != channels) frame = new double[channels];
+    release = 1 - Math.exp(-1.0 / (rate * .12));
     Profile p = s.profile;
     filters = new Signal.Filter[channels][10];
     analyzer = new Signal.Filter[10];
@@ -138,13 +148,23 @@ final class ToneProcessor extends BaseAudioProcessor {
     }
     for (int i = 0; i < 10; i++) bars[i] *= .80f;
     while (in.remaining() >= channels * 2) {
-      double center = 0;
+      double center = 0, peak = 0;
       for (int ch = 0; ch < channels; ch++) {
         double v = in.getShort();
         if (!bypass) {
           for (Signal.Filter f : filters[ch]) if (f != null) v = f.tick(v);
           v *= scale * (channels == 1 ? 1 : ch == 0 ? left : ch == 1 ? right : 1);
         }
+        frame[ch] = v;
+        peak = Math.max(peak, Math.abs(v));
+      }
+      // Linked channels. Instant attack, 120 ms recovery. Bypass is bit exact.
+      attenuation =
+          bypass
+              ? 1
+              : Math.min(attenuation + (1 - attenuation) * release, 29204.0 / Math.max(1, peak));
+      for (double sample : frame) {
+        double v = sample * attenuation;
         center += v;
         out.putShort(AudioExport.clamp(v));
       }

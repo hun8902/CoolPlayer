@@ -22,6 +22,8 @@ import java.util.concurrent.*;
 
 public class MainActivity extends Activity {
   Library library;
+  final FileActions files = new FileActions(this);
+  final QueuePanel queuePanel = new QueuePanel(this);
   final AudioPanel audioPanel = new AudioPanel(this);
   final MediaPanel media = new MediaPanel(this);
   TextView abButton;
@@ -29,7 +31,7 @@ public class MainActivity extends Activity {
 
   void vehicleChanged(boolean active) {
     vehicle = active;
-    if (PlaybackService.active != null) PlaybackService.active.carActive = active;
+
     if (active && media.video) {
       media.video = false;
       media.detach();
@@ -232,6 +234,7 @@ public class MainActivity extends Activity {
   }
 
   void startUi(Bundle b) {
+    StorageCare.auto(this);
     if (b != null) {
       media.video = b.getBoolean("video");
       artworkTrackId = b.getString("artworkTrackId", "");
@@ -1272,122 +1275,19 @@ public class MainActivity extends Activity {
   }
 
   void play(java.util.List<Library.Track> tracks, int index) {
-    if (player == null) {
-      toast("재생 서비스를 준비하고 있습니다");
-      return;
-    }
-    if (index < 0 || index >= tracks.size()) return;
-    ArrayList<MediaItem> items = new ArrayList<>();
-    for (Library.Track t : new ArrayList<>(tracks)) items.add(t.media());
-    player.setMediaItems(items, index, 0);
-    player.prepare();
-    player.play();
+    queuePanel.play(tracks, index);
   }
 
   void toggle() {
-    if (player != null) PlaybackCommands.toggle(player, () -> play(library.tracks, 0));
+    queuePanel.toggle();
   }
 
   void confirmDeleteFile(Library.Track t) {
-    confirmFiles(Collections.singleton(t.id), null);
+    files.confirmDeleteFile(t);
   }
 
   void deletePlaylistFiles(String name) {
-    confirmFiles(new HashSet<>(library.playlists.getOrDefault(name, new ArrayList<>())), name);
-  }
-
-  void confirmFiles(Set<String> ids, String playlist) {
-    if (LibraryStore.get(this).failure != null) {
-      showRecovery();
-      return;
-    }
-    MusicFiles.Plan plan = new MusicFiles.Plan(library.tracks, ids);
-    if (plan.targets.isEmpty()) {
-      if (ids.isEmpty()) {
-        toast("음악을 선택하세요");
-        return;
-      }
-      toast("가상 곡이 연결된 원본은 삭제할 수 없습니다. 먼저 가상 곡을 보관함에서 제거하세요.");
-      return;
-    }
-    io.execute(
-        () -> {
-          plan.describe(this);
-          runOnUiThread(
-              () -> {
-                if (destroyed) return;
-                SheetDialog.Builder confirm =
-                    new SheetDialog.Builder(this)
-                        .setTitle("원본 파일 삭제")
-                        .setMessage(
-                            (playlist == null ? "" : playlist + "\n")
-                                + (plan.blocked > 0 ? tr("가상 곡과 연결된 원본은 제외됩니다.") + "\n" : "")
-                                + String.join("\n\n", plan.labels)
-                                + "\n\n"
-                                + tr("음악 파일을 기기에서 삭제합니다. 앱에서 복구할 수 없습니다.")
-                                + "\n"
-                                + tr("다른 곡이 사용하는 가사 파일은 유지합니다."))
-                        .setNegativeButton("취소", null)
-                        .setPositiveButton(
-                            "음악 파일만 삭제", (d, w) -> deleteFiles(plan, playlist, false));
-                if (!plan.lyrics.isEmpty())
-                  confirm.setNeutralButton(
-                      "가사 파일도 삭제",
-                      (d, w) -> {
-                        ArrayList<String> files = new ArrayList<>();
-                        for (String uri : plan.lyrics.values()) files.add(Uri.decode(uri));
-                        new SheetDialog.Builder(this)
-                            .setTitle("가사 파일도 삭제")
-                            .setMessage(
-                                tr("다음 가사 파일도 기기에서 삭제합니다. 앱에서 복구할 수 없습니다.")
-                                    + "\n\n"
-                                    + String.join("\n", files))
-                            .setNegativeButton("취소", null)
-                            .setPositiveButton(
-                                "파일까지 삭제", (a, b) -> deleteFiles(plan, playlist, true))
-                            .show();
-                      });
-                confirm.show();
-              });
-        });
-  }
-
-  void deleteFiles(MusicFiles.Plan plan, String playlist, boolean lyrics) {
-    Context app = getApplicationContext();
-    LibraryStore.writer.execute(
-        () -> {
-          MusicFiles.Outcome out = MusicFiles.delete(app, plan, lyrics);
-          runOnUiThread(
-              () -> {
-                if (out.removed.isEmpty()) {
-                  toast("파일을 삭제하지 못했습니다. 폴더를 다시 선택해 쓰기 권한을 허용해 주세요.");
-                  return;
-                }
-                Library target = LibraryStore.get(app).editing();
-                HashSet<String> removed = new HashSet<>();
-                for (Library.Track t : target.tracks)
-                  if (out.removed.contains(MusicFiles.key(t.uri))) removed.add(t.id);
-                target.tracks.removeIf(t -> removed.contains(t.id));
-                for (ArrayList<String> list : target.playlists.values()) list.removeAll(removed);
-                if (playlist != null
-                    && out.failed == 0
-                    && target.playlists.getOrDefault(playlist, new ArrayList<>()).isEmpty())
-                  target.playlists.remove(playlist);
-                PlaybackService.removeDeleted(removed);
-                target.save(
-                    null,
-                    ok -> {
-                      if (!ok || destroyed) return;
-                      toast(out.failed == 0 ? "선택한 파일을 삭제했습니다" : "일부 파일을 삭제하지 못했습니다. 재생목록을 유지합니다.");
-                    });
-                if (!destroyed) {
-                  if (playlist != null
-                      && playlist.equals(playlistFilter)
-                      && !target.playlists.containsKey(playlist)) playlistFilter = "";
-                  render();
-                }
-              });
-        });
+    files.deletePlaylistFiles(name);
   }
 
   void trackMenu(Library.Track t) {
@@ -2012,173 +1912,11 @@ public class MainActivity extends Activity {
   }
 
   void buildInlineQueue(LinearLayout parent) {
-    TextView heading = text(tr("재생 대기열"), 16, ink);
-    heading.setPadding(dp(8), dp(8), 0, dp(12));
-    parent.addView(heading);
-    ListView queue = new ListView(this);
-    queue.setDivider(null);
-    queue.setVerticalScrollBarEnabled(false);
-    BaseAdapter items = new BaseAdapter() {
-      public int getCount() { return player == null ? 0 : player.getMediaItemCount(); }
-      public Object getItem(int p) { return player.getMediaItemAt(p); }
-      public long getItemId(int p) { return p; }
-      public View getView(int p, View old, ViewGroup container) {
-        MediaItem item = player.getMediaItemAt(p);
-        LinearLayout entry = row();
-        entry.setPadding(dp(8), dp(8), dp(4), dp(8));
-        ImageView art = new ImageView(MainActivity.this);
-        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        art.setBackground(shape(card, 8)); art.setClipToOutline(true);
-        artwork(art, library.find(item.mediaId));
-        entry.addView(art, new LinearLayout.LayoutParams(dp(42), dp(42)));
-        LinearLayout names = column(); names.setPadding(dp(12), 0, 0, 0);
-        TextView title = text(String.valueOf(item.mediaMetadata.title), 15,
-          p == player.getCurrentMediaItemIndex() ? accent : ink);
-        title.setSingleLine(); title.setEllipsize(TextUtils.TruncateAt.END);
-        TextView artist = text(String.valueOf(item.mediaMetadata.artist), 12, muted);
-        artist.setSingleLine(); artist.setEllipsize(TextUtils.TruncateAt.END);
-        names.addView(title); names.addView(artist);
-        entry.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
-        entry.setOnClickListener(v -> { player.seekTo(p, 0); player.play(); });
-        return entry;
-      }
-    };
-    queue.setAdapter(items);
-    parent.addView(queue, new LinearLayout.LayoutParams(-1, 0, 1));
-    Player.Listener listener = new Player.Listener() {
-      public void onEvents(Player source, Player.Events events) { items.notifyDataSetChanged(); }
-    };
-    queue.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-      public void onViewAttachedToWindow(View v) { if (player != null) player.addListener(listener); }
-      public void onViewDetachedFromWindow(View v) { if (player != null) player.removeListener(listener); }
-    });
-    queue.setSelection(player == null ? 0 : Math.max(0, player.getCurrentMediaItemIndex()));
+    queuePanel.buildInlineQueue(parent);
   }
 
   void showQueue() {
-    if (player == null) return;
-    LinearLayout panel = column();
-    TextView summary = text(tr("다음 재생"), 13, muted);
-    summary.setPadding(0, 0, 0, dp(12));
-    panel.addView(summary);
-    ListView queue = new ListView(this);
-    queue.setDivider(null);
-    queue.setVerticalScrollBarEnabled(false);
-    panel.addView(
-        queue,
-        new LinearLayout.LayoutParams(
-            -1, 0, 1));
-    BaseAdapter queueAdapter =
-        new BaseAdapter() {
-          public int getCount() {
-            return player.getMediaItemCount();
-          }
-
-          public Object getItem(int p) {
-            return player.getMediaItemAt(p);
-          }
-
-          public long getItemId(int p) {
-            return p;
-          }
-
-          public View getView(int position, View old, ViewGroup parent) {
-            MediaItem item = player.getMediaItemAt(position);
-            Library.Track track = library.find(item.mediaId);
-            LinearLayout row = row();
-            row.setPadding(dp(10), dp(10), dp(2), dp(10));
-            if (position == player.getCurrentMediaItemIndex()) row.setBackground(shape(card, 16));
-            ImageView cover = new ImageView(MainActivity.this);
-            cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            cover.setBackground(shape(card, 10));
-            cover.setClipToOutline(true);
-            artwork(cover, track);
-            row.addView(cover, new LinearLayout.LayoutParams(dp(46), dp(46)));
-            LinearLayout labels = column();
-            labels.setPadding(dp(12), 0, dp(4), 0);
-            TextView title =
-                text(
-                    String.valueOf(item.mediaMetadata.title),
-                    15,
-                    position == player.getCurrentMediaItemIndex() ? accent : ink);
-            title.setSingleLine();
-            title.setEllipsize(TextUtils.TruncateAt.END);
-            labels.addView(title);
-            TextView detail =
-                text(
-                    (position == player.getCurrentMediaItemIndex() ? "지금 재생 · " : "")
-                        + String.valueOf(item.mediaMetadata.artist),
-                    12,
-                    muted);
-            detail.setSingleLine();
-            detail.setEllipsize(TextUtils.TruncateAt.END);
-            detail.setPadding(0, dp(5), 0, 0);
-            labels.addView(detail);
-            row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
-            row.setOnClickListener(
-                v -> {
-                  if (position < player.getMediaItemCount()) {
-                    player.seekTo(position, 0);
-                    player.play();
-                  }
-                });
-            row.addView(
-                icon(
-                    "more",
-                    "대기열 곡 메뉴",
-                    () ->
-                        new SheetDialog.Builder(MainActivity.this)
-                            .setTitle(String.valueOf(item.mediaMetadata.title))
-                            .setItems(
-                                new String[] {"위로 이동", "아래로 이동", "대기열에서 제거"},
-                                (d, w) -> {
-                                  if (position >= player.getMediaItemCount()
-                                      || !player
-                                          .getMediaItemAt(position)
-                                          .mediaId
-                                          .equals(item.mediaId)) return;
-                                  if (w == 0 && position > 0)
-                                    player.moveMediaItem(position, position - 1);
-                                  else if (w == 1 && position + 1 < player.getMediaItemCount())
-                                    player.moveMediaItem(position, position + 1);
-                                  else if (w == 2) player.removeMediaItem(position);
-                                })
-                            .show()));
-            return row;
-          }
-        };
-    queue.setAdapter(queueAdapter);
-    TextView empty = text(tr("대기열이 비어 있습니다"), 16, muted);
-    panel.addView(empty);
-    queue.setEmptyView(empty);
-    SheetDialog dialog =
-        new SheetDialog.Builder(this)
-            .setTitle("재생 대기열")
-            .setFlexibleView(panel)
-            .setNeutralButton(
-                "대기열 비우기",
-                (d, w) ->
-                    new SheetDialog.Builder(this)
-                        .setTitle("대기열을 비울까요?")
-                        .setMessage("현재 재생도 멈춥니다. 보관함의 음원은 유지됩니다.")
-                        .setPositiveButton("비우기", (dd, ww) -> player.clearMediaItems())
-                        .setNegativeButton("취소", null)
-                        .show())
-            .create();
-    Player.Listener listener =
-        new Player.Listener() {
-          @Override
-          public void onEvents(Player p, Player.Events events) {
-            queueAdapter.notifyDataSetChanged();
-          }
-        };
-    player.addListener(listener);
-    dialog.setOnDismissListener(
-        d -> {
-          if (player != null) player.removeListener(listener);
-        });
-    dialog.show();
-    queue.setSelection(Math.max(0, player.getCurrentMediaItemIndex()));
+    queuePanel.showQueue();
   }
 
   void artworkMenu(Library.Track t) {
@@ -2878,88 +2616,7 @@ public class MainActivity extends Activity {
   String tr(String source) { return AppLanguage.text(this, source); }
 
   void scanDuplicates() {
-    android.widget.ProgressBar spinner = new android.widget.ProgressBar(this);
-    SheetDialog loading = new SheetDialog.Builder(this).setTitle("곡 중복 정리")
-        .setMessage("같은 파일 내용을 가진 곡을 찾고 있습니다. 자동으로 삭제하지 않습니다.")
-        .setView(spinner).show();
-    java.util.concurrent.atomic.AtomicBoolean cancelled = new java.util.concurrent.atomic.AtomicBoolean(false);
-    loading.setOnCancelListener(d -> cancelled.set(true));
-    ArrayList<Library.Track> snapshot = new ArrayList<>(library.tracks);
-    io.execute(
-        () -> {
-          java.util.LinkedHashMap<String, ArrayList<Library.Track>> groups =
-              new java.util.LinkedHashMap<>();
-          int unreadable = 0;
-          Set<String> documents = new HashSet<>(), physical = new HashSet<>();
-          for (Library.Track track : snapshot) {
-            if (cancelled.get() || destroyed) return;
-            if (track.clip() || !documents.add(MusicFiles.key(track.uri))) continue;
-            String fileId = MusicFiles.fileId(getContentResolver(), Uri.parse(track.uri));
-            if (fileId == null) {
-              unreadable++;
-              continue;
-            }
-            if (!physical.add(fileId)) continue;
-            try (InputStream stream = getContentResolver().openInputStream(Uri.parse(track.uri))) {
-              if (stream == null) throw new IOException();
-              java.security.MessageDigest digest =
-                  java.security.MessageDigest.getInstance("SHA-256");
-              byte[] buffer = new byte[65536];
-              int count;
-              while ((count = stream.read(buffer)) != -1) {
-                if (cancelled.get() || destroyed) return;
-                digest.update(buffer, 0, count);
-              }
-              String key =
-                  android.util.Base64.encodeToString(digest.digest(), android.util.Base64.NO_WRAP);
-              ArrayList<Library.Track> group = groups.computeIfAbsent(key, k -> new ArrayList<>());
-              boolean sameUri = false;
-              for (Library.Track existing : group)
-                if (existing.uri.equals(track.uri)) sameUri = true;
-              if (!sameUri) group.add(track);
-            } catch (Exception e) {
-              unreadable++;
-            }
-          }
-          ArrayList<ArrayList<Library.Track>> duplicates = new ArrayList<>();
-          for (ArrayList<Library.Track> group : groups.values())
-            if (group.size() > 1) duplicates.add(group);
-          final int skipped = unreadable;
-          runOnUiThread(
-              () -> {
-                if (cancelled.get() || destroyed) return;
-                loading.dismiss();
-                if (duplicates.isEmpty()) {
-                  new SheetDialog.Builder(this)
-                      .setTitle("곡 중복 정리")
-                      .setMessage(
-                          tr("내용이 같은 중복 파일이 없습니다.")
-                              + (skipped > 0 ? "\n" + skipped + " " + tr("개 파일을 읽지 못했습니다") : ""))
-                      .show();
-                  return;
-                }
-                String[] labels = new String[duplicates.size()];
-                for (int i = 0; i < labels.length; i++)
-                  labels[i] = duplicates.get(i).get(0).title + " · " + duplicates.get(i).size();
-                new SheetDialog.Builder(this)
-                    .setTitle("곡 중복 정리")
-                    .setMessage("내용이 일치하는 파일만 표시합니다. 그룹을 열어 삭제할 파일을 직접 선택하세요.")
-                    .setNavigationItems(
-                        labels,
-                        (d, index) -> {
-                          ArrayList<Library.Track> group = duplicates.get(index);
-                          String[] files = new String[group.size()];
-                          for (int i = 0; i < files.length; i++)
-                            files[i] = group.get(i).title + "\n" + Uri.decode(group.get(i).uri);
-                          new SheetDialog.Builder(this)
-                              .setTitle("삭제할 파일 선택")
-                              .setItems(
-                                  files, (dd, selected) -> confirmDeleteFile(group.get(selected)))
-                              .show();
-                        })
-                    .show();
-              });
-        });
+    files.scanDuplicates();
   }
 
   void showAppEqualizer() {
@@ -3292,10 +2949,19 @@ public class MainActivity extends Activity {
     settingRow(
         audio,
         "settings",
+        "오디오 추출 작업",
+        ExportService.busy
+            ? "진행 중"
+            : ExportService.state(this).contains("source") ? "저장 · 재시도" : "",
+        media::exportStatus);
+    settingRow(
+        audio,
+        "settings",
         "차량 블루투스 기기",
         "전체 가사 화면 켜짐 유지",
         () -> carScreenAwake.bluetooth.showPicker());
     LinearLayout libraryGroup = settingsGroup(stack, "보관함과 홈 화면");
+    settingRow(libraryGroup, "settings", "저장공간 관리", "", () -> StorageCare.show(this, false));
     settingRow(libraryGroup, "add", "음악 가져오기", "", this::importMenu);
     settingRow(libraryGroup, "sort", "곡 중복 정리", "", this::scanDuplicates);
     settingRow(

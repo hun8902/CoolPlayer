@@ -5,7 +5,6 @@ import android.graphics.*;
 import android.view.*;
 import android.widget.*;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.*;
 
 final class AudioPanel {
@@ -125,19 +124,28 @@ final class AudioPanel {
         s.getBoolean("albumGain", false),
         v -> s.edit().putBoolean("albumGain", v).apply());
     Library.Track t = a.current();
-    SharedPreferences db = a.getSharedPreferences("analysis", 0);
-    if (t != null && db.contains("l" + t.id))
+    AnalysisStore.Value db = AnalysisStore.get(t);
+    if (db != null)
       box.addView(
           a.text(
               String.format(
                   Locale.getDefault(),
                   "%s\n%.1f LUFS  ·  %.1f dB  ·  %s",
                   t.title,
-                  db.getFloat("l" + t.id, 0),
+                  db.loud,
                   Signal.gain(a, t),
-                  db.getInt("b" + t.id, 0) > 0 ? db.getInt("b" + t.id, 0) + " BPM" : "템포 미확인"),
+                  db.bpm > 0 ? db.bpm + " BPM" : "템포 미확인"),
               13,
               a.muted));
+    a.settingSwitch(
+        box,
+        "전체 분석은 충전 중에만",
+        s.getBoolean("chargeOnly", false),
+        v -> {
+          s.edit().putBoolean("chargeOnly", v).apply();
+          if (AnalysisJob.pending(a)) AnalysisJob.launch(a);
+        });
+    box.addView(a.text(AnalysisJob.status(a), 13, a.muted));
     SheetDialog d =
         new SheetDialog.Builder(a)
             .setTitle("음량 평준화")
@@ -145,7 +153,8 @@ final class AudioPanel {
             .setMessage(
                 "재생한 곡을 기기에서 분석해 다음 재생에도 적용합니다. 전체 분석은 오래 걸릴 수 있습니다. 앨범 모드는 같은 아티스트와 앨범의 분석된 곡을"
                     + " 기준으로 합니다.")
-            .setPositiveButton("전체 음량 · BPM 분석", (dialog, w) -> analyze())
+            .setPositiveButton(
+                AnalysisJob.pending(a) ? "분석 일시 정지" : "전체 분석 시작 · 이어서 분석", (dialog, w) -> analyze())
             .setNegativeButton("닫기", null)
             .create();
     d.setOnDismissListener(
@@ -156,57 +165,13 @@ final class AudioPanel {
   }
 
   void analyze() {
-    ArrayList<Library.Track> tracks = new ArrayList<>(a.library.tracks);
-    AtomicBoolean stop = new AtomicBoolean();
-    TextView label = a.text("분석 준비 중…", 14, a.ink);
-    SheetDialog dialog =
-        new SheetDialog.Builder(a)
-            .setTitle("음량 · BPM 분석")
-            .setView(label)
-            .setNegativeButton("취소", (d, w) -> stop.set(true))
-            .create();
-    dialog.setOnDismissListener(d -> stop.set(true));
-    dialog.show();
-    a.media.jobs.execute(
-        () -> {
-          int n = 0, failed = 0;
-          for (Library.Track t : tracks) {
-            if (stop.get() || a.destroyed) return;
-            int index = ++n;
-            try {
-              int[] last = {-1};
-              Signal.analyze(
-                  a,
-                  t,
-                  stop,
-                  v -> {
-                    if (v != last[0]) {
-                      last[0] = v;
-                      a.runOnUiThread(
-                          () ->
-                              label.setText(
-                                  String.format(
-                                      Locale.getDefault(),
-                                      "%d / %d  ·  %d%%\n%s",
-                                      index,
-                                      tracks.size(),
-                                      v,
-                                      t.title)));
-                    }
-                  });
-            } catch (Exception e) {
-              failed++;
-            }
-          }
-          int errors = failed;
-          a.runOnUiThread(
-              () -> {
-                if (!a.destroyed && !stop.get()) {
-                  dialog.dismiss();
-                  a.toast("분석 완료 " + (tracks.size() - errors) + "곡 · 실패 " + errors + "곡");
-                }
-              });
-        });
+    if (AnalysisJob.pending(a)) {
+      AnalysisJob.pause(a);
+      a.toast("분석을 멈췄습니다. 완료한 곡은 유지됩니다.");
+    } else {
+      AnalysisJob.launch(a);
+      a.toast("전체 분석을 예약했습니다. 음량 평준화에서 진행률을 확인하세요.");
+    }
   }
 
   void equalizer() {
@@ -533,16 +498,19 @@ final class AudioPanel {
                                 .setNegativeButton("취소", null)
                                 .setPositiveButton(
                                     "삭제",
-                                    (dd, ww) ->
-                                        Listening.io.execute(
-                                            () -> {
-                                              try {
-                                                Listening.clear(a);
-                                                a.toast("청취 기록을 삭제했습니다.");
-                                              } catch (Exception e) {
-                                                a.toast("삭제 실패");
-                                              }
-                                            }))
+                                    (dd, ww) -> {
+                                      PlaybackTools live = tools();
+                                      if (live != null) live.history.reset(live.player);
+                                      Listening.io.execute(
+                                          () -> {
+                                            try {
+                                              Listening.clear(a);
+                                              a.toast("청취 기록을 삭제했습니다.");
+                                            } catch (Exception e) {
+                                              a.toast("삭제 실패");
+                                            }
+                                          });
+                                    })
                                 .show());
                   } else {
                     builder

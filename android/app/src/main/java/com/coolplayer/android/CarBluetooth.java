@@ -12,6 +12,7 @@ import java.util.*;
 final class CarBluetooth implements CarScreenAwake.BluetoothSource {
   static final int PERMISSION = 91;
   private final MainActivity activity;
+  private final Context context;
   private final Map<Integer,BluetoothProfile> profiles = new HashMap<>();
   private final Set<Integer> pendingProfiles = new HashSet<>();
   private BluetoothAdapter adapter;
@@ -34,26 +35,44 @@ final class CarBluetooth implements CarScreenAwake.BluetoothSource {
   private final BroadcastReceiver receiver = new BroadcastReceiver() {
     @Override public void onReceive(Context c, Intent i) { openProfiles(); refresh(); }
   };
-  CarBluetooth(MainActivity activity) { this.activity = activity; }
-  private boolean allowed() {
-    return Build.VERSION.SDK_INT < 31 || activity.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
+
+  CarBluetooth(Context context) {
+    this.context = context;
+    this.activity = context instanceof MainActivity ? (MainActivity) context : null;
   }
-  private boolean asked() { return activity.getSharedPreferences("settings",0).getBoolean("carBluetoothPermissionAsked",false); }
+
+  private boolean allowed() {
+    return Build.VERSION.SDK_INT < 31
+        || context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
+            == PackageManager.PERMISSION_GRANTED;
+  }
+
+  private boolean asked() {
+    return context
+        .getSharedPreferences("settings", 0)
+        .getBoolean("carBluetoothPermissionAsked", false);
+  }
+
   private void askPermission() {
     if (Build.VERSION.SDK_INT < 31 || allowed() || permissionPending) return;
     permissionPending = true;
-    activity.getSharedPreferences("settings",0).edit().putBoolean("carBluetoothPermissionAsked",true).apply();
+    context
+        .getSharedPreferences("settings", 0)
+        .edit()
+        .putBoolean("carBluetoothPermissionAsked", true)
+        .apply();
     activity.requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT},PERMISSION);
   }
   @Override public void start(Runnable changed) {
     this.changed = changed; started = true;
-    BluetoothManager manager = activity.getSystemService(BluetoothManager.class);
+    BluetoothManager manager = context.getSystemService(BluetoothManager.class);
     adapter = manager == null ? null : manager.getAdapter();
     IntentFilter filter = new IntentFilter(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED);
     filter.addAction(BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED);
     filter.addAction(BluetoothAdapter.ACTION_CONNECTION_STATE_CHANGED);
     if (!registered) {
-      ContextCompat.registerReceiver(activity,receiver,filter,ContextCompat.RECEIVER_EXPORTED);registered = true;
+      ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED);
+      registered = true;
     }
     openProfiles(); refresh();
   }
@@ -65,7 +84,7 @@ final class CarBluetooth implements CarScreenAwake.BluetoothSource {
           ? new int[]{BluetoothProfile.A2DP,BluetoothProfile.HEADSET,BluetoothProfile.LE_AUDIO}
           : new int[]{BluetoothProfile.A2DP,BluetoothProfile.HEADSET})
         if (!profiles.containsKey(profile) && pendingProfiles.add(profile)) {
-          if (!adapter.getProfileProxy(activity,listener,profile)) pendingProfiles.remove(profile);
+          if (!adapter.getProfileProxy(context, listener, profile)) pendingProfiles.remove(profile);
         }
     } catch (SecurityException ignored) { pendingProfiles.clear(); }
   }
@@ -73,8 +92,13 @@ final class CarBluetooth implements CarScreenAwake.BluetoothSource {
     try { if (adapter != null) adapter.closeProfileProxy(profile,proxy); } catch (SecurityException ignored) { }
   }
   @Override public void stop() {
-    started = false; activity.handler.removeCallbacks(permissionRequest);requestScheduled = false;
-    if (registered) { activity.unregisterReceiver(receiver);registered = false; }
+    started = false;
+    if (activity != null) activity.handler.removeCallbacks(permissionRequest);
+    requestScheduled = false;
+    if (registered) {
+      context.unregisterReceiver(receiver);
+      registered = false;
+    }
     for (Map.Entry<Integer,BluetoothProfile> e : profiles.entrySet()) close(e.getKey(),e.getValue());
     profiles.clear();pendingProfiles.clear();carConnected = false;
   }
@@ -86,7 +110,8 @@ final class CarBluetooth implements CarScreenAwake.BluetoothSource {
   private void refresh() {
     boolean connected = false;
     if (started && allowed()) try {
-      String chosen = activity.getSharedPreferences("settings",0).getString("carBluetoothAddress","");
+        String chosen =
+            context.getSharedPreferences("settings", 0).getString("carBluetoothAddress", "");
       for (BluetoothProfile profile : profiles.values()) for (BluetoothDevice device : profile.getConnectedDevices()) {
         BluetoothClass type = device.getBluetoothClass();
         if (isCar(type == null ? -1 : type.getDeviceClass(),device.getAddress(),chosen)) connected = true;
@@ -102,7 +127,10 @@ final class CarBluetooth implements CarScreenAwake.BluetoothSource {
   }
   @Override public void permissionResult() {
     permissionPending = false;openProfiles();refresh();
-    if (pickerPending) {pickerPending = false;if (allowed()) showPicker();else activity.toast("차량 블루투스를 지정하려면 근처 기기 권한을 허용해 주세요.");}
+    if (pickerPending) {pickerPending = false;
+      if (allowed()) showPicker();
+      else activity.toast("차량 블루투스를 지정하려면 근처 기기 권한을 허용해 주세요.");
+    }
   }
   @Override @android.annotation.SuppressLint("MissingPermission")
   public void showPicker() {
@@ -111,17 +139,31 @@ final class CarBluetooth implements CarScreenAwake.BluetoothSource {
     try {
       ArrayList<BluetoothDevice> devices = new ArrayList<>(adapter.getBondedDevices());
       devices.sort(Comparator.comparing(d -> d.getName() == null ? d.getAddress() : d.getName(),String.CASE_INSENSITIVE_ORDER));
-      String chosen = activity.getSharedPreferences("settings",0).getString("carBluetoothAddress","");
+      String chosen =
+          context.getSharedPreferences("settings", 0).getString("carBluetoothAddress", "");
       String[] names = new String[devices.size()+1];names[0] = "차량용 기기 자동 인식";int selected = 0;
       for (int i=0;i<devices.size();i++) {
         BluetoothDevice d = devices.get(i);names[i+1] = d.getName() == null ? d.getAddress() : d.getName();
         if (d.getAddress().equals(chosen)) selected = i+1;
       }
-      new SheetDialog.Builder(activity).setTitle("차량 블루투스 기기")
-          .setSingleChoiceItems(names,selected,(dialog,which)->{
-            activity.getSharedPreferences("settings",0).edit().putString("carBluetoothAddress",which==0?"":devices.get(which-1).getAddress()).apply();
-            refresh();dialog.dismiss();
-          }).setNegativeButton("취소",null).show();
+      new SheetDialog.Builder(activity)
+          .setTitle("차량 블루투스 기기")
+          .setSingleChoiceItems(
+              names,
+              selected,
+              (dialog, which) -> {
+                context
+                    .getSharedPreferences("settings", 0)
+                    .edit()
+                    .putString(
+                        "carBluetoothAddress",
+                        which == 0 ? "" : devices.get(which - 1).getAddress())
+                    .apply();
+                refresh();
+                dialog.dismiss();
+              })
+          .setNegativeButton("취소", null)
+          .show();
     } catch (SecurityException e) {activity.toast("근처 기기 권한을 확인해 주세요.");}
   }
 }

@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <instrumentation android:name="com.coolplayer.android.AutoSmoke" android:targetPackage="com.coolplayer.android"/>
+    <instrumentation android:name="com.coolplayer.android.LyricsRegression" android:targetPackage="com.coolplayer.android"/>
+    <instrumentation android:name="com.coolplayer.android.CarAwakeRegression" android:targetPackage="com.coolplayer.android"/>
+    <instrumentation android:name="com.coolplayer.android.LibraryRegression" android:targetPackage="com.coolplayer.android"/>
+    <instrumentation android:name="com.coolplayer.android.PlayerRegression" android:targetPackage="com.coolplayer.android"/>
+    <instrumentation android:name="com.coolplayer.android.MediaRegression" android:targetPackage="com.coolplayer.android"/>
+</manifest>

@@ -1,0 +1,14 @@
+<resources>
+    <string name="widget_description">Show album art and control playback from the home screen.</string>
+    <string name="widget_art">Album art</string>
+    <string name="widget_brand">Cool Player</string>
+    <string name="widget_choose">Choose a song</string>
+    <string name="widget_prev">Previous track</string>
+    <string name="widget_toggle">Play or pause</string>
+    <string name="widget_next">Next track</string>
+    <string name="widget_note">♫</string>
+    <string name="widget_arrow">▶</string>
+    <string name="widget_play">Play</string>
+    <string name="widget_lists">Playlists</string>
+    <string name="widget_empty">Create a playlist in the app</string>
+</resources>

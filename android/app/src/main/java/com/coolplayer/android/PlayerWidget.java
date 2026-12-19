@@ -10,20 +10,58 @@ import androidx.media3.common.*;
 public class PlayerWidget extends AppWidgetProvider {
   @Override
   public void onUpdate(Context c, AppWidgetManager manager, int[] ids) {
-    updateAll(c, null);
+    refresh(c);
   }
 
   @Override
-  public void onAppWidgetOptionsChanged(Context c, AppWidgetManager manager, int id, android.os.Bundle options) {
-    updateAll(c, null);
+  public void onAppWidgetOptionsChanged(
+      Context c, AppWidgetManager manager, int id, android.os.Bundle options) {
+    refresh(c);
+  }
+
+  private static final java.util.concurrent.ExecutorService worker =
+      java.util.concurrent.Executors.newSingleThreadExecutor();
+
+  void refresh(Context c) {
+    PendingResult result = goAsync();
+    worker.execute(
+        () -> {
+          try {
+            render(c.getApplicationContext());
+          } finally {
+            if (result != null) result.finish();
+          }
+        });
   }
 
   static void updateAll(Context c, Player player) {
-    updateType(c, player, PlayerWidget.class, R.layout.widget);
-    updateType(c, player, SquarePlayerWidget.class, R.layout.widget_square);
+    Context app = c.getApplicationContext();
+    if (player != null)
+      app.getSharedPreferences("widget", 0)
+          .edit()
+          .putBoolean("playing", PlaybackCommands.playing(player))
+          .putString(
+              "art",
+              player.getMediaMetadata().artworkUri == null
+                  ? ""
+                  : player.getMediaMetadata().artworkUri.toString())
+          .apply();
+    worker.execute(() -> render(app));
   }
 
-  static void updateType(Context c, Player player, Class<?> provider, int layout) {
+  static void render(Context c) {
+    updateType(c, PlayerWidget.class, R.layout.widget);
+    updateType(c, SquarePlayerWidget.class, R.layout.widget_square);
+  }
+
+  static Bitmap artwork(Context c, String uri) {
+    if (uri.isEmpty()) return null;
+    String id = android.net.Uri.parse(uri).getLastPathSegment();
+    Library.Track t = Library.catalog(c).find(id);
+    return t == null ? null : CoverLoader.decode(t.art, 384);
+  }
+
+  static void updateType(Context c, Class<?> provider, int layout) {
     AppWidgetManager m = AppWidgetManager.getInstance(c);
     int[] ids = m.getAppWidgetIds(new ComponentName(c, provider));
     if (ids.length == 0) return;
@@ -33,10 +71,7 @@ public class PlayerWidget extends AppWidgetProvider {
     v.setTextViewText(R.id.widget_title, title);
     v.setTextViewText(R.id.widget_artist, artist);
     android.content.SharedPreferences state = c.getSharedPreferences("widget", 0);
-    if (player != null) state.edit()
-        .putBoolean("playing", (player.getPlayWhenReady() && player.getPlaybackState() != Player.STATE_ENDED))
-        .putString("art", player.getMediaMetadata().artworkUri == null ? "" : player.getMediaMetadata().artworkUri.getPath()).apply();
-    boolean playing = player != null ? (player.getPlayWhenReady() && player.getPlaybackState() != Player.STATE_ENDED) : state.getBoolean("playing", false);
+    boolean playing = state.getBoolean("playing", false);
     widgetIcon(c, v, R.id.widget_play, playing ? "pause" : "play");
     v.setContentDescription(R.id.widget_play, playing ? "일시정지" : "재생");
     widgetIcon(c, v, R.id.widget_previous, "previous");
@@ -52,23 +87,18 @@ public class PlayerWidget extends AppWidgetProvider {
     v.setImageViewBitmap(R.id.widget_art, placeholder);
     String art = state.getString("art", "");
     if (!art.isEmpty()) {
-      BitmapFactory.Options options = new BitmapFactory.Options();
-      options.inJustDecodeBounds = true;
-      BitmapFactory.decodeFile(art, options);
-      options.inSampleSize = 1;
-      while (Math.max(options.outWidth, options.outHeight) / options.inSampleSize > 384)
-        options.inSampleSize *= 2;
-      options.inJustDecodeBounds = false;
-      Bitmap source = BitmapFactory.decodeFile(art, options);
+      Bitmap source = artwork(c, art);
       if (source != null) {
         Bitmap cover = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(cover);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        BitmapShader shader = new BitmapShader(source, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+        BitmapShader shader =
+            new BitmapShader(source, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
         Matrix matrix = new Matrix();
         float scale = 256f / Math.min(source.getWidth(), source.getHeight());
         matrix.setScale(scale, scale);
-        matrix.postTranslate((256 - source.getWidth() * scale) / 2, (256 - source.getHeight() * scale) / 2);
+        matrix.postTranslate(
+            (256 - source.getWidth() * scale) / 2, (256 - source.getHeight() * scale) / 2);
         shader.setLocalMatrix(matrix);
         paint.setShader(shader);
         canvas.drawRoundRect(new RectF(0, 0, 256, 256), 24, 24, paint);
@@ -86,8 +116,7 @@ public class PlayerWidget extends AppWidgetProvider {
     int[] controls = {R.id.widget_previous, R.id.widget_play, R.id.widget_next};
     String[] actions = {"previous", "toggle", "next"};
     for (int i = 0; i < controls.length; i++) {
-      Intent in =
-          new Intent(c, PlaybackService.class).setAction(c.getPackageName() + ".widget." + actions[i]);
+      Intent in = PlaybackCommands.command(c, c.getPackageName() + ".widget." + actions[i]);
       v.setOnClickPendingIntent(
           controls[i],
           PendingIntent.getForegroundService(
@@ -101,16 +130,22 @@ public class PlayerWidget extends AppWidgetProvider {
       // On Android 12+ use actual launcher bounds rather than one fixed art size.
       if (android.os.Build.VERSION.SDK_INT >= 31 && layout == R.layout.widget) {
         int artSize = Math.max(56, Math.min(196, Math.min(height - 32, width * 2 / 5)));
-        sized.setViewLayoutWidth(R.id.widget_art, artSize, android.util.TypedValue.COMPLEX_UNIT_DIP);
-        sized.setViewLayoutHeight(R.id.widget_art, artSize, android.util.TypedValue.COMPLEX_UNIT_DIP);
+        sized.setViewLayoutWidth(
+            R.id.widget_art, artSize, android.util.TypedValue.COMPLEX_UNIT_DIP);
+        sized.setViewLayoutHeight(
+            R.id.widget_art, artSize, android.util.TypedValue.COMPLEX_UNIT_DIP);
       }
       m.updateAppWidget(id, sized);
     }
   }
 
   static void widgetIcon(Context c, RemoteViews views, int id, String name) {
-    int resource = name.equals("pause") ? R.drawable.widget_pause : name.equals("previous") ? R.drawable.widget_previous : name.equals("next") ? R.drawable.widget_next : R.drawable.widget_play;
+    int resource =
+        name.equals("pause")
+            ? R.drawable.widget_pause
+            : name.equals("previous")
+                ? R.drawable.widget_previous
+                : name.equals("next") ? R.drawable.widget_next : R.drawable.widget_play;
     views.setImageViewResource(id, resource);
   }
-
 }

@@ -6,3 +6,8 @@ https://github.com/androidx/media
 https://github.com/androidx/androidx
 https://github.com/google/guava
 
+
+Jump3r 1.0.5 · LAME project and Sciss · LGPL 2.1 or later
+https://git.iem.at/sciss/jump3r
+https://repo.maven.apache.org/maven2/de/sciss/jump3r/1.0.5/
+MP3 인코더 소스는 Android 프로젝트의 third_party/jump3r에 포함됩니다.

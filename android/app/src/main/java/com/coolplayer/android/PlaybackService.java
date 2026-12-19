@@ -10,19 +10,82 @@ import java.util.*;
 import org.json.*;
 
 @androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
-public class PlaybackService extends MediaSessionService {
+public class PlaybackService extends MediaLibraryService {
+  static PlaybackService active;
+  PlaybackTools tools;
+  boolean carActive;
+  android.view.TextureView surface;
+
+  void video(android.view.TextureView view) {
+    if (player == null) return;
+    if (surface != null && surface != view) player.clearVideoTextureView(surface);
+    surface = view;
+    if (view != null) player.setVideoTextureView(view);
+    player.setTrackSelectionParameters(
+        player
+            .getTrackSelectionParameters()
+            .buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, view == null)
+            .build());
+  }
+
+  static void libraryRestored() {
+    if (active != null && !active.restored) active.restoreQueue();
+  }
+
   ExoPlayer player;
-  MediaSession session;
+  boolean queueDirty, restored;
+
+  static void removeDeleted(Set<String> removed) {
+    PlaybackService s = active;
+    if (s == null || s.player == null)
+      return; // restoreQueue also filters deleted IDs on cold start.
+    for (int i = s.player.getMediaItemCount() - 1; i >= 0; i--)
+      if (removed.contains(s.player.getMediaItemAt(i).mediaId)) s.player.removeMediaItem(i);
+  }
+
+  static long resumePosition(boolean found, String id, String savedId, long position) {
+    return found && id.equals(savedId) ? Math.max(0, position) : 0;
+  }
+
+  static long remaining(long end, long now) {
+    return Math.max(0, end - now);
+  }
+
+  void syncTimer() {
+    handler.removeCallbacks(sleep);
+    long end = getSharedPreferences("settings", 0).getLong("sleepEnd", 0);
+    if (end > 0) handler.postDelayed(sleep, remaining(end, System.currentTimeMillis()));
+  }
+
+  void scheduleProgress() {
+    handler.removeCallbacks(persist);
+    if (player.isPlaying()) handler.postDelayed(persist, 5000);
+  }
+
+  MediaLibrarySession session;
   final AppEqualizer equalizer = new AppEqualizer();
-  final android.content.SharedPreferences.OnSharedPreferenceChangeListener eqListener = (prefs, key) -> {
-    if ("eqPreset".equals(key) && player != null) applyEqualizer();
-  };
+  final android.content.SharedPreferences.OnSharedPreferenceChangeListener eqListener =
+      (prefs, key) -> {
+        if (("eqPreset".equals(key) || "advancedEq".equals(key)) && player != null)
+          applyEqualizer();
+      };
+
   void applyEqualizer() {
+    if (getSharedPreferences("settings", 0).getBoolean("advancedEq", false)) {
+      equalizer.release();
+      return;
+    }
     boolean applied = equalizer.apply(this, player.getAudioSessionId());
     getSharedPreferences("playback", 0).edit().putBoolean("eqApplied", applied).apply();
     if (!applied && player.getAudioSessionId() > 0)
-      android.widget.Toast.makeText(this, AppLanguage.text(this, "현재 오디오 출력에서 이퀄라이저를 사용할 수 없습니다"), android.widget.Toast.LENGTH_LONG).show();
+      android.widget.Toast.makeText(
+              this,
+              AppLanguage.text(this, "현재 오디오 출력에서 이퀄라이저를 사용할 수 없습니다"),
+              android.widget.Toast.LENGTH_LONG)
+          .show();
   }
+
   final Handler handler = new Handler(Looper.getMainLooper());
   static final String SLEEP = "com.coolplayer.android.SLEEP";
   final Runnable sleep =
@@ -35,16 +98,20 @@ public class PlaybackService extends MediaSessionService {
   final Runnable persist =
       new Runnable() {
         public void run() {
-          saveQueue();
-          handler.postDelayed(this, 5000);
+          if (player != null && player.isPlaying()) {
+            tools.history.sync(player, -1, tools.driving());
+            savePosition();
+            scheduleProgress();
+          }
         }
       };
 
   @Override
   public void onCreate() {
     super.onCreate();
+    tools = new PlaybackTools(this);
     player =
-        new ExoPlayer.Builder(this)
+        new ExoPlayer.Builder(this, tools.renderers())
             .setAudioAttributes(
                 new AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -54,20 +121,30 @@ public class PlaybackService extends MediaSessionService {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build();
+    video(null);
+    tools.attach(player);
     PendingIntent open =
         PendingIntent.getActivity(
             this,
             0,
             new Intent(this, MainActivity.class),
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-    session = new MediaSession.Builder(this, player).setSessionActivity(open).build();
+    session =
+        new MediaLibrarySession.Builder(this, player, new AutoLibraryCallback(this))
+            .setSessionActivity(open)
+            .build();
     getSharedPreferences("settings", 0).registerOnSharedPreferenceChangeListener(eqListener);
+    active = this;
     restoreQueue();
+    syncTimer();
     player.addListener(
         new Player.Listener() {
           @Override
           public void onShuffleModeEnabledChanged(boolean enabled) {
-            if (enabled) player.setShuffleOrder(new androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder(player.getMediaItemCount()));
+            if (enabled)
+              player.setShuffleOrder(
+                  new androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder(
+                      player.getMediaItemCount()));
           }
 
           @Override
@@ -79,15 +156,32 @@ public class PlaybackService extends MediaSessionService {
 
           @Override
           public void onEvents(Player p, Player.Events events) {
-            saveQueue();
-            PlayerWidget.updateAll(PlaybackService.this, p);
+            if (events.contains(Player.EVENT_TIMELINE_CHANGED)) queueDirty = true;
+            if (events.containsAny(
+                Player.EVENT_TIMELINE_CHANGED,
+                Player.EVENT_POSITION_DISCONTINUITY,
+                Player.EVENT_MEDIA_ITEM_TRANSITION,
+                Player.EVENT_MEDIA_METADATA_CHANGED,
+                Player.EVENT_PLAYBACK_STATE_CHANGED,
+                Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                Player.EVENT_IS_PLAYING_CHANGED,
+                Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
+                Player.EVENT_REPEAT_MODE_CHANGED,
+                Player.EVENT_PLAYER_ERROR)) saveQueue();
+            if (events.containsAny(
+                Player.EVENT_MEDIA_ITEM_TRANSITION,
+                Player.EVENT_MEDIA_METADATA_CHANGED,
+                Player.EVENT_PLAYBACK_STATE_CHANGED,
+                Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                Player.EVENT_PLAYER_ERROR)) PlayerWidget.updateAll(PlaybackService.this, p);
+            if (events.contains(Player.EVENT_IS_PLAYING_CHANGED)) scheduleProgress();
           }
         });
-    handler.post(persist);
+    scheduleProgress();
   }
 
   @Override
-  public MediaSession onGetSession(MediaSession.ControllerInfo info) {
+  public MediaLibrarySession onGetSession(MediaSession.ControllerInfo info) {
     return session;
   }
 
@@ -98,67 +192,102 @@ public class PlaybackService extends MediaSessionService {
     if (intent != null && intent.getAction() != null) {
       String action = intent.getAction();
       String prefix = getPackageName() + ".widget.";
+      if ((action.startsWith(prefix) || SLEEP.equals(action))
+          && !PlaybackCommands.internal(this, intent)) return START_NOT_STICKY;
       if (action.startsWith(prefix)) {
-        android.app.NotificationManager manager = getSystemService(android.app.NotificationManager.class);
-        manager.createNotificationChannel(new android.app.NotificationChannel(
-            "widget_playback", "Cool Player", android.app.NotificationManager.IMPORTANCE_LOW));
-        startForeground(DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID, new android.app.Notification.Builder(this, "widget_playback")
-            .setSmallIcon(R.drawable.brand_mono).setContentTitle("Cool Player")
-            .setContentText(AppLanguage.text(this, "재생"))
-            .setContentIntent(session.getSessionActivity()).setOnlyAlertOnce(true).build());
+        android.app.NotificationManager manager =
+            getSystemService(android.app.NotificationManager.class);
+        manager.createNotificationChannel(
+            new android.app.NotificationChannel(
+                "widget_playback", "Cool Player", android.app.NotificationManager.IMPORTANCE_LOW));
+        startForeground(
+            DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID,
+            new android.app.Notification.Builder(this, "widget_playback")
+                .setSmallIcon(R.drawable.brand_mono)
+                .setContentTitle("Cool Player")
+                .setContentText(AppLanguage.text(this, "재생"))
+                .setContentIntent(session.getSessionActivity())
+                .setOnlyAlertOnce(true)
+                .build());
       }
       if (action.equals(prefix + "playlist")) {
-        Library library = new Library(this);
+        Library library = Library.catalog(this);
         ArrayList<String> ids = library.playlists.get(intent.getStringExtra("playlist"));
         ArrayList<MediaItem> items = new ArrayList<>();
-        if (ids != null) for (String trackId : ids) {
-          Library.Track track = library.find(trackId);
-          if (track != null) items.add(track.media());
-        }
-        if (!items.isEmpty()) { player.setMediaItems(items); player.prepare(); player.play(); }
-      }
-      else if (action.equals(prefix + "previous")) player.seekToPreviousMediaItem();
-      else if (action.equals(prefix + "next")) player.seekToNextMediaItem();
-      else if (action.equals(prefix + "toggle")) {
-        if (player.getPlayWhenReady()) player.pause();
-        else {
-          if (player.getPlaybackState() == Player.STATE_ENDED) player.seekTo(0);
+        if (ids != null)
+          for (String trackId : ids) {
+            Library.Track track = library.find(trackId);
+            if (track != null) items.add(track.media());
+          }
+        if (!items.isEmpty()) {
+          player.setMediaItems(items);
           player.prepare();
           player.play();
         }
+      } else if (action.equals(prefix + "previous")) player.seekToPreviousMediaItem();
+      else if (action.equals(prefix + "next")) player.seekToNextMediaItem();
+      else if (action.equals(prefix + "toggle")) {
+        PlaybackCommands.toggle(
+            player,
+            () -> {
+              Library lib = Library.catalog(this);
+              ArrayList<MediaItem> songs = new ArrayList<>();
+              for (Library.Track t : lib.page(0, lib.tracks.size())) songs.add(t.media());
+              if (!songs.isEmpty()) {
+                player.setMediaItems(songs);
+                player.prepare();
+                player.play();
+              }
+            });
       }
       if (action.startsWith(prefix)) {
         saveQueue();
         PlayerWidget.updateAll(this, player);
-        handler.postDelayed(() -> {
-          if (!player.getPlayWhenReady() || player.getMediaItemCount() == 0) {
-            stopForeground(STOP_FOREGROUND_REMOVE);
-            stopSelf();
-          }
-        }, 1000);
+        handler.postDelayed(
+            () -> {
+              if (!player.getPlayWhenReady() || player.getMediaItemCount() == 0) {
+                stopForeground(STOP_FOREGROUND_REMOVE);
+                stopSelf();
+              }
+            },
+            1000);
       }
     }
     if (intent != null && SLEEP.equals(intent.getAction())) {
       handler.removeCallbacks(sleep);
       long minutes = intent.getLongExtra("minutes", 0);
-      if (minutes > 0) handler.postDelayed(sleep, minutes * 60_000);
+      minutes = Math.min(90, Math.max(0, minutes));
       getSharedPreferences("settings", 0)
           .edit()
           .putLong("sleepEnd", minutes > 0 ? System.currentTimeMillis() + minutes * 60_000 : 0)
           .apply();
+      syncTimer();
     }
     return super.onStartCommand(intent, flags, id);
   }
 
-  void saveQueue() {
-    if (player == null) return;
-    JSONArray a = new JSONArray();
-    for (int i = 0; i < player.getMediaItemCount(); i++) a.put(player.getMediaItemAt(i).mediaId);
-    getSharedPreferences("playback", 0)
+  void savePosition() {
+    if (!restored || player == null) return;
+    getSharedPreferences("playback_position", 0)
         .edit()
-        .putString("queue", a.toString())
-        .putInt("index", player.getCurrentMediaItemIndex())
-        .putLong("position", player.getCurrentPosition())
+        .putString(
+            "track",
+            player.getCurrentMediaItem() == null ? "" : player.getCurrentMediaItem().mediaId)
+        .putLong("position", Math.max(0, player.getCurrentPosition()))
+        .apply();
+  }
+
+  void saveQueue() {
+    if (player == null || !restored) return;
+    savePosition();
+    SharedPreferences.Editor edit = getSharedPreferences("playback", 0).edit();
+    if (queueDirty) {
+      JSONArray a = new JSONArray();
+      for (int i = 0; i < player.getMediaItemCount(); i++) a.put(player.getMediaItemAt(i).mediaId);
+      edit.putString("queue", a.toString());
+      queueDirty = false;
+    }
+    edit.putInt("index", player.getCurrentMediaItemIndex())
         .putBoolean("shuffle", player.getShuffleModeEnabled())
         .putInt("repeat", player.getRepeatMode())
         .putString(
@@ -180,25 +309,42 @@ public class PlaybackService extends MediaSessionService {
     try {
       SharedPreferences p = getSharedPreferences("playback", 0);
       JSONArray a = new JSONArray(p.getString("queue", "[]"));
-      Library l = new Library(this);
+      Library l = Library.catalog(this);
+      if (LibraryStore.get(this).failure != null) return;
+      restored = true;
       ArrayList<MediaItem> items = new ArrayList<>();
+      boolean found = false;
       int old = p.getInt("index", 0), index = 0;
       for (int i = 0; i < a.length(); i++) {
         Library.Track t = l.find(a.getString(i));
         if (t != null) {
-          if (i == old) index = items.size();
+          if (i == old) {
+            index = items.size();
+            found = true;
+          }
           items.add(t.media());
         }
       }
       if (!items.isEmpty()) {
-        player.setMediaItems(items, index, p.getLong("position", 0));
+        SharedPreferences resume = getSharedPreferences("playback_position", 0);
+        long position = found ? p.getLong("position", 0) : 0;
+        if (resume.contains("track"))
+          position =
+              resumePosition(
+                  found,
+                  items.get(index).mediaId,
+                  resume.getString("track", ""),
+                  resume.getLong("position", 0));
+        player.setMediaItems(items, index, Math.max(0, position));
         player.prepare();
       }
       player.setShuffleModeEnabled(p.getBoolean("shuffle", false));
       player.setRepeatMode(p.getInt("repeat", Player.REPEAT_MODE_OFF));
-    } catch (Exception ignored) {
+      queueDirty = items.size() != a.length();
+    } catch (Exception error) {
+      restored = true;
+      android.util.Log.w("CoolPlayer", "Queue restore failed", error);
     }
-    getSharedPreferences("settings", 0).edit().remove("sleepEnd").apply();
   }
 
   @Override
@@ -224,9 +370,14 @@ public class PlaybackService extends MediaSessionService {
       PlayerWidget.updateAll(this, player);
     }
     getSharedPreferences("settings", 0).unregisterOnSharedPreferenceChangeListener(eqListener);
+    tools.shutdown();
+    video(null);
     equalizer.release();
     if (session != null) session.release();
     if (player != null) player.release();
+    active = null;
+    player = null;
+    handler.removeCallbacksAndMessages(null);
     super.onDestroy();
   }
 }

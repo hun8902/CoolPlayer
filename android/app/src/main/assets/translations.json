@@ -1358,5 +1358,425 @@
   "가사 가져오기 결과": [
     "Lyrics import results",
     "Lyrics import results"
+  ],
+  "보관함 복구": [
+    "Recover library",
+    "ライブラリを復元"
+  ],
+  "보관함을 열거나 저장하지 못했습니다. 저장 공간을 확인한 뒤 다시 시도하세요. 백업을 복원하면 이후 변경 사항이 제외될 수 있습니다.": [
+    "Could not open or save the library. Check storage and retry. Restoring a backup may discard newer edits.",
+    "ライブラリを開くか保存できませんでした。空き容量を確認してください。バックアップを復元すると、新しい変更は失われる場合があります。"
+  ],
+  "보관함을 열거나 저장하지 못했습니다. 원본을 보호하기 위해 저장을 중지했습니다.": [
+    "Library unavailable. Saving stopped to protect your files.",
+    "ライブラリを保護するため保存を停止しました。"
+  ],
+  "보관함 백업에 실패했습니다. 저장 공간을 확인해 주세요.": [
+    "Library backup failed. Check available storage.",
+    "バックアップに失敗しました。空き容量を確認してください。"
+  ],
+  "백업 복원": [
+    "Restore backup",
+    "バックアップを復元"
+  ],
+  "다른 곡이 사용하는 가사 파일은 유지합니다.": [
+    "Lyric files shared by other songs will be kept.",
+    "他の曲が使う歌詞ファイルは残ります。"
+  ],
+  "음악 파일만 삭제": [
+    "Delete audio only",
+    "音源のみ削除"
+  ],
+  "가사 파일도 삭제": [
+    "Also delete lyric files",
+    "歌詞ファイルも削除"
+  ],
+  "다음 가사 파일도 기기에서 삭제합니다. 앱에서 복구할 수 없습니다.": [
+    "These lyric files will also be deleted from your device. This cannot be undone.",
+    "以下の歌詞ファイルも削除します。元に戻せません。"
+  ],
+  "선택한 파일을 삭제했습니다": [
+    "Selected files deleted",
+    "選択したファイルを削除しました"
+  ],
+  "읽지 못한 파일": [
+    "Unreadable files",
+    "読み込めなかったファイル"
+  ],
+  "일부 파일의 접근 권한을 유지하지 못했습니다. 폴더를 다시 선택해 주세요.": [
+    "Access to some files is temporary. Select the folder again.",
+    "一部のファイルへのアクセスは一時的です。フォルダを選択し直してください。"
+  ],
+  "스마트 재생목록": [
+    "Smart playlists",
+    "スマートプレイリスト"
+  ],
+  "청취 통계": [
+    "Listening stats",
+    "再生統計"
+  ],
+  "동영상 파일 선택": [
+    "Choose video files",
+    "動画ファイルを選択"
+  ],
+  "영상 재생 · 곡 분리 · 음원 추출": [
+    "Play video, split or export audio",
+    "動画再生・曲の分割・音声抽出"
+  ],
+  "곡 분리 · 음원 추출 · 자동 매칭": [
+    "Split, export audio or match",
+    "曲の分割・音声抽出・自動検索"
+  ],
+  "음악": [
+    "Audio",
+    "音楽"
+  ],
+  "동영상": [
+    "Video",
+    "動画"
+  ],
+  "동영상으로 재생": [
+    "Play video",
+    "動画として再生"
+  ],
+  "구간": [
+    "Clip",
+    "区間"
+  ],
+  "시간표로 곡 나누기": [
+    "Split by timestamps",
+    "タイムスタンプで分割"
+  ],
+  "음원 추출 · 구간 저장": [
+    "Export audio or a clip",
+    "音声・区間を書き出す"
+  ],
+  "앨범아트 · 가사 자동 매칭": [
+    "Match artwork and lyrics",
+    "カバーと歌詞を自動検索"
+  ],
+  "미리 보기": [
+    "Preview",
+    "プレビュー"
+  ],
+  "한 줄에 시작 시각과 곡명을 입력하세요. 다음 시작 시각이 앞 곡의 끝입니다. 원본은 유지합니다.": [
+    "Enter a start time and title on each line. Each track ends at the next timestamp. The source stays intact.",
+    "1行ずつ開始時刻と曲名を入力します。次の開始時刻が前の曲の終了時刻になります。元のファイルは保持されます。"
+  ],
+  "시작  ·  분:초.밀리초": [
+    "Start · min:sec.ms",
+    "開始 · 分:秒.ミリ秒"
+  ],
+  "종료": [
+    "End",
+    "終了"
+  ],
+  "현재 위치를 시작으로": [
+    "Start here",
+    "現在の位置から"
+  ],
+  "현재 위치를 끝으로": [
+    "End here",
+    "現在の位置まで"
+  ],
+  "원본 복사는 압축 프레임 경계에 맞춥니다. M4A와 MP3 변환은 다시 인코딩합니다.": [
+    "Copy uses compressed frame boundaries. M4A and MP3 conversions re-encode the audio.",
+    "コピーは圧縮フレーム単位です。M4A・MP3変換では再エンコードします。"
+  ],
+  "형식 선택": [
+    "Choose format",
+    "形式を選択"
+  ],
+  "추출 형식": [
+    "Output format",
+    "書き出し形式"
+  ],
+  "원본 오디오 복사 · 지원 코덱": [
+    "Copy original audio if supported",
+    "元の音声をコピー（対応形式）"
+  ],
+  "오디오 추출": [
+    "Export audio",
+    "音声を書き出す"
+  ],
+  "준비 중…": [
+    "Preparing…",
+    "準備中…"
+  ],
+  "표지와 가사 검색": [
+    "Find artwork and lyrics",
+    "カバーと歌詞を検索"
+  ],
+  "가사만": [
+    "Lyrics only",
+    "歌詞のみ"
+  ],
+  "표지만 검색": [
+    "Artwork only",
+    "カバーのみ"
+  ],
+  "영상 장면을 표지로 · 오프라인": [
+    "Use video frame offline",
+    "動画のフレームを使用（オフライン）"
+  ],
+  "빈 항목만 찾습니다. 검색 시 곡명과 가수 정보를 iTunes 및 기존 가사 검색 서비스에 전송합니다. 일치하는 표지가 없으면 영상 프레임을 사용합니다.": [
+    "Only fills missing items. Online searches send titles and artists to iTunes and lyrics services. If there is no match, a video frame is used.",
+    "空欄のみ補完します。オンライン検索では曲名とアーティスト名をiTunesや歌詞検索サービスに送信します。カバーがなければ動画のフレームを使用します。"
+  ],
+  "검색 준비 중…": [
+    "Preparing search…",
+    "検索準備中…"
+  ],
+  "저장하고 보관함에 추가했습니다.": [
+    "Saved and added to your library.",
+    "保存してライブラリに追加しました。"
+  ],
+  "차량 연결 중에는 음악 모드만 사용할 수 있습니다.": [
+    "Only audio mode is available while connected to a car.",
+    "車に接続中は音声のみ再生できます。"
+  ],
+  "고급 이퀄라이저": [
+    "Advanced EQ",
+    "詳細イコライザー"
+  ],
+  "음량 평준화": [
+    "Volume normalization",
+    "音量の均一化"
+  ],
+  "무음 구간 건너뛰기": [
+    "Skip silence",
+    "無音部分をスキップ"
+  ],
+  "A–B 구간 반복": [
+    "A–B loop",
+    "A–Bリピート"
+  ],
+  "현재 위치를 A로 지정": [
+    "Set A here",
+    "ここをAに設定"
+  ],
+  "현재 위치를 B로 지정하고 반복": [
+    "Set B here and repeat",
+    "ここをBに設定して反復"
+  ],
+  "구간 반복 해제": [
+    "Clear loop",
+    "区間リピートを解除"
+  ],
+  "재생 중 시작 지점 A를 지정하세요.": [
+    "Set a loop start point during playback.",
+    "再生中に開始位置Aを指定してください。"
+  ],
+  "먼저 곡을 재생해 주세요.": [
+    "Play a track first.",
+    "先に曲を再生してください。"
+  ],
+  "음량 자동 평준화": [
+    "Normalize volume",
+    "音量を自動調整"
+  ],
+  "기준 음량": [
+    "Target loudness",
+    "目標音量"
+  ],
+  "조용하게  −18 LUFS": [
+    "Quiet  −18 LUFS",
+    "静か  −18 LUFS"
+  ],
+  "표준  −14 LUFS": [
+    "Standard  −14 LUFS",
+    "標準  −14 LUFS"
+  ],
+  "크게  −11 LUFS": [
+    "Loud  −11 LUFS",
+    "大きめ  −11 LUFS"
+  ],
+  "클리핑 방지 · 피크 여유 1 dB": [
+    "Protect peaks · 1 dB headroom",
+    "クリッピング防止 · 余裕 1 dB"
+  ],
+  "앨범 내 음량 차이 유지": [
+    "Preserve album dynamics",
+    "アルバム内の音量差を維持"
+  ],
+  "재생한 곡을 기기에서 분석해 다음 재생에도 적용합니다. 전체 분석은 오래 걸릴 수 있습니다. 앨범 모드는 같은 아티스트와 앨범의 분석된 곡을 기준으로 합니다.": [
+    "Tracks are analyzed locally and results are saved. A full scan can take time. Album mode groups analyzed tracks by artist and album.",
+    "端末上で分析して保存します。全曲の分析には時間がかかる場合があります。アルバムモードはアーティストとアルバムで分類します。"
+  ],
+  "전체 음량 · BPM 분석": [
+    "Scan loudness and BPM",
+    "全曲の音量・BPMを分析"
+  ],
+  "음량 · BPM 분석": [
+    "Loudness and BPM",
+    "音量・BPM分析"
+  ],
+  "분석 준비 중…": [
+    "Preparing scan…",
+    "分析の準備中…"
+  ],
+  "고급 EQ 사용": [
+    "Enable advanced EQ",
+    "詳細EQを使用"
+  ],
+  "공통 EQ 편집": [
+    "Edit default EQ",
+    "共通EQを編集"
+  ],
+  "현재 기기 전용 EQ 편집": [
+    "Edit EQ for this output",
+    "現在の出力のEQを編集"
+  ],
+  "현재 기기 설정 해제": [
+    "Remove output override",
+    "現在の出力設定を解除"
+  ],
+  "저장한 프리셋": [
+    "Saved presets",
+    "保存済みプリセット"
+  ],
+  "현재 출력": [
+    "Current output",
+    "現在の出力"
+  ],
+  "기본 출력": [
+    "Default output",
+    "標準出力"
+  ],
+  "기기 전용 설정 적용": [
+    "Output profile selected",
+    "出力専用の設定"
+  ],
+  "공통 설정 적용": [
+    "Default profile selected",
+    "共通設定"
+  ],
+  "재생 중 출력 장치가 바뀌면 해당 설정을 불러옵니다.": [
+    "Profiles follow the active audio output.",
+    "再生中に出力が変わると対応する設定に切り替わります。"
+  ],
+  "EQ 편집에서 이름을 지정해 저장하세요.": [
+    "Save a named preset in the EQ editor.",
+    "EQ編集で名前を付けて保存してください。"
+  ],
+  "공통 EQ로 사용": [
+    "Use as default",
+    "共通EQとして使用"
+  ],
+  "현재 출력에 사용": [
+    "Use for this output",
+    "現在の出力に適用"
+  ],
+  "프리셋 삭제": [
+    "Delete preset",
+    "プリセットを削除"
+  ],
+  "조절하면 즉시 저장됩니다. 대역을 눌러 중심 주파수와 Q를 설정하세요.": [
+    "Edits save immediately. Tap a frequency to change its center and Q.",
+    "調整するとすぐに保存されます。周波数をタップして中心周波数とQを変更できます。"
+  ],
+  "프리앰프": [
+    "Preamp",
+    "プリアンプ"
+  ],
+  "좌 ↔ 우": [
+    "L ↔ R",
+    "左 ↔ 右"
+  ],
+  "공통 EQ · dB": [
+    "Default EQ · dB",
+    "共通EQ · dB"
+  ],
+  "기기 전용 EQ · dB": [
+    "Output EQ · dB",
+    "出力専用EQ · dB"
+  ],
+  "적용": [
+    "Apply",
+    "適用"
+  ],
+  "이름 저장": [
+    "Save as preset",
+    "名前を付けて保存"
+  ],
+  "프리셋 이름": [
+    "Preset name",
+    "プリセット名"
+  ],
+  "중심 주파수 · 대역폭": [
+    "Frequency and bandwidth",
+    "中心周波数・帯域幅"
+  ],
+  "플랫 · 저음 강조 · 보컬 강조": [
+    "Flat, bass or vocal boost",
+    "フラット・低音強調・ボーカル強調"
+  ],
+  "기본 음색 선택": [
+    "Select a starting EQ",
+    "基本音色を選択"
+  ],
+  "오늘의 믹스": [
+    "Daily mix",
+    "今日のミックス"
+  ],
+  "요즘 빠진 곡": [
+    "On repeat",
+    "最近よく聴く曲"
+  ],
+  "오랜만에 듣는 곡": [
+    "Rediscover",
+    "久しぶりの曲"
+  ],
+  "끝까지 자주 들은 곡": [
+    "Frequently finished",
+    "最後まで聴く曲"
+  ],
+  "출근길 믹스": [
+    "Morning commute",
+    "通勤ミックス"
+  ],
+  "드라이브 믹스": [
+    "Driving mix",
+    "ドライブミックス"
+  ],
+  "지금 곡과 비슷한 음악": [
+    "Similar to this track",
+    "この曲に似た音楽"
+  ],
+  "아직 듣지 않은 곡": [
+    "Not played yet",
+    "未再生の曲"
+  ],
+  "들을 때마다 기기 안의 청취 기록으로 최대 50곡을 고릅니다. 선택할 때마다 다시 계산합니다.": [
+    "Selects up to 50 tracks using your local listening history.",
+    "端末の再生履歴から最大50曲を選びます。"
+  ],
+  "들을 때마다 기기 안의 청취 기록으로 최대 50곡을 고릅니다.": [
+    "Selects up to 50 tracks using your local listening history.",
+    "端末の再生履歴から最大50曲を選びます。"
+  ],
+  "기록 초기화": [
+    "Clear history",
+    "履歴を消去"
+  ],
+  "청취 기록만 삭제할까요?": [
+    "Delete listening history only?",
+    "再生履歴のみを削除しますか？"
+  ],
+  "목록 저장": [
+    "Save playlist",
+    "プレイリストを保存"
+  ],
+  "조건에 맞는 곡이 아직 없습니다.": [
+    "No matching tracks yet.",
+    "まだ条件に合う曲がありません。"
+  ],
+  "음향 · 영상 사용법": [
+    "Audio and video guide",
+    "音声・動画の使い方"
+  ],
+  "MP3 인코더 · Jump3r": [
+    "MP3 encoder · Jump3r",
+    "MP3エンコーダー · Jump3r"
   ]
 }

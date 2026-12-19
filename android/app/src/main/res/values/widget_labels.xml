@@ -1,0 +1,13 @@
+<resources>
+    <string name="widget_art">앨범아트</string>
+    <string name="widget_brand">Cool Player</string>
+    <string name="widget_choose">음악을 선택하세요</string>
+    <string name="widget_prev">이전 곡</string>
+    <string name="widget_toggle">재생 또는 일시정지</string>
+    <string name="widget_next">다음 곡</string>
+    <string name="widget_note">♫</string>
+    <string name="widget_arrow">▶</string>
+    <string name="widget_play">재생</string>
+    <string name="widget_lists">재생목록</string>
+    <string name="widget_empty">앱의 목록에서 재생목록을 만들어 주세요</string>
+</resources>

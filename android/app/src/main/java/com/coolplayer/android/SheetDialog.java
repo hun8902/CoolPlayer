@@ -112,12 +112,16 @@ final class SheetDialog extends Dialog {
         TextView text = a.text(spec.items[i], 15, a.ink);
         text.setIncludeFontPadding(true);
         if (spec.single) {
-          text.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+          text.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
           text.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
           text.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY);
         }
         row.addView(text, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView mark = a.text(spec.selected == i ? "✓" : spec.navigation ? "›" : "", 16, spec.selected == i ? a.accent : a.muted);
+        TextView mark =
+            a.text(
+                spec.selected == i ? "✓" : spec.navigation ? "›" : "",
+                16,
+                spec.selected == i ? a.accent : a.muted);
         row.addView(mark);
         row.setBackground(
             new android.graphics.drawable.RippleDrawable(
@@ -153,7 +157,8 @@ final class SheetDialog extends Dialog {
     }
     LinearLayout buttons = a.column();
     for (Action action : spec.actions) {
-      if (action.listener == null && (action.label.equals(a.tr("닫기")) || action.label.equals(a.tr("확인")))) continue;
+      if (action.listener == null
+          && (action.label.equals(a.tr("닫기")) || action.label.equals(a.tr("확인")))) continue;
       a.space(buttons, 8);
       TextView b =
           a.button(
@@ -167,7 +172,8 @@ final class SheetDialog extends Dialog {
         b.setTextColor(a.darkTheme ? 0xff172031 : Color.WHITE);
       } else {
         b.setBackgroundColor(Color.TRANSPARENT);
-        b.setTextColor(action.label.contains("비우기") || action.label.contains("삭제") ? 0xffff453a : a.accent);
+        b.setTextColor(
+            action.label.contains("비우기") || action.label.contains("삭제") ? 0xffff453a : a.accent);
       }
       buttons.addView(b, new LinearLayout.LayoutParams(-1, a.dp(50)));
     }

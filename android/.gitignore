@@ -6,3 +6,9 @@ local.properties
 *.keystore
 *.apk
 release.properties
+
+.idea/
+app/release/
+*.aab
+*.apks
+*.idsig

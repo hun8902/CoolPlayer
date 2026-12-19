@@ -36,7 +36,7 @@ final class Lyrics {
 
   static ArrayList<Line> parse(String raw) {
     ArrayList<Line> lines = new ArrayList<>();
-    Pattern p = Pattern.compile("\\[(\\d+):(\\d{2})(?:[.:](\\d{1,3}))?\\]");
+    Pattern p = Pattern.compile("\\[(\\d{1,9}):([0-5]\\d)(?:[.:](\\d{1,3}))?\\]");
     long offset = 0;
     Matcher off =
         Pattern.compile("\\[offset:([+-]?\\d+)\\]", Pattern.CASE_INSENSITIVE).matcher(raw);
@@ -52,31 +52,78 @@ final class Lyrics {
       while (m.find()) {
         String f = m.group(3);
         long fraction = f == null ? 0 : Long.parseLong((f + "00").substring(0, 3));
-        times.add(
-            Long.parseLong(m.group(1)) * 60000
-                + Long.parseLong(m.group(2)) * 1000
-                + fraction
-                + offset);
+        long millis =
+            Long.parseLong(m.group(1)) * 60000 + Long.parseLong(m.group(2)) * 1000 + fraction;
+        if (offset > Long.MAX_VALUE - millis) continue;
+        times.add(Math.max(0, millis + offset));
+        if (lines.size() + times.size() > 5000) return new ArrayList<>();
         end = m.end();
       }
-      for (long time : times) lines.add(new Line(time, row.substring(end).trim()));
+      String words = row.substring(end).trim();
+      for (long time : times) lines.add(new Line(time, words));
     }
     lines.sort(Comparator.comparingLong(l -> l.time));
     return lines;
   }
 
-  static String request(String address) throws Exception {
-    HttpURLConnection c = (HttpURLConnection) new URL(address).openConnection();
-    c.setConnectTimeout(12000);
-    c.setReadTimeout(15000);
-    c.setRequestProperty("User-Agent", "CoolPlayer/1.0 (Android local music player)");
+  static int active(List<Line> lines, long at) {
+    int lo = 0, hi = lines.size();
+    while (lo < hi) {
+      int mid = (lo + hi) >>> 1;
+      if (lines.get(mid).time <= at) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo - 1;
+  }
+
+  static final class HttpFailure extends IOException {
+    final int status;
+    HttpFailure(int status, String message) { super(message); this.status = status; }
+  }
+  private static final Map<String, Long> nextRequest = new HashMap<>();
+  private static final Map<String, Long> blockedUntil = new HashMap<>();
+  static synchronized String request(String address) throws Exception {
+    URL url = new URL(address);
+    String host = url.getHost();
+    long now = System.currentTimeMillis();
+    long blocked = blockedUntil.getOrDefault(host, 0L);
+    if (blocked > now)
+      throw new HttpFailure(
+          429, "서비스 요청 제한: " + ((blocked - now + 999) / 1000) + "초 후 다시 시도해 주세요.");
+    long delay = nextRequest.getOrDefault(host, 0L) - now;
+    if (delay > 0) Thread.sleep(delay);
+    HttpURLConnection c = (HttpURLConnection) url.openConnection();
+    c.setConnectTimeout(8000);
+    c.setReadTimeout(12000);
+    c.setRequestProperty("User-Agent", "CoolPlayer/1.6.0 (https://hun8902.github.io/CoolPlayer/)");
     c.setRequestProperty("Accept", "application/json,text/html");
     try {
-      if (c.getResponseCode() != 200) throw new IOException("응답 " + c.getResponseCode());
+      int code = c.getResponseCode();
+      if (code == 429 || code == 503) {
+        long retry = code == 429 ? 60_000 : 5000;
+        String header = c.getHeaderField("Retry-After");
+        if (header != null) try { retry = Math.max(0, Long.parseLong(header.trim()) * 1000); }
+        catch (NumberFormatException ignored) {
+          try {
+              retry =
+                  Math.max(
+                      0,
+                      new java.text.SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", Locale.US)
+                              .parse(header)
+                              .getTime()
+                          - System.currentTimeMillis());
+            }
+          catch (Exception ignoredDate) { }
+        }
+        blockedUntil.put(host, System.currentTimeMillis() + retry);
+      }
+      if (code != 200) throw new HttpFailure(code, "가사 서비스 응답 " + code);
       try (InputStream in = c.getInputStream()) {
         return new String(Library.readBytes(in, 4_000_000), StandardCharsets.UTF_8);
       }
     } finally {
+      nextRequest.put(
+          host, System.currentTimeMillis() + (host.equals("musicbrainz.org") ? 1100 : 600));
       c.disconnect();
     }
   }
@@ -144,8 +191,10 @@ final class Lyrics {
             r.artist = j.optString("artistName");
             r.album = j.optString("albumName");
             r.text = j.optString("syncedLyrics", "");
-            if (r.text.trim().isEmpty() || r.text.equals("null")) r.text = j.optString("plainLyrics", "");
-            if (!r.text.trim().isEmpty() && !r.text.equals("null") && ids.add(r.id)) internationalResults.add(r);
+            if (r.text.trim().isEmpty() || r.text.equals("null"))
+              r.text = j.optString("plainLyrics", "");
+            if (!r.text.trim().isEmpty() && !r.text.equals("null") && ids.add(r.id))
+              internationalResults.add(r);
           }
         } catch (Exception e) {
           out.notice += "LRCLIB 연결을 확인해 주세요. ";
@@ -197,12 +246,18 @@ final class Lyrics {
         .replace("아이묭", "aimyon").replace("아도", "Ado");
   }
 
-  static String norm(String s) {
-    return Normalizer.normalize(international(s), Normalizer.Form.NFKC)
+  private static final Map<String, String> normalForms = new LinkedHashMap<>();
+  static synchronized String norm(String s) {
+    String cached = normalForms.get(s);
+    if (cached != null) return cached;
+    String normalized = Normalizer.normalize(international(s), Normalizer.Form.NFKC)
         .toLowerCase(Locale.ROOT)
         .replace("십센치", "10cm")
         .replace("아이유", "iu")
         .replaceAll("[^\\p{L}\\p{N}]", "");
+    if (normalForms.size() >= 4096) normalForms.clear();
+    normalForms.put(s, normalized);
+    return normalized;
   }
 
   static String originalTitle(Library.Track t) {
@@ -213,20 +268,27 @@ final class Lyrics {
       String query = "artist:\"" + artist + "\" AND (recording:\"" + title
           + "\" OR alias:\"" + title + "\") AND dur:[" + Math.max(0, t.duration - 3000)
           + " TO " + (t.duration + 3000) + "]";
-      JSONArray recordings = new JSONObject(request("https://musicbrainz.org/ws/2/recording/?fmt=json&limit=10&query=" + enc(query))).optJSONArray("recordings");
+      JSONArray recordings =
+          new JSONObject(
+                  request(
+                      "https://musicbrainz.org/ws/2/recording/?fmt=json&limit=10&query="
+                          + enc(query)))
+              .optJSONArray("recordings");
       if (recordings == null) return "";
       LinkedHashSet<String> candidates = new LinkedHashSet<>();
       for (int i = 0; i < recordings.length(); i++) {
         JSONObject item = recordings.getJSONObject(i);
-        if (item.optInt("score", 0) < 95 || Math.abs(item.optLong("length", -1) - t.duration) > 3000) continue;
+        if (item.optInt("score", 0) < 95
+            || Math.abs(item.optLong("length", -1) - t.duration) > 3000) continue;
         JSONArray credits = item.optJSONArray("artist-credit");
         boolean artistMatches = false;
         if (credits != null) for (int j = 0; j < credits.length(); j++) {
           JSONObject credit = credits.optJSONObject(j);
           if (credit == null) continue;
           JSONObject person = credit.optJSONObject("artist");
-          if (norm(credit.optString("name")).equals(norm(t.artist))
-              || (person != null && norm(person.optString("name")).equals(norm(t.artist)))) artistMatches = true;
+            if (LyricsAuto.sameArtist(credit.optString("name"), t.artist)
+                || (person != null && LyricsAuto.sameArtist(person.optString("name"), t.artist)))
+              artistMatches = true;
         }
         String candidate = item.optString("title", "").trim();
         if (artistMatches && !candidate.isEmpty()) candidates.add(candidate);
@@ -235,30 +297,10 @@ final class Lyrics {
     } catch (Exception ignored) { return ""; }
   }
 
-  static String matchingLyrics(String title, Library.Track t) throws Exception {
-    Page p = search(title, t.artist.equals("알 수 없는 아티스트") ? "" : t.artist, 0);
-    String plain = null;
-    for (Result r : p.results) {
-      if (!norm(r.title).equals(norm(title))) continue;
-      if (!t.artist.equals("알 수 없는 아티스트") && !norm(r.artist).equals(norm(t.artist))) continue;
-      try {
-        String raw = resolve(r);
-        if (raw.trim().isEmpty()) continue;
-        if (!parse(raw).isEmpty()) return raw;
-        if (plain == null) plain = raw;
-      } catch (Exception ignored) {}
-    }
-    return plain;
+  static String automatic(android.content.Context context, Library.Track track, boolean refresh) throws Exception {
+    return LyricsAuto.automatic(context, track, refresh, Lyrics::request);
   }
-
-  static String automatic(Library.Track t) throws Exception {
-    String raw = matchingLyrics(t.lyricSearchTitle.isEmpty() ? t.title : t.lyricSearchTitle, t);
-    if (raw != null) return raw;
-    String original = originalTitle(t);
-    if (!original.isEmpty() && !norm(original).equals(norm(t.title))) {
-      raw = matchingLyrics(original, t);
-      if (raw != null) { t.lyricSearchTitle = original; return raw; }
-    }
-    throw new IOException("일치하는 가사를 찾지 못했습니다. 곡명과 가수를 직접 검색해 주세요.");
+  static String automatic(android.content.Context context, Library.Track track) throws Exception {
+    return LyricsAuto.automatic(context, track);
   }
 }

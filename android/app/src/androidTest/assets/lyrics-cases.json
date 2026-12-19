@@ -1,0 +1,589 @@
+[
+  {
+    "local": {
+      "title": "Rock will never die",
+      "artist": "싸이 (PSY)",
+      "album": "PSY 8th 4X2=8",
+      "duration": 183421
+    },
+    "record": {
+      "id": 15855417,
+      "trackName": "Rock will never die",
+      "artistName": "싸이 (PSY)",
+      "albumName": "PSY 8th 4X2=8",
+      "duration": 183.4611456,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "Siren",
+      "artist": "RIIZE",
+      "album": "RIIZING - The 1st Mini Album",
+      "duration": 147962
+    },
+    "record": {
+      "id": 10348512,
+      "trackName": "Siren",
+      "artistName": "RIIZE",
+      "albumName": "RIIZING - The 1st Mini Album",
+      "duration": 147.0,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "감동이야 (Feat. 성시경)",
+      "artist": "싸이 (Psy)",
+      "album": "싸다9",
+      "duration": 220187
+    },
+    "record": {
+      "id": 22892425,
+      "trackName": "You Move Me (감동이야) (featuring Sung Si-kyung)",
+      "artistName": "PSY",
+      "albumName": "PSY 9th",
+      "duration": 220.186757,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "고민중독",
+      "artist": "qwer",
+      "album": "1st Mini Album 'MANITO'",
+      "duration": 175880
+    },
+    "record": {
+      "id": 17563748,
+      "trackName": "고민중독",
+      "artistName": "QWER",
+      "albumName": "1st Mini Album 'MANITO'",
+      "duration": 176.0,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "고장난걸까",
+      "artist": "10cm",
+      "album": "Queen of Tears (Original Television Soundtrack) Special",
+      "duration": 235507
+    },
+    "record": {
+      "id": 9910788,
+      "trackName": "Tell Me It's Not a Dream",
+      "artistName": "10CM",
+      "albumName": "Queen of Tears (Original Television Soundtrack) Special",
+      "duration": 236.0,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "꽃송이가",
+      "artist": "버스커 버스커(Busker Busker)",
+      "album": "버스커 버스커 1집",
+      "duration": 204840
+    },
+    "record": {
+      "id": 5230010,
+      "trackName": "Bloom",
+      "artistName": "Busker Busker",
+      "albumName": "Busker Busker 1st",
+      "duration": 203.0,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "나팔바지",
+      "artist": "싸이 (PSY)",
+      "album": "칠집싸이다",
+      "duration": 223215
+    },
+    "record": {
+      "id": 22895121,
+      "trackName": "Napal Baji (나팔바지)",
+      "artistName": "PSY",
+      "albumName": "PSY 7th Album (Chiljip Psy-da)",
+      "duration": 223.215238,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "내 이름 맑음",
+      "artist": "qwer",
+      "album": "2nd Mini Album 'Algorithm's Blossom'",
+      "duration": 188320
+    },
+    "record": {
+      "id": 23069625,
+      "trackName": "My Name is Malguem (내 이름 맑음)",
+      "artistName": "QWER",
+      "albumName": "2nd Mini Album 'Algorithm's Blossom'",
+      "duration": 188.0,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "눈물참기",
+      "artist": "QWER",
+      "album": "3rd Mini Album '난 네 편이야, 온 세상이 불협일지라도'",
+      "duration": 202027
+    },
+    "record": {
+      "id": 32997934,
+      "trackName": "눈물참기",
+      "artistName": "QWER",
+      "albumName": "3rd Mini Album '난 네 편이야, 온 세상이 불협일지라도' - EP",
+      "duration": 202.0,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "다가가도 될까 (By Your Side)",
+      "artist": "BANG YE DAM",
+      "album": "No Gain No Love (Original Soundtrack)",
+      "duration": 246440
+    },
+    "record": {
+      "id": 35645543,
+      "trackName": "By Your Side",
+      "artistName": "BANG YEDAM",
+      "albumName": "No Gain No Love, Pt. 7 (Original Soundtrack)",
+      "duration": 246.0,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "더 바랄게 없죠",
+      "artist": "KIM TAE RAE",
+      "album": "Queen of Tears (Original Television Soundtrack) Special",
+      "duration": 253640
+    },
+    "record": {
+      "id": 9910784,
+      "trackName": "More Than Enough",
+      "artistName": "KIM TAE RAE",
+      "albumName": "Queen of Tears (Original Television Soundtrack) Special",
+      "duration": 254.0,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "떨림",
+      "artist": "Dori",
+      "album": "Queen of Tears (Original Television Soundtrack) Special",
+      "duration": 220880
+    },
+    "record": {
+      "id": 9910782,
+      "trackName": "Heart Flutter",
+      "artistName": "dori",
+      "albumName": "Queen of Tears (Original Television Soundtrack) Special",
+      "duration": 221.0,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "멈춰줘",
+      "artist": "헤이즈 (Heize)",
+      "album": "Queen of Tears (Original Television Soundtrack) Special",
+      "duration": 232027
+    },
+    "record": {
+      "id": 9359492,
+      "trackName": "Hold Me Back",
+      "artistName": "HEIZE",
+      "albumName": "Queen of Tears (Original Television Soundtrack) Special",
+      "duration": 232.026,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "모든 걸 가르쳐준 사람이니까",
+      "artist": "헤이즈 (Heize)",
+      "album": "FALLIN'",
+      "duration": 220865
+    },
+    "record": {
+      "id": 14987518,
+      "trackName": "It was all you",
+      "artistName": "HEIZE",
+      "albumName": "FALLIN’",
+      "duration": 221.0,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "모험",
+      "artist": "YOASOBI",
+      "album": "THE BOOK 3",
+      "duration": 198853
+    },
+    "record": {
+      "id": 3821967,
+      "trackName": "アドベンチャー",
+      "artistName": "YOASOBI",
+      "albumName": "THE BOOK 3",
+      "duration": 199.0,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "무대에 서서",
+      "artist": "YOASOBI",
+      "album": "舞台に立って",
+      "duration": 207959
+    },
+    "record": {
+      "id": 25208835,
+      "trackName": "舞台に立って",
+      "artistName": "YOASOBI",
+      "albumName": "Butai ni tatte",
+      "duration": 207.95875,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "미래일기",
+      "artist": "헤이즈 (Heize)",
+      "album": "FALLIN'",
+      "duration": 195056
+    },
+    "record": {
+      "id": 20858512,
+      "trackName": "Broken diary",
+      "artistName": "Heize",
+      "albumName": "FALLIN’",
+      "duration": 195.0,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "미스터",
+      "artist": "YOASOBI",
+      "album": "THE BOOK 3",
+      "duration": 185573
+    },
+    "record": {
+      "id": 3821976,
+      "trackName": "ミスター",
+      "artistName": "YOASOBI",
+      "albumName": "THE BOOK 3",
+      "duration": 186.0,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "바다의 뜻대로",
+      "artist": "YOASOBI",
+      "album": "THE BOOK 3",
+      "duration": 256120
+    },
+    "record": {
+      "id": 2465002,
+      "trackName": "海のまにまに",
+      "artistName": "YOASOBI",
+      "albumName": "はじめての",
+      "duration": 256.0,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "밤이 깊었네 (Feat. 헤이즈)",
+      "artist": "싸이 (Psy)",
+      "album": "싸다9",
+      "duration": 185809
+    },
+    "record": {
+      "id": 22894330,
+      "trackName": "Sleepless (밤이 깊었네) (featuring Heize)",
+      "artistName": "PSY",
+      "albumName": "PSY 9th",
+      "duration": 185.808549,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "비리비리",
+      "artist": "YOASOBI",
+      "album": "Biri-Biri",
+      "duration": 187326
+    },
+    "record": {
+      "id": 4453863,
+      "trackName": "Biri-Biri",
+      "artistName": "YOASOBI",
+      "albumName": "Biri-Biri",
+      "duration": 187.0,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "아이돌",
+      "artist": "YOASOBI",
+      "album": "THE BOOK 3",
+      "duration": 211733
+    },
+    "record": {
+      "id": 3818936,
+      "trackName": "アイドル",
+      "artistName": "YOASOBI",
+      "albumName": "THE BOOK 3",
+      "duration": 212.0,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "언데드",
+      "artist": "YOASOBI",
+      "album": "UNDEAD",
+      "duration": 182703
+    },
+    "record": {
+      "id": 24699876,
+      "trackName": "UNDEAD",
+      "artistName": "YOASOBI",
+      "albumName": "UNDEAD (EP) [96-24]",
+      "duration": 182.7024999,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "여수 밤바다",
+      "artist": "버스커 버스커(Busker Busker)",
+      "album": "버스커 버스커 1집",
+      "duration": 281907
+    },
+    "record": {
+      "id": 26600028,
+      "trackName": "Yeosu Night Sea",
+      "artistName": "버스커 버스커",
+      "albumName": "버스커 버스커 1집",
+      "duration": 280.0,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "용사",
+      "artist": "YOASOBI",
+      "album": "THE BOOK 3",
+      "duration": 194267
+    },
+    "record": {
+      "id": 3821993,
+      "trackName": "勇者",
+      "artistName": "YOASOBI",
+      "albumName": "THE BOOK 3",
+      "duration": 194.0,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "있을 때 잘할걸",
+      "artist": "벤",
+      "album": "147.5",
+      "duration": 234440
+    },
+    "record": {
+      "id": 38982972,
+      "trackName": "있을 때 잘할걸",
+      "artistName": "벤",
+      "albumName": "147.5 [EP]",
+      "duration": 233.0,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "자꾸만 웃게 돼",
+      "artist": "BSS",
+      "album": "Queen of Tears (Original Television Soundtrack) Special",
+      "duration": 213773
+    },
+    "record": {
+      "id": 9740397,
+      "trackName": "The Reasons of My Smiles",
+      "artistName": "BSS",
+      "albumName": "Queen of Tears (Original Television Soundtrack) Special",
+      "duration": 213.0,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "정말로 사랑한다면",
+      "artist": "버스커 버스커(Busker Busker)",
+      "album": "버스커 버스커 1집 마무리",
+      "duration": 253853
+    },
+    "record": {
+      "id": 11621981,
+      "trackName": "If you really love me",
+      "artistName": "Busker Busker",
+      "albumName": "Busker Busker 1st Wrap Up Album",
+      "duration": 253.0,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "좋아해",
+      "artist": "YOASOBI",
+      "album": "THE BOOK 3",
+      "duration": 217333
+    },
+    "record": {
+      "id": 3822002,
+      "trackName": "好きだ",
+      "artistName": "YOASOBI",
+      "albumName": "THE BOOK 3",
+      "duration": 217.0,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "청혼",
+      "artist": "Kim Soo Hyun",
+      "album": "Queen of Tears (Original Television Soundtrack) Special",
+      "duration": 219707
+    },
+    "record": {
+      "id": 11168740,
+      "trackName": "Way Home",
+      "artistName": "Kim Soo Hyun",
+      "albumName": "Queen of Tears (Original Television Soundtrack) Special",
+      "duration": 219.0,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "축복",
+      "artist": "YOASOBI",
+      "album": "THE BOOK 3",
+      "duration": 192400
+    },
+    "record": {
+      "id": 3984429,
+      "trackName": "祝福",
+      "artistName": "YOASOBI",
+      "albumName": "THE BOOK 3",
+      "duration": 192.0,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "아픈 추억은 사랑이 아니었기를",
+      "artist": "펀치 (Punch)",
+      "album": "아픈 추억은 사랑이 아니었기를",
+      "duration": 215720
+    },
+    "record": {
+      "id": 35100649,
+      "trackName": "I Hope the Painful Memories Weren′t Love",
+      "artistName": "Punch",
+      "albumName": "I Hope the Painful Memories Weren′t Love",
+      "duration": 216.0,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "이 밤이 가면 그대 올까요",
+      "artist": "펀치 (Punch)",
+      "album": "이 밤이 가면 그대 올까요",
+      "duration": 217451
+    },
+    "record": {
+      "id": 14286339,
+      "trackName": "Memory",
+      "artistName": "Punch",
+      "albumName": "Memory",
+      "duration": 217.0,
+      "instrumental": false
+    },
+    "source": "LRCLIB"
+  },
+  {
+    "local": {
+      "title": "내 마음은 빛을 닮아",
+      "artist": "린",
+      "album": "내 마음은 빛을 닮아",
+      "duration": 171000
+    },
+    "record": {
+      "id": 6221221,
+      "duration": 171
+    },
+    "source": "Bugs"
+  },
+  {
+    "local": {
+      "title": "사랑이 될까요 (Possible Love)",
+      "artist": "Sondia",
+      "album": "No Gain No Love (Original Soundtrack)",
+      "duration": 231613
+    },
+    "record": {
+      "id": 33277522,
+      "duration": 231.613
+    },
+    "source": "Bugs"
+  }
+]

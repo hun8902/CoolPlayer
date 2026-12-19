@@ -36,6 +36,7 @@ public class PlayerWidget extends AppWidgetProvider {
 
   static void updateAll(Context c, Player player) {
     Context app = c.getApplicationContext();
+    if (player != null) Social.watch(c, player);
     if (player != null)
       app.getSharedPreferences("widget", 0)
           .edit()
@@ -68,6 +69,13 @@ public class PlayerWidget extends AppWidgetProvider {
     RemoteViews v = new RemoteViews(c.getPackageName(), layout);
     String title = c.getSharedPreferences("playback", 0).getString("title", "Cool Player"),
         artist = c.getSharedPreferences("playback", 0).getString("artist", "음악을 선택하세요");
+    if ("1".equals(c.getSharedPreferences("settings", 0).getString("studio.widgetDark", ""))) {
+      v.setInt(R.id.widget_open, "setBackgroundColor", 0xff17191e);
+      v.setTextColor(R.id.widget_title, Color.WHITE);
+      v.setTextColor(R.id.widget_artist, 0xffc0c5ce);
+      for (int id : new int[] {R.id.widget_previous, R.id.widget_next})
+        v.setInt(id, "setColorFilter", Color.WHITE);
+    }
     v.setTextViewText(R.id.widget_title, title);
     v.setTextViewText(R.id.widget_artist, artist);
     android.content.SharedPreferences state = c.getSharedPreferences("widget", 0);

@@ -314,6 +314,7 @@ final class PlaybackTools implements Player.Listener {
   }
 
   void shutdown() {
+    Social.watch(owner, null);
     overlap.reset();
     closed = true;
     continuity.stop();

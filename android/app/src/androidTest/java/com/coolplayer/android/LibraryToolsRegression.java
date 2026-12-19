@@ -133,6 +133,27 @@ public final class LibraryToolsRegression extends Instrumentation {
     check(Discovery.matches(song, row, rule, 22000), "rule match");
     row.bpm = 0;
     check(!Discovery.matches(song, row, rule, 22000), "unknown BPM rejected");
+    check(
+        Migration.parse("Track Name,Artist Name(s)\n\"A, B\",C")
+            .get(0)
+            .equals(Exchange.key("A, B", "C")),
+        "CSV quoted");
+    check(
+        Migration.parse("[playlist]\nTitle1=C - Song").get(0).equals(Exchange.key("Song", "C")),
+        "PLS");
+    check(
+        Migration.parse(
+                "<playlist><trackList><track><title>T</title><creator>A</creator></track></trackList></playlist>")
+            .get(0)
+            .equals(Exchange.key("T", "A")),
+        "XSPF");
+    check(Social.checked(new org.json.JSONArray("[0,2]"), 3).size() == 2, "votes");
+    try {
+      Social.checked(new org.json.JSONArray("[0,0]"), 3);
+      throw new AssertionError("duplicate vote");
+    } catch (org.json.JSONException ok) {
+      check(true, "duplicate vote");
+    }
     check(meter.phase < -.99, "negative phase");
     t.next = new ToneProcessor.Settings(new ToneProcessor.Profile(), 0);
     b.rewind();

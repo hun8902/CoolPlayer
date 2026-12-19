@@ -97,6 +97,19 @@ public final class LibraryToolsRegression extends Instrumentation {
       Library.Track t = lib.tracks.get(0);
       String id = t.id;
       check(t.fingerprint.length() > 32, "fingerprint");
+      Library.Track saved = t.copy();
+      saved.tags = "피아노";
+      saved.title = "나의 음악";
+      saved.rating = 5;
+      saved.note = "practice";
+      saved.group = "cover";
+      saved.alias = "ABC";
+      check(
+          saved.searchText().contains("ㄴㅇㅇㅇ")
+              && saved.searchText().contains("나의음악")
+              && saved.searchText().contains("피아노"),
+          "initial and tag search");
+      check(saved.same(Library.Track.from(saved.json())), "studio metadata roundtrip");
       check(scan(lib).incoming.isEmpty(), "unchanged skip");
       t.favorite = true;
       t.lyrics = "[00:01.00]테스트";

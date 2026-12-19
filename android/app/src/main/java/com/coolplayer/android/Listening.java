@@ -206,6 +206,13 @@ final class Listening {
   }
 
   void sync(Player p, int transition, boolean driving) {
+    if ("1".equals(c.getSharedPreferences("settings", 0).getString("studio.private", ""))) {
+      started = -1;
+      heard = unsaved = 0;
+      id = "";
+      counted = finished = false;
+      return;
+    }
     long now = SystemClock.elapsedRealtime();
     if (started >= 0) {
       long elapsed = Math.max(0, now - started);

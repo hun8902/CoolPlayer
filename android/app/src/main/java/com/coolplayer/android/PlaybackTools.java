@@ -61,6 +61,8 @@ final class PlaybackTools implements Player.Listener {
     if (!closed && player != null && "pauseDisconnect".equals(k))
       player.setHandleAudioBecomingNoisy(settings.getBoolean(k, true));
     if (closed || player == null) return;
+    if ("studio.private".equals(k)) history.sync(player, -1, driving());
+    if ("studio.fade".equals(k)) owner.syncTimer();
     if (k == null
         || k.startsWith("tone.")
         || k.equals("skipSilence")
@@ -221,10 +223,45 @@ final class PlaybackTools implements Player.Listener {
         Math.max(8, Math.min(500, (long) ((b - pos - 12) / player.getPlaybackParameters().speed))));
   }
 
+  String previousAlbum = "";
+  int consecutiveErrors;
+
+  @Override
+  public void onPlayerError(PlaybackException error) {
+    if (!"1".equals(settings.getString("studio.skipError", ""))
+        || !player.hasNextMediaItem()
+        || ++consecutiveErrors >= player.getMediaItemCount()) return;
+    handler.post(
+        () -> {
+          if (!closed && player.getPlayerError() == error && player.hasNextMediaItem()) {
+            player.seekToNextMediaItem();
+            player.prepare();
+          }
+        });
+  }
+
+  @Override
+  public void onIsPlayingChanged(boolean playing) {
+    if (playing) consecutiveErrors = 0;
+  }
+
   @Override
   public void onMediaItemTransition(MediaItem item, int reason) {
     if (!id().equals(loopId) || reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
       clearLoop();
+    String stop = settings.getString("studio.stop", "");
+    {
+      Library.Track song = item == null ? null : Library.catalog(owner).find(item.mediaId);
+      String album = song == null ? "" : song.albumLabel();
+      boolean same = !previousAlbum.isEmpty() && previousAlbum.equals(album);
+      previousAlbum = album;
+      if ((reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO
+              || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT)
+          && ("1".equals(stop) || "2".equals(stop) && !same)) {
+        player.pause();
+        settings.edit().remove("studio.stop").apply();
+      }
+    }
     scanning = "";
     history.sync(player, reason, driving());
     update();
@@ -232,6 +269,8 @@ final class PlaybackTools implements Player.Listener {
 
   @Override
   public void onEvents(Player p, Player.Events events) {
+    if (p.getPlaybackState() == Player.STATE_ENDED && settings.contains("studio.stop"))
+      settings.edit().remove("studio.stop").apply();
     if (events.containsAny(
         Player.EVENT_PLAYBACK_STATE_CHANGED,
         Player.EVENT_IS_PLAYING_CHANGED,

@@ -34,6 +34,11 @@ final class Library {
           && title.equals(t.title)
           && artist.equals(t.artist)
           && album.equals(t.album)
+          && tags.equals(t.tags)
+          && note.equals(t.note)
+          && alias.equals(t.alias)
+          && group.equals(t.group)
+          && rating == t.rating
           && merged.equals(t.merged)
           && albumArtist.equals(t.albumArtist)
           && year.equals(t.year)
@@ -62,6 +67,8 @@ final class Library {
     String lyricSearchTitle = "";
     long duration, startMs, endMs;
     boolean video;
+    String tags = "", note = "", alias = "", group = "";
+    int rating;
     String merged = "",
         genre = "",
         albumArtist = "",
@@ -107,7 +114,12 @@ final class Library {
       j.put("composer", composer);
       j.put("syncLyrics", syncLyrics);
       j.put("syncArt", syncArt);
-      j.put("merged", merged);
+      j.put("merged", merged)
+          .put("tags", tags)
+          .put("note", note)
+          .put("alias", alias)
+          .put("group", group)
+          .put("rating", rating);
       j.put("title", title);
       j.put("artist", artist);
       j.put("album", album);
@@ -146,6 +158,11 @@ final class Library {
       t.syncLyrics = j.optString("syncLyrics", "");
       t.syncArt = j.optString("syncArt", "");
       t.merged = j.optString("merged", "");
+      t.tags = j.optString("tags", "");
+      t.note = j.optString("note", "");
+      t.alias = j.optString("alias", "");
+      t.group = j.optString("group", "");
+      t.rating = Math.max(0, Math.min(5, j.optInt("rating")));
       t.album = j.optString("album");
       t.art = j.optString("art");
       t.format = j.optString("format");
@@ -167,8 +184,25 @@ final class Library {
 
     String searchText() {
       String text = search;
-      if (text == null)
-        search = text = (title + " " + artist + " " + album).toLowerCase(Locale.ROOT);
+      if (text == null) {
+        String s =
+            String.join(
+                    " ",
+                    title,
+                    artist,
+                    album,
+                    albumArtist,
+                    year,
+                    genre,
+                    composer,
+                    alias,
+                    tags,
+                    note,
+                    group)
+                .toLowerCase(Locale.ROOT);
+        String c = Studio.compact(s);
+        search = text = s + "\n" + c + "\n" + Studio.initials(c);
+      }
       return text;
     }
 

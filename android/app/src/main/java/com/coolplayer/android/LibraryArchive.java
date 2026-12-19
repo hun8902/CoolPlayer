@@ -52,7 +52,8 @@ final class LibraryArchive {
 
   static String kind(String k) {
     if (k.startsWith("offset:")) return "long";
-    if (k.startsWith("tone.")
+    if (k.startsWith("studio.")
+        || k.startsWith("tone.")
         || k.startsWith("preset.")
         || k.equals("language")
         || k.equals("theme")

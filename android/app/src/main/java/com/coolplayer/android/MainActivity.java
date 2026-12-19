@@ -22,6 +22,7 @@ import java.util.concurrent.*;
 
 public class MainActivity extends Activity {
   Library library;
+  final Studio studio = new Studio(this);
   final LibraryPanel organizer = new LibraryPanel(this);
   final FileActions files = new FileActions(this);
   final QueuePanel queuePanel = new QueuePanel(this);
@@ -225,6 +226,7 @@ public class MainActivity extends Activity {
                   return;
                 }
                 library = ready;
+                studio.autoBackup(false);
                 startUi(b);
                 if (pendingFile != null) {
                   pendingFile.run();
@@ -905,16 +907,23 @@ public class MainActivity extends Activity {
     search.addView(searchGap, new LinearLayout.LayoutParams(dp(8), 1));
     search.addView(
         icon(
-            "sort", "정렬",
-            () ->
-                new SheetDialog.Builder(this)
-                    .setItems(
-                        new String[] {"곡명순", "가수순", "최근 추가순"},
-                        (d, w) -> {
-                          getSharedPreferences("settings", 0).edit().putInt("sort", w).apply();
-                          filter();
-                        })
-                    .show()));
+            "sort",
+            "정렬",
+            () -> {
+              if (!playlistFilter.isEmpty()) {
+                studio.manage(playlistFilter);
+                return;
+              }
+              new SheetDialog.Builder(this)
+                  .setItems(
+                      new String[] {"곡명순", "가수순", "최근 추가순", "앨범순", "길이순", "별점순", "연도순"},
+                      (d, w) -> {
+                        getSharedPreferences("settings", 0).edit().putInt("sort", w).apply();
+                        filter();
+                      })
+                  .show();
+            }));
+    search.addView(icon("settings", "Studio", studio::home));
     body.addView(search);
     space(body, 8);
     list = new ListView(this);
@@ -949,7 +958,7 @@ public class MainActivity extends Activity {
 
   void filter() {
     visible.clear();
-    String q = query.toLowerCase(Locale.ROOT);
+    String q = Studio.compact(query);
     boolean ordered = !playlistFilter.isEmpty();
     for (Library.Track t : ordered ? library.playlist(playlistFilter) : library.tracks) {
       if (tab.equals("즐겨찾기") && !t.favorite) continue;
@@ -966,6 +975,11 @@ public class MainActivity extends Activity {
     if (sort == 0) visible.sort(Comparator.comparing(t -> t.title, String.CASE_INSENSITIVE_ORDER));
     else if (sort == 1)
       visible.sort(Comparator.comparing(t -> t.artist, String.CASE_INSENSITIVE_ORDER));
+    else if (sort == 3) visible.sort(Comparator.comparing(Library.Track::albumLabel));
+    else if (sort == 4) visible.sort(Comparator.comparingLong(t -> t.duration));
+    else if (sort == 5)
+      visible.sort(Comparator.comparingInt((Library.Track t) -> t.rating).reversed());
+    else if (sort == 6) visible.sort(Comparator.comparing(t -> t.year));
     else Collections.reverse(visible);
     adapter.notifyDataSetChanged();
   }
@@ -1262,6 +1276,7 @@ public class MainActivity extends Activity {
           now = true;
           render();
         });
+    studio.swipe(labels);
     mini.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
     mini.addView(icon("previous", "이전 곡", () -> {
       if (player != null) player.seekToPreviousMediaItem();
@@ -1322,6 +1337,8 @@ public class MainActivity extends Activity {
                 "보관함에서 제거"));
     choices.add("앨범아트 가져오기 · 변경");
     if (!playlistFilter.isEmpty()) choices.add("이 재생목록에서 제거");
+    int studioIndex = choices.size();
+    choices.add("Studio · 편집 및 연습");
     int mediaIndex = choices.size();
     choices.add(t.video ? "영상 재생 · 곡 분리 · 음원 추출" : "곡 분리 · 음원 추출 · 자동 매칭");
     int reconnect = choices.size();
@@ -1337,6 +1354,10 @@ public class MainActivity extends Activity {
         .setItems(
             choices.toArray(new String[0]),
             (d, w) -> {
+              if (w == studioIndex) {
+                studio.track(t);
+                return;
+              }
               if (w == reconnect) {
                 organizer.relink(t);
                 return;
@@ -2118,6 +2139,7 @@ public class MainActivity extends Activity {
 
   void handleFile(int request, Intent data) {
     Uri uri = data.getData();
+    if (studio.result(request, uri, data.getFlags())) return;
     if (organizer.result(request, uri, data.getFlags())) return;
     if (request == MediaPanel.SAVE) {
       media.result(uri);
@@ -2896,6 +2918,7 @@ public class MainActivity extends Activity {
     scroll.addView(stack);
     body.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
     SharedPreferences prefs = getSharedPreferences("settings", 0);
+    settingRow(settingsGroup(stack, "Cool Player"), "settings", "Studio", "", studio::home);
     LinearLayout appearance = settingsGroup(stack, "화면과 가사");
     settingRow(
         appearance, "lyrics", "가사 글자 크기", String.valueOf(lyricFontSize()), this::chooseLyricSize);

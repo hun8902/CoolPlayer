@@ -59,10 +59,38 @@ public class PlaybackService extends MediaLibraryService {
     return Math.max(0, end - now);
   }
 
+  float beforeFade = -1;
+
+  void restoreFade() {
+    handler.removeCallbacks(fader);
+    if (beforeFade >= 0 && player != null) player.setVolume(beforeFade);
+    beforeFade = -1;
+  }
+
+  final Runnable fader =
+      new Runnable() {
+        public void run() {
+          if (player == null) return;
+          long left =
+              getSharedPreferences("settings", 0).getLong("sleepEnd", 0)
+                  - System.currentTimeMillis();
+          if (left <= 0) return;
+          if (beforeFade < 0) beforeFade = player.getVolume();
+          player.setVolume(beforeFade * Math.min(1f, left / 15000f));
+          handler.postDelayed(this, 200);
+        }
+      };
+
   void syncTimer() {
+    restoreFade();
     handler.removeCallbacks(sleep);
     long end = getSharedPreferences("settings", 0).getLong("sleepEnd", 0);
-    if (end > 0) handler.postDelayed(sleep, remaining(end, System.currentTimeMillis()));
+    if (end > 0) {
+      long delay = remaining(end, System.currentTimeMillis());
+      handler.postDelayed(sleep, delay);
+      if ("1".equals(getSharedPreferences("settings", 0).getString("studio.fade", "")))
+        handler.postDelayed(fader, Math.max(0, delay - 15000));
+    }
   }
 
   void scheduleProgress() {
@@ -99,6 +127,7 @@ public class PlaybackService extends MediaLibraryService {
       () -> {
         if (player != null) {
           player.pause();
+          restoreFade();
           getSharedPreferences("settings", 0).edit().remove("sleepEnd").apply();
         }
       };
@@ -372,6 +401,7 @@ public class PlaybackService extends MediaLibraryService {
   public void onTaskRemoved(Intent rootIntent) {
     // Removing the app from Recents explicitly ends playback.
     handler.removeCallbacks(sleep);
+    restoreFade();
     getSharedPreferences("settings", 0).edit().remove("sleepEnd").apply();
     if (player != null) {
       player.pause();

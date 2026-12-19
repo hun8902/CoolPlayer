@@ -94,6 +94,9 @@ public final class LibraryToolsRegression extends Instrumentation {
         Practice.subtitles("Dialogue: 0,0:00:01.50,0:00:02.20,a,b,0,0,0,,hello")
             .contains("[00:01.500]hello"),
         "ASS to LRC");
+    check(
+        Concert.cue("TITLE \"Song\"\nINDEX 01 01:10:15").equals("01:10.200 Song\n"),
+        "CUE frame conversion");
     check(meter.phase < -.99, "negative phase");
     t.next = new ToneProcessor.Settings(new ToneProcessor.Profile(), 0);
     b.rewind();

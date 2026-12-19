@@ -20,7 +20,7 @@ public final class ExportService extends Service {
 
   static File staged(Context c) {
     String file = state(c).getString("file", "");
-    if (!file.matches("audio-[A-Za-z0-9_-]+\\.(m4a|mp3|webm|ogg)")) return null;
+    if (!file.matches("audio-[A-Za-z0-9_-]+\\.(m4a|mp3|webm|ogg|wav|flac)")) return null;
     File f = new File(c.getNoBackupFilesDir(), file);
     return f.exists() ? f : new File(c.getCacheDir(), file);
   }
@@ -81,6 +81,11 @@ public final class ExportService extends Service {
               try {
                 Library lib = LibraryStore.get(this).editing();
                 if (LibraryStore.get(this).failure != null) throw new IOException("보관함을 먼저 복구하세요.");
+                if (p.contains("batch") && target == null) {
+                  Concert.process(this, p, token);
+                  finishWork(null);
+                  return;
+                }
                 Library.Track src = Library.catalog(this).find(p.getString("source", ""));
                 if (target == null) {
                   if (src == null || !src.uri.equals(p.getString("uri", "")))

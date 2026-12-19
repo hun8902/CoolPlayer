@@ -93,7 +93,9 @@ final class Studio {
   void home() {
     menu(
         "Cool Player Studio",
-        parts("보관함 탐색|여러 곡 선택 · 현재 화면|재생목록 관리|현재 대기열 저장|북마크|재생 · 기록 설정|자동 백업|사운드 스튜디오|스마트 셔플"),
+        parts(
+            "보관함 탐색|여러 곡 선택 · 현재 화면|재생목록 관리|현재 대기열 저장|북마크|재생 · 기록 설정|자동 백업|사운드 스튜디오|스마트 셔플|목록 일괄"
+                + " 추출"),
         i -> {
           switch (i) {
             case 0:
@@ -117,6 +119,9 @@ final class Studio {
             case 7:
               new SoundLab(this).show();
               break;
+            case 9:
+              Concert.batch(this);
+              break;
             case 8:
               new SoundLab(this).mix();
               break;
@@ -130,7 +135,7 @@ final class Studio {
   void track(Track t) {
     menu(
         t.title,
-        parts("태그 · 별점 · 메모|앨범 · 디스크 정보|현재 위치 북마크|동일 앨범에 표지 적용|버전 비교|가사 편집 · 연습"),
+        parts("태그 · 별점 · 메모|앨범 · 디스크 정보|현재 위치 북마크|동일 앨범에 표지 적용|버전 비교|가사 편집 · 연습|공연 · 분할 · 하이라이트"),
         i -> {
           if (i == 0)
             form(
@@ -216,6 +221,7 @@ final class Studio {
           }
           if (i == 4) versions(t);
           if (i == 5) new Practice(this).show(t);
+          if (i == 6) Concert.show(this, t);
         });
   }
 
@@ -713,7 +719,13 @@ final class Studio {
         303);
   }
 
+  String batchIds, batchMode;
+
   boolean result(int request, Uri uri, int flags) {
+    if (request == 304 && uri != null) {
+      Concert.begin(this, uri, flags);
+      return true;
+    }
     if (request == 302 || request == 303) {
       String raw = output;
       Consumer<String> callback = read;

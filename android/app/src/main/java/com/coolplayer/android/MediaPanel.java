@@ -243,7 +243,9 @@ final class MediaPanel {
                 new SheetDialog.Builder(a)
                     .setTitle("추출 형식")
                     .setItems(
-                        new String[] {"원본 오디오 복사 · 지원 코덱", "M4A · AAC", "MP3"},
+                        new String[] {
+                          "원본 오디오 복사 · 지원 코덱", "M4A · AAC", "MP3", "WAV · PCM 16", "FLAC · PCM 16"
+                        },
                         (dd, ww) -> extract(t, from, to, AudioExport.Mode.values()[ww]))
                     .show();
               } catch (IllegalArgumentException e) {
@@ -312,6 +314,11 @@ final class MediaPanel {
       watch(!p.contains("file"));
       return;
     }
+    if (p.contains("batchDone")) {
+      a.toast(p.getInt("batchDone", 0) + "곡 저장 완료");
+      p.edit().remove("batchDone").apply();
+      return;
+    }
     if (p.contains("saved")) {
       Library.Track t = a.library.find(p.getString("saved", ""));
       p.edit().remove("saved").apply();
@@ -328,7 +335,11 @@ final class MediaPanel {
     boolean ready = f != null && f.isFile();
     new SheetDialog.Builder(a)
         .setTitle(ready ? "추출 완료 · 저장 대기" : "오디오 추출 다시 시작")
-        .setMessage(p.getString("title", "") + "\n" + p.getString("error", ""))
+        .setMessage(
+            p.getString("title", "")
+                + (p.contains("batch") ? " · " + p.getInt("index", 0) + "곡 완료 · 미완료 곡부터 재개" : "")
+                + "\n"
+                + p.getString("error", ""))
         .setNegativeButton("닫기", null)
         .setNeutralButton(
             "작업 삭제",

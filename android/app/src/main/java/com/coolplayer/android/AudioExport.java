@@ -15,7 +15,9 @@ final class AudioExport {
   enum Mode {
     ORIGINAL,
     AAC,
-    MP3
+    MP3,
+    WAV,
+    FLAC
   }
 
   interface Sink extends AutoCloseable {
@@ -59,6 +61,8 @@ final class AudioExport {
   }
 
   static String extension(Context c, Uri uri, Mode mode) throws Exception {
+    if (mode == Mode.WAV || mode == Mode.FLAC)
+      return mode.name().toLowerCase(java.util.Locale.ROOT);
     if (mode != Mode.ORIGINAL) return mode == Mode.MP3 ? "mp3" : "m4a";
     MediaExtractor x = new MediaExtractor();
     try {
@@ -82,7 +86,10 @@ final class AudioExport {
     check(cancel);
     if (mode == Mode.ORIGINAL) copy(c, uri, fromMs * 1000, toMs * 1000, file, cancel, progress);
     else
-      try (Sink sink = mode == Mode.MP3 ? new Mp3Writer(file) : new AacWriter(file, cancel)) {
+      try (Sink sink =
+          mode == Mode.WAV || mode == Mode.FLAC
+              ? new LosslessWriter(file, mode == Mode.FLAC, cancel)
+              : mode == Mode.MP3 ? new Mp3Writer(file) : new AacWriter(file, cancel)) {
         decode(c, uri, fromMs, toMs, sink, cancel, progress);
       }
     check(cancel);

@@ -39,7 +39,8 @@ final class Signal implements AudioExport.Sink {
     }
   }
 
-  int rate, channels, step, frames, parts, beats;
+  long frames;
+  int rate, channels, step, parts, beats;
   Filter[] first, second;
   double peak, energy, beatEnergy, lastLevel;
   final double[] windows = new double[4];

@@ -102,6 +102,60 @@ public final class StudioRegression extends Instrumentation {
             }
           });
       dialog(s::home);
+      dialog(() -> MusicQuery.show(s));
+      Library.Track qaSong = first.copy();
+      qaSong.genre = "Ballad";
+      qaSong.year = "2009";
+      qaSong.lyrics = "abc";
+      qaSong.tags = "비 오는 날";
+      qaSong.duration = 120000;
+      Listening.Report data = new Listening.Report();
+      Listening.Row row = data.get(qaSong.id);
+      MusicQuery filter = new MusicQuery("2000년대 발라드 중 가사가 있는 곡만", 0);
+      check(filter.matches(qaSong, row), "match ballad decade");
+      qaSong.year = "2010";
+      check(!filter.matches(qaSong, row), "end of decade");
+      row.bpm = 85;
+      MusicQuery rain = new MusicQuery("비 오는 날 조용한 곡 중 최근 한 달 동안 듣지 않은 곡", 40L * 86400000);
+      check(rain.matches(qaSong, row), "calm with rain tag");
+      row.last = 30L * 86400000;
+      check(!rain.matches(qaSong, row), "recent track");
+      MusicQuery car = new MusicQuery("운전하면서 자주 들었던 신나는 노래로 두 시간짜리 목록 만들어 줘", 0);
+      check(!car.matches(qaSong, row), "no driving");
+      row.drive = 2;
+      row.bpm = 120;
+      check(car.matches(qaSong, row) && car.limit == 7200000L, "driving tempo limit");
+      Library.Track other = second.copy();
+      other.duration = 180000;
+      other.genre = "Rock";
+      List<Library.Track> mix = new ArrayList<>(Arrays.asList(qaSong, other));
+      check(
+          new MusicQuery("3분짜리 목록", 0).select(mix, data) == 120000
+              && mix.size() == 1
+              && mix.get(0) == qaSong,
+          "time budget");
+      check(new MusicQuery("\"비 오는 날\"", 0).matches(qaSong, row), "quoted tag");
+      Quality quality = new Quality();
+      quality.open(48000, 2);
+      java.nio.ByteBuffer pcm =
+          java.nio.ByteBuffer.allocate(48000 * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+      for (int j = 0; j < 48000; j++) {
+        int x = j < 48 || j >= 47952 ? 0 : j == 48 ? 32767 : j % 2 == 0 ? 16384 : -16384;
+        pcm.putShort((short) x).putShort((short) -x);
+      }
+      pcm.flip();
+      quality.samples(pcm);
+      quality.finish();
+      check(quality.frames == 48000 && quality.firstHot == 48 && quality.hot == 1, "hot frames");
+      check(Math.abs(quality.rms() + 6.03) < .02 && quality.correlation() < -.999, "rms and phase");
+      check(
+          quality.report().contains("0.001 / 0.001") && quality.report().contains("모노"),
+          "silence boundaries");
+      Quality silent = new Quality();
+      silent.open(44100, 1);
+      silent.samples(java.nio.ByteBuffer.allocate(1024));
+      silent.finish();
+      check(!silent.report().contains("NaN") && silent.report().contains("전체 구간"), "mono silence");
       dialog(() -> s.track(first));
       dialog(s::appearance);
       dialog(() -> new Discovery(s).show());

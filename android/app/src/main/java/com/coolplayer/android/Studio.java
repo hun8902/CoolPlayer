@@ -221,7 +221,7 @@ final class Studio {
         t.title,
         parts(
             "태그 · 별점 · 메모|앨범 · 디스크 정보|현재 위치 북마크|동일 앨범에 표지 적용|버전 비교|가사 편집 · 연습|공연 · 분할 · 하이라이트|녹음 ·"
-                + " 악기 연습실|Mac AI 분석 결과 열기"),
+                + " 악기 연습실|Mac AI 분석 결과 열기|음원 품질 분석"),
         i -> {
           if (i == 0)
             form(
@@ -323,6 +323,7 @@ final class Studio {
           if (i == 6) Concert.show(this, t);
           if (i == 7) rehearsal.show(t);
           if (i == 8) readText(raw -> StudioResult.open(this, t, raw));
+          if (i == 9) Quality.show(this, t);
         });
   }
 

@@ -146,6 +146,15 @@ public final class MediaRegression extends Instrumentation {
               "compressed copy");
         Signal signal = new Signal();
         AudioExport.decode(c, Uri.fromFile(output), 0, converted.duration, signal, stop, p -> {});
+        Quality quality = new Quality();
+        AudioExport.decode(c, Uri.fromFile(output), 0, converted.duration, quality, stop, p -> {});
+        check(
+            quality.frames == signal.frames
+                && Math.abs(quality.signal.loudness - signal.loudness) < 0.01
+                && quality.hot == 0
+                && quality.rms() < -10
+                && quality.rms() > -36,
+            "quality report " + mode);
         check(
             signal.loudness > -30 && signal.loudness < -16, mode + " loudness " + signal.loudness);
         results.append(mode + " " + converted.duration + "ms " + signal.loudness + " LUFS\n");

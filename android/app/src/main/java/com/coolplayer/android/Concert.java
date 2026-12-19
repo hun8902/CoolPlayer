@@ -120,7 +120,11 @@ final class Concert implements AudioExport.Sink {
                         n -> {
                           if (prev[0] != n) {
                             prev[0] = n;
-                            a.organizer.ui(() -> v.setText(n + "%"));
+                            a.organizer.ui(
+                                () ->
+                                    v.setText(
+                                        java.text.NumberFormat.getPercentInstance()
+                                            .format(n / 100.0)));
                           }
                         });
                     a.organizer.ui(

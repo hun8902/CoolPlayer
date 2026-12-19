@@ -113,6 +113,17 @@ public final class LibraryToolsRegression extends Instrumentation {
         "portable repeated tracks");
     check(Exchange.match(Arrays.asList(song, song), 12345) == null, "ambiguous song skipped");
     check(Exchange.match(Collections.singletonList(song), 12400) == song, "music match");
+    check(
+        RemoteMusic.parse(
+                    RemoteMusic.address("https://music.invalid/a/list.m3u"),
+                    "#EXTM3U\n"
+                        + "#EXTINF:52,Song\n"
+                        + "song.flac\n"
+                        + "http://music.invalid/b.mp3\n"
+                        + "https://other.invalid/c.mp3")
+                .size()
+            == 1,
+        "same server only");
     check(meter.phase < -.99, "negative phase");
     t.next = new ToneProcessor.Settings(new ToneProcessor.Profile(), 0);
     b.rewind();

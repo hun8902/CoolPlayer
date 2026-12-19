@@ -44,6 +44,22 @@ final class Studio {
       a.toast("항목이 없습니다");
       return;
     }
+    if (items.length > 40) {
+      ListView list = new ListView(a);
+      list.setAdapter(new ArrayAdapter<String>(a, android.R.layout.simple_list_item_1, items));
+      SheetDialog dialog =
+          new SheetDialog.Builder(a)
+              .setTitle(title)
+              .setFlexibleView(list)
+              .setNegativeButton("닫기", null)
+              .show();
+      list.setOnItemClickListener(
+          (v, row, i, id) -> {
+            dialog.dismiss();
+            choose.accept(i);
+          });
+      return;
+    }
     new SheetDialog.Builder(a)
         .setTitle(title)
         .setItems(items, (d, i) -> choose.accept(i))
@@ -95,7 +111,7 @@ final class Studio {
         "Cool Player Studio",
         parts(
             "보관함 탐색|여러 곡 선택 · 현재 화면|재생목록 관리|현재 대기열 저장|북마크|재생 · 기록 설정|자동 백업|사운드 스튜디오|스마트 셔플|목록 일괄"
-                + " 추출|화면 꾸미기|Mac 파일 교환"),
+                + " 추출|화면 꾸미기|Mac 파일 교환|네트워크 음악|Mac 무선 연결"),
         i -> {
           switch (i) {
             case 0:
@@ -118,6 +134,12 @@ final class Studio {
               break;
             case 7:
               new SoundLab(this).show();
+              break;
+            case 13:
+              new Bridge(this).pair();
+              break;
+            case 12:
+              new RemoteMusic(this).show();
               break;
             case 11:
               Exchange.menu(this);

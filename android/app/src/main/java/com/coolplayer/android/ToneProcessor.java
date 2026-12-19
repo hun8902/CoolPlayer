@@ -87,6 +87,10 @@ final class ToneProcessor extends BaseAudioProcessor {
   double scale, left, right, attenuation = 1, release;
   double[] frame = new double[0];
   boolean bypass, metering;
+  volatile SoundLab.Meter meter;
+  volatile String config = "";
+  String loaded;
+  SoundLab.Chain chain;
 
   @Override
   protected AudioFormat onConfigure(AudioFormat f) {
@@ -96,6 +100,7 @@ final class ToneProcessor extends BaseAudioProcessor {
   @Override
   protected void onFlush() {
     current = null;
+    loaded = null;
     attenuation = 1;
   }
 
@@ -141,7 +146,14 @@ final class ToneProcessor extends BaseAudioProcessor {
     if (current != next) setup(next, inputAudioFormat.sampleRate, channels);
     ByteBuffer out = replaceOutputBuffer(in.remaining());
     metering = spectrum;
-    if (bypass && !metering) {
+    String cfg = config;
+    if (!cfg.equals(loaded)) {
+      chain = new SoundLab.Chain(cfg, inputAudioFormat.sampleRate);
+      loaded = cfg;
+    }
+    boolean flat = bypass && !chain.active;
+    SoundLab.Meter m = meter;
+    if (flat && !metering && m == null) {
       out.put(in);
       out.flip();
       return;
@@ -158,9 +170,14 @@ final class ToneProcessor extends BaseAudioProcessor {
         frame[ch] = v;
         peak = Math.max(peak, Math.abs(v));
       }
+      if (chain.active) {
+        chain.apply(frame);
+        peak = 0;
+        for (double sample : frame) peak = Math.max(peak, Math.abs(sample));
+      }
       // Linked channels. Instant attack, 120 ms recovery. Bypass is bit exact.
       attenuation =
-          bypass
+          flat
               ? 1
               : Math.min(attenuation + (1 - attenuation) * release, 29204.0 / Math.max(1, peak));
       for (double sample : frame) {
@@ -168,6 +185,11 @@ final class ToneProcessor extends BaseAudioProcessor {
         center += v;
         out.putShort(AudioExport.clamp(v));
       }
+      if (m != null)
+        m.tick(
+            frame[0] * attenuation,
+            frame[channels == 1 ? 0 : 1] * attenuation,
+            inputAudioFormat.sampleRate);
       if (metering)
         for (int k = 0; k < 10; k++)
           if (analyzer[k] != null)

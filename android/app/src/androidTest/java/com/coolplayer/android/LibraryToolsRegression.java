@@ -76,6 +76,17 @@ public final class LibraryToolsRegression extends Instrumentation {
     }
     check(max <= 29204 && max > 29000, "linked peak");
     check(delta < 8, "linked balance");
+    int[] cfg = SoundLab.parse("");
+    cfg[0] = 2;
+    double[] pair = {321, -876};
+    new SoundLab.Chain(SoundLab.encode(cfg), 48000).apply(pair);
+    check(pair[0] == -876 && pair[1] == 321, "channel swap");
+    cfg[0] = 1;
+    new SoundLab.Chain(SoundLab.encode(cfg), 48000).apply(pair);
+    check(pair[0] == pair[1], "mono");
+    SoundLab.Meter meter = new SoundLab.Meter();
+    for (int j = 0; j < 20000; j++) meter.tick(334, -334, 48000);
+    check(meter.phase < -.99, "negative phase");
     t.next = new ToneProcessor.Settings(new ToneProcessor.Profile(), 0);
     b.rewind();
     t.queueInput(b);

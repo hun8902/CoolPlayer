@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.*;
 @androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 final class PlaybackTools implements Player.Listener {
   final PlaybackService owner;
+  final Overlap overlap = new Overlap(this);
   final PlaybackContinuity continuity;
   final ToneProcessor tone = new ToneProcessor();
   final Listening history;
@@ -61,9 +62,11 @@ final class PlaybackTools implements Player.Listener {
     if (!closed && player != null && "pauseDisconnect".equals(k))
       player.setHandleAudioBecomingNoisy(settings.getBoolean(k, true));
     if (closed || player == null) return;
+    if ("studio.overlap".equals(k)) overlap.schedule();
     if ("studio.private".equals(k)) history.sync(player, -1, driving());
     if ("studio.fade".equals(k)) owner.syncTimer();
     if (k == null
+        || k.startsWith("studio.sound.")
         || k.startsWith("tone.")
         || k.equals("skipSilence")
         || k.equals("albumGain")
@@ -164,6 +167,7 @@ final class PlaybackTools implements Player.Listener {
         settings.getBoolean("advancedEq", false)
             ? ToneProcessor.profile(settings, device)
             : new ToneProcessor.Profile();
+    tone.config = SoundLab.profile(settings, t);
     tone.next = new ToneProcessor.Settings(profile, Signal.gain(owner, t));
     boolean skip = settings.getBoolean("skipSilence", false);
     if (player.getSkipSilenceEnabled() != skip) player.setSkipSilenceEnabled(skip);
@@ -242,11 +246,13 @@ final class PlaybackTools implements Player.Listener {
 
   @Override
   public void onIsPlayingChanged(boolean playing) {
+    overlap.schedule();
     if (playing) consecutiveErrors = 0;
   }
 
   @Override
   public void onMediaItemTransition(MediaItem item, int reason) {
+    overlap.change(reason);
     if (!id().equals(loopId) || reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
       clearLoop();
     String stop = settings.getString("studio.stop", "");
@@ -269,6 +275,11 @@ final class PlaybackTools implements Player.Listener {
 
   @Override
   public void onEvents(Player p, Player.Events events) {
+    if (events.contains(Player.EVENT_POSITION_DISCONTINUITY)
+        && !events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) {
+      overlap.reset();
+      overlap.schedule();
+    }
     if (p.getPlaybackState() == Player.STATE_ENDED && settings.contains("studio.stop"))
       settings.edit().remove("studio.stop").apply();
     if (events.containsAny(
@@ -283,6 +294,7 @@ final class PlaybackTools implements Player.Listener {
   }
 
   void shutdown() {
+    overlap.reset();
     closed = true;
     continuity.stop();
     stop.set(true);

@@ -93,7 +93,7 @@ final class Studio {
   void home() {
     menu(
         "Cool Player Studio",
-        parts("보관함 탐색|여러 곡 선택 · 현재 화면|재생목록 관리|현재 대기열 저장|북마크|재생 · 기록 설정|자동 백업"),
+        parts("보관함 탐색|여러 곡 선택 · 현재 화면|재생목록 관리|현재 대기열 저장|북마크|재생 · 기록 설정|자동 백업|사운드 스튜디오|스마트 셔플"),
         i -> {
           switch (i) {
             case 0:
@@ -113,6 +113,12 @@ final class Studio {
               break;
             case 5:
               options();
+              break;
+            case 7:
+              new SoundLab(this).show();
+              break;
+            case 8:
+              new SoundLab(this).mix();
               break;
             case 6:
               backup();

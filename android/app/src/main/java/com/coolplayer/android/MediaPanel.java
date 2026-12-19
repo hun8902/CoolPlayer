@@ -24,11 +24,15 @@ final class MediaPanel {
   TextureView screen;
   Player.Listener resize;
 
+  final VideoLab lab;
+
   MediaPanel(MainActivity a) {
+    lab = new VideoLab(a);
     this.a = a;
   }
 
   void detach() {
+    lab.stop();
     PlaybackService s = PlaybackService.active();
     if (s != null && screen != null && s.surface == screen) s.video(null);
     if (resize != null && a.player != null) a.player.removeListener(resize);
@@ -57,9 +61,19 @@ final class MediaPanel {
     view.setContentDescription("동영상 · 눌러서 음악 모드로 전환");
     frame.addView(view, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
     view.setOnClickListener(v -> toggle());
+    view.setOnLongClickListener(
+        v -> {
+          if (a.current() != null) lab.show(a.current());
+          return true;
+        });
     view.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> fit(view));
     resize =
         new Player.Listener() {
+          @Override
+          public void onTracksChanged(Tracks tracks) {
+            lab.apply(a.current());
+          }
+
           @Override
           public void onVideoSizeChanged(VideoSize size) {
             fit(view);
@@ -74,7 +88,11 @@ final class MediaPanel {
               && a.visibleScreen
               && !a.vehicle
               && video
-              && view.isAttachedToWindow()) s.video(view);
+              && view.isAttachedToWindow()) {
+            s.video(view);
+            lab.apply(a.current());
+            lab.attach();
+          }
         });
   }
 
@@ -85,7 +103,22 @@ final class MediaPanel {
     float ratio =
         (size.width * size.pixelWidthHeightRatio / size.height) * v.getHeight() / v.getWidth();
     Matrix m = new Matrix();
-    m.setScale(Math.min(1, ratio), Math.min(1, 1 / ratio), v.getWidth() / 2f, v.getHeight() / 2f);
+    Library.Track t = a.current();
+    if (t == null) return;
+    int angle = VideoLab.delay(a.studio.get("rotate." + t.id)) * 90,
+        zoom = VideoLab.delay(a.studio.get("zoom." + t.id));
+    boolean swap = angle % 180 != 0;
+    float width = v.getWidth(),
+        height = v.getHeight(),
+        source = size.width * size.pixelWidthHeightRatio;
+    float sx = (swap ? height : width) / source,
+        sy = (swap ? width : height) / size.height,
+        scale =
+            zoom == 1
+                ? Math.max(sx, sy)
+                : Math.min(sx, sy) * (zoom == 2 ? 1.5f : zoom == 3 ? 2 : 1);
+    m.setScale(scale * source / width, scale * size.height / height, width / 2, height / 2);
+    m.postRotate(angle, width / 2, height / 2);
     v.setTransform(m);
   }
 
@@ -95,6 +128,7 @@ final class MediaPanel {
     names.add("시간표로 곡 나누기");
     names.add("음원 추출 · 구간 저장");
     names.add("앨범아트 · 가사 자동 매칭");
+    if (t.video) names.add("영상 설정 · 대체 음원 · 싱크");
     new SheetDialog.Builder(a)
         .setTitle(t.title)
         .setItems(
@@ -120,6 +154,9 @@ final class MediaPanel {
                   break;
                 case 1:
                   range(t);
+                  break;
+                case 3:
+                  lab.show(t);
                   break;
                 case 2:
                   offer(Collections.singletonList(t));
@@ -270,6 +307,7 @@ final class MediaPanel {
         .putLong("from", source.startMs + from)
         .putLong("to", source.startMs + to)
         .putBoolean("full", from == 0 && to == source.duration)
+        .putInt("audio", Math.max(0, VideoLab.delay(a.studio.get("audio." + source.id))))
         .putString("mode", mode.name())
         .apply();
     ExportService.start(a, null);

@@ -738,9 +738,26 @@ public class MainActivity extends Activity {
     animation.start();
   }
 
+  @Override
+  public void onPictureInPictureModeChanged(boolean small, Configuration cfg) {
+    super.onPictureInPictureModeChanged(small, cfg);
+    render();
+  }
+
   void render() {
     if (destroyed || library == null) return;
     media.detach();
+    if (isInPictureInPictureMode()
+        && media.video
+        && !vehicle
+        && player != null
+        && current() != null
+        && current().video) {
+      LinearLayout pip = column();
+      setContentView(pip);
+      media.display(pip);
+      return;
+    }
     abButton = null;
     if (LibraryStore.get(this).failure != null) {
       showRecovery();

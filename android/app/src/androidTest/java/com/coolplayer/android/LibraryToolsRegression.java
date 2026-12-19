@@ -97,6 +97,10 @@ public final class LibraryToolsRegression extends Instrumentation {
     check(
         Concert.cue("TITLE \"Song\"\nINDEX 01 01:10:15").equals("01:10.200 Song\n"),
         "CUE frame conversion");
+    double[] leftEnv = new double[430], rightEnv = new double[455];
+    Random gen = new Random(17);
+    for (int j = 0; j < 430; j++) rightEnv[j + 25] = leftEnv[j] = gen.nextDouble();
+    check(VideoLab.match(leftEnv, rightEnv) == 500, "sync offset");
     check(meter.phase < -.99, "negative phase");
     t.next = new ToneProcessor.Settings(new ToneProcessor.Profile(), 0);
     b.rewind();

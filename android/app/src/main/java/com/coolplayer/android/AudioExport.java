@@ -39,11 +39,15 @@ final class AudioExport {
       throw new InterruptedIOException("작업을 취소했습니다.");
   }
 
+  static final ThreadLocal<Integer> exportAudio = new ThreadLocal<>();
+
   static MediaFormat select(Context context, Uri uri, MediaExtractor extractor) throws Exception {
     extractor.setDataSource(context, uri, null);
+    int selected = exportAudio.get() == null ? 0 : exportAudio.get();
     for (int i = 0; i < extractor.getTrackCount(); i++) {
       MediaFormat f = extractor.getTrackFormat(i);
       if (f.getString(MediaFormat.KEY_MIME).startsWith("audio/")) {
+        if (selected-- > 0) continue;
         extractor.selectTrack(i);
         return f;
       }

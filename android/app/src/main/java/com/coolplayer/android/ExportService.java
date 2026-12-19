@@ -92,6 +92,7 @@ public final class ExportService extends Service {
                     throw new IOException("원본을 확인하세요.");
                   Uri uri = Uri.parse(src.uri);
                   AudioExport.Mode mode = AudioExport.Mode.valueOf(p.getString("mode", ""));
+                  AudioExport.exportAudio.set(p.getInt("audio", 0));
                   String ext = AudioExport.extension(this, uri, mode);
                   temp = File.createTempFile("audio-", "." + ext, getNoBackupFilesDir());
                   AudioExport.export(
@@ -162,6 +163,7 @@ public final class ExportService extends Service {
                         : (target == null ? "추출 실패 · " : "저장 실패 · 불완전한 파일이 남을 수 있습니다. ")
                             + ex.getMessage());
               } finally {
+                AudioExport.exportAudio.remove();
                 if (temp != null) temp.delete();
               }
             },

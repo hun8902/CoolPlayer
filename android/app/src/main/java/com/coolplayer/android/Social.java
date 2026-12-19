@@ -76,7 +76,8 @@ final class Social {
             "워치 앱 · 알림 제어 "
                 + (s.on("watch") ? "끄기" : "켜기")
                 + "|투표 목록 만들기|투표 파일 열기 · 응답 저장|응답 취합|득표순 듣기|재생목록 이전 · 내보내기|어두운 위젯 "
-                + (s.on("widgetDark") ? "끄기" : "켜기")),
+                + (s.on("widgetDark") ? "끄기" : "켜기")
+                + "|실시간 QR 파티 · TV 가사"),
         i -> {
           if (i == 0) {
             s.put("watch", s.on("watch") ? "" : "1");
@@ -91,6 +92,7 @@ final class Social {
           if (i == 3) s.readText(this::count);
           if (i == 4) rank();
           if (i == 5) new Migration(s).show();
+          if (i == 7) LiveParty.start(s);
           if (i == 6) {
             s.put("widgetDark", s.on("widgetDark") ? "" : "1");
             PlayerWidget.updateAll(a, a.player);

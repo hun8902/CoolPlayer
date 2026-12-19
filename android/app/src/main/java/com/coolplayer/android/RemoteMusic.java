@@ -91,7 +91,8 @@ final class RemoteMusic {
                 "HTTPS M3U 서버 추가",
                 "오프라인 보관함",
                 "저장 한도 · 정리",
-                config.getBoolean("wifi", true) ? "Wi-Fi 전용 해제" : "Wi-Fi 전용 켜기"));
+                config.getBoolean("wifi", true) ? "Wi-Fi 전용 해제" : "Wi-Fi 전용 켜기",
+                "NAS 로그인 · SMB2 / WebDAV"));
     for (String key : config.getAll().keySet())
       if (key.startsWith("server.")) names.add(key.substring(7));
     s.menu(
@@ -126,6 +127,10 @@ final class RemoteMusic {
             config.edit().putBoolean("wifi", !config.getBoolean("wifi", true)).apply();
             show();
           } else {
+            if (i == 4) {
+              new Nas(this).login();
+              return;
+            }
             String key = "server." + names.get(i);
             s.menu(
                 names.get(i),

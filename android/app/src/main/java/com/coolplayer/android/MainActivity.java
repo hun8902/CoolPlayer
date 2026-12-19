@@ -326,6 +326,8 @@ public class MainActivity extends Activity {
   @Override
   protected void onStart() {
     super.onStart();
+    handler.removeCallbacks(studio.linkTick);
+    handler.postDelayed(studio.linkTick, 1500);
     visibleScreen = true;
     if (library != null) {
       organizer.sync(false);
@@ -344,7 +346,11 @@ public class MainActivity extends Activity {
   @Override
   protected void onStop() {
     visibleScreen = false;
+    handler.removeCallbacks(studio.linkTick);
     studio.rehearsal.stop();
+    if (Build.VERSION.SDK_INT >= 34 && studio.usb != null) studio.usb.stop.set(true);
+    if (Build.VERSION.SDK_INT >= 28 && studio.vault != null) studio.vault.lock();
+    if (studio.party != null) studio.party.close();
     media.detach();
     handler.removeCallbacks(ticker);
     if (carScreenAwake != null) carScreenAwake.stop();

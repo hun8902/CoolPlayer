@@ -12,6 +12,19 @@ import java.util.function.*;
 final class Studio {
   final MainActivity a;
   final Rehearsal rehearsal;
+  LiveParty party;
+  Vault vault;
+  UsbOutput usb;
+  final Runnable linkTick =
+      new Runnable() {
+        public void run() {
+          if (a.visibleScreen && !a.destroyed) {
+            if (a.library != null && PlaylistLink.prefs(a).contains("pair"))
+              PlaylistLink.run(a, () -> {});
+            a.handler.postDelayed(this, 20000);
+          }
+        }
+      };
 
   Studio(MainActivity a) {
     this.a = a;
@@ -113,7 +126,8 @@ final class Studio {
         "Cool Player Studio",
         parts(
             "보관함 탐색|여러 곡 선택 · 현재 화면|재생목록 관리|현재 대기열 저장|북마크|재생 · 기록 설정|자동 백업|사운드 스튜디오|스마트 셔플|목록 일괄"
-                + " 추출|화면 꾸미기|Mac 파일 교환|네트워크 음악|Mac 무선 연결|스마트 목록 · 라디오 · 리포트|워치 · 투표 · 목록 이전"),
+                + " 추출|화면 꾸미기|Mac 파일 교환|네트워크 음악|Mac 무선 연결|스마트 목록 · 라디오 · 리포트|워치 · 투표 · 목록 이전|비공개"
+                + " 보관함|음악 알람 · Tasker|허밍 검색"),
         i -> {
           switch (i) {
             case 0:
@@ -137,6 +151,32 @@ final class Studio {
             case 7:
               new SoundLab(this).show();
               break;
+            case 18:
+              menu(
+                  "허밍 검색",
+                  parts("지금 녹음 · 20초|기존 녹음 파일 선택"),
+                  op -> {
+                    if (op == 0) rehearsal.hum();
+                    else
+                      confirm(
+                          "허밍 파일 선택",
+                          "5초 이상 녹음한 짧은 선율을 선택하세요. 첫 검색은 곡당 앞부분 90초를 분석합니다. 연습실에서 녹음한 파일도 사용할 수"
+                              + " 있습니다.",
+                          () ->
+                              a.startActivityForResult(
+                                  new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                      .setType("audio/*")
+                                      .addCategory(Intent.CATEGORY_OPENABLE),
+                                  311));
+                  });
+              break;
+            case 17:
+              MusicAlarm.list(this);
+              break;
+            case 16:
+              if (android.os.Build.VERSION.SDK_INT >= 28) Vault.show(this);
+              else a.toast("Android 9 이상에서 사용할 수 있습니다");
+              break;
             case 15:
               new Social(this).show();
               break;
@@ -144,7 +184,7 @@ final class Studio {
               new Discovery(this).show();
               break;
             case 13:
-              new Bridge(this).pair();
+              PlaylistLink.settings(this);
               break;
             case 12:
               new RemoteMusic(this).show();
@@ -221,7 +261,7 @@ final class Studio {
         t.title,
         parts(
             "태그 · 별점 · 메모|앨범 · 디스크 정보|현재 위치 북마크|동일 앨범에 표지 적용|버전 비교|가사 편집 · 연습|공연 · 분할 · 하이라이트|녹음 ·"
-                + " 악기 연습실|Mac AI 분석 결과 열기|음원 품질 분석"),
+                + " 악기 연습실|Mac AI 분석 결과 열기|음원 품질 분석|USB DAC 직접 재생|AI 장르 · 악기 분석"),
         i -> {
           if (i == 0)
             form(
@@ -324,6 +364,11 @@ final class Studio {
           if (i == 7) rehearsal.show(t);
           if (i == 8) readText(raw -> StudioResult.open(this, t, raw));
           if (i == 9) Quality.show(this, t);
+          if (i == 11) SoundTags.show(this, t);
+          if (i == 10) {
+            if (android.os.Build.VERSION.SDK_INT >= 34) UsbOutput.show(this, t);
+            else a.toast("Android 14 이상에서 사용할 수 있습니다");
+          }
         });
   }
 
@@ -939,6 +984,14 @@ final class Studio {
   File exportOffline;
 
   boolean result(int request, Uri uri, int flags) {
+    if (request == 311) {
+      if (uri != null) Melody.search(this, uri);
+      return true;
+    }
+    if (request == 310 && android.os.Build.VERSION.SDK_INT >= 28) {
+      if (uri != null) Vault.open(this, uri);
+      return true;
+    }
     if (request == 309) {
       File f = exportOffline;
       exportOffline = null;

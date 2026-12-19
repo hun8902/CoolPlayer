@@ -1,4 +1,4 @@
-# Google Play 제출 (3.0.0 · 휴대폰 59 · Wear OS 60)
+# Google Play 제출 (3.1.0 · 휴대폰 61 · Wear OS 62)
 
 - 프로젝트: CoolPlayer/android
 - applicationId: com.coolplayer.android
@@ -19,7 +19,7 @@ Android Studio → Build → Generate Signed App Bundle / APK → Android App Bu
 ## Play Console
 
 내부 테스트의 편집 중인 릴리스에서 서명된 AAB를 업로드하거나 라이브러리에서 추가합니다.
-휴대폰용은 app 모듈의 버전 코드 59를 확인합니다. 워치용은 wear 모듈의 버전 코드 60을 별도로 확인합니다. 두 기기에 동일한 서명 계열이 필요합니다.
+휴대폰용은 app 모듈의 버전 코드 61를 확인합니다. 워치용은 wear 모듈의 버전 코드 62을 별도로 확인합니다. 두 기기에 동일한 서명 계열이 필요합니다.
 배포 이력과 충돌하지 않도록 실제 사용한 코드와 대조하세요. 이 저장소에서는 Play Console 배포를 수행하지 않습니다.
 첨부 오류는 릴리스에 번들이 포함되지 않았다는 의미이며, 코드 수정만으로 콘솔의 빈 릴리스가 채워지지는 않습니다.
 
@@ -27,6 +27,10 @@ R8 mapping은 AAB의 BUNDLE-METADATA/com.android.tools.build.obfuscation/proguar
 
 
 ## 이번 버전 확인 항목
+
+- 생체 인증 등록 변경, 비공개 보관함 자동 잠금, 정확한 알람 권한 취소와 재부팅, Tasker 키 폐기, USB DAC 연결 해제, NAS 인증 실패를 확인하세요.
+- QR 파티는 로컬 HTTP를 사용합니다. 세션 폐기와 제목·가사 공유 안내, Wi-Fi 전환을 확인하세요. Mac 목록 동기화는 별도로 허용한 경우에만 작동합니다.
+- LiteRT 네이티브 라이브러리의 16KB 정렬을 확인하고 장르·악기 후보와 허밍 검색은 추정값으로 안내하세요.
 
 - 마이크 권한, 사용자 선택 파일, 로컬 녹음과 내보내기, Wi-Fi 음악 재생, Mac 송수신, 워치 연동 동작에 맞춰 개인정보 안내와 스토어 설명을 검토하세요.
 - 새 앱을 설치하기 전 기존 앱에서 백업을 내보내세요. 앱 데이터가 있는 기기에는 같은 키로 서명하여 업데이트하세요.

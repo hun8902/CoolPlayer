@@ -18,6 +18,31 @@ public class PlaybackService extends MediaLibraryService {
     return service.get();
   }
 
+  float wakeVolume = -1;
+  long wakeStart, wakeLength;
+  final Runnable rise =
+      new Runnable() {
+        public void run() {
+          if (player == null || wakeVolume < 0) return;
+          if (!player.getPlayWhenReady()
+              || SystemClock.elapsedRealtime() - wakeStart >= wakeLength) {
+            endRise();
+            return;
+          }
+          player.setVolume(
+              wakeVolume
+                  * Math.max(
+                      .01f, (SystemClock.elapsedRealtime() - wakeStart) / (float) wakeLength));
+          handler.postDelayed(this, 150);
+        }
+      };
+
+  void endRise() {
+    handler.removeCallbacks(rise);
+    if (player != null && wakeVolume >= 0) player.setVolume(wakeVolume);
+    wakeVolume = -1;
+  }
+
   PlaybackTools tools;
   boolean carActive;
   android.view.TextureView surface;
@@ -247,6 +272,7 @@ public class PlaybackService extends MediaLibraryService {
                 .setOnlyAlertOnce(true)
                 .build());
       }
+      if (action.startsWith(prefix) && !action.equals(prefix + "play")) endRise();
       if (action.equals(prefix + "playlist")) {
         Library library = Library.catalog(this);
         ArrayList<String> ids = library.playlists.get(intent.getStringExtra("playlist"));
@@ -260,13 +286,26 @@ public class PlaybackService extends MediaLibraryService {
           player.setMediaItems(
               items,
               0,
-              PlaybackContinuity.position(this, Library.catalog(this).find(items.get(0).mediaId)));
+              intent.hasExtra("wake")
+                  ? 0
+                  : PlaybackContinuity.position(
+                      this, Library.catalog(this).find(items.get(0).mediaId)));
+          int fade = intent.getIntExtra("wake", 0);
+          if (fade > 0) {
+            wakeVolume = player.getVolume();
+            wakeStart = SystemClock.elapsedRealtime();
+            wakeLength = fade * 1000L;
+            player.setVolume(wakeVolume * .01f);
+            handler.postDelayed(rise, 150);
+          }
           player.prepare();
           player.play();
         }
       } else if (action.equals(prefix + "previous")) player.seekToPreviousMediaItem();
       else if (action.equals(prefix + "next")) player.seekToNextMediaItem();
-      else if (action.equals(prefix + "toggle")) {
+      else if (action.equals(prefix + "pause")) player.pause();
+      else if (action.equals(prefix + "toggle")
+          || action.equals(prefix + "play") && !PlaybackCommands.playing(player)) {
         PlaybackCommands.toggle(
             player,
             () -> {
@@ -414,6 +453,7 @@ public class PlaybackService extends MediaLibraryService {
 
   @Override
   public void onDestroy() {
+    endRise();
     handler.removeCallbacksAndMessages(null);
     saveQueue();
     if (player != null) {

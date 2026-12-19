@@ -11,3 +11,16 @@ Jump3r 1.0.5 · LAME project and Sciss · LGPL 2.1 or later
 https://git.iem.at/sciss/jump3r
 https://repo.maven.apache.org/maven2/de/sciss/jump3r/1.0.5/
 MP3 인코더 소스는 Android 프로젝트의 third_party/jump3r에 포함됩니다.
+
+Google YAMNet classification TFLite v1 · Apache License 2.0 · APACHE-2.0.txt
+https://www.kaggle.com/models/google/yamnet/tfLite/classification-tflite/1
+https://storage.googleapis.com/download.tensorflow.org/models/tflite/task_library/audio_classification/android/lite-model_yamnet_classification_tflite_1.tflite
+yamnet.tflite SHA-256 10c95ea3eb9a7bb4cb8bddf6feb023250381008177ac162ce169694d05c317de
+yamnet_labels.txt is the accompanying yamnet_label_list.txt.
+LiteRT, ZXing and OkHttp · Apache License 2.0
+https://github.com/google-ai-edge/LiteRT
+https://github.com/zxing/zxing
+https://github.com/square/okhttp
+jcifs-ng 2.1.10 · LGPL 2.1 · lgpl-2.1.txt
+https://repo.maven.apache.org/maven2/eu/agno3/jcifs/jcifs-ng/2.1.10/
+SLF4J 1.7.36 · MIT · https://www.slf4j.org/license.html

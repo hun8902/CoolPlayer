@@ -43,6 +43,24 @@ public final class BridgeRegression extends Instrumentation {
       wifi = state.getBoolean("wifi", true);
       state.edit().putBoolean("wifi", false).apply();
       music.tls = Bridge.trust(json.getString("certificate"));
+      if (json.optBoolean("sync")) {
+        URL endpoint = new URL(index, "sync");
+        JSONObject snapshot =
+            new JSONObject()
+                .put("schema", "coolplayer.exchange.1")
+                .put("name", "Android")
+                .put("items", new org.json.JSONArray());
+        PlaylistLink.transfer(
+            endpoint, music.tls, snapshot.toString().getBytes(StandardCharsets.UTF_8));
+        JSONObject back =
+            new JSONObject(
+                new String(
+                    PlaylistLink.transfer(endpoint, music.tls, null), StandardCharsets.UTF_8));
+        if (!"Mac".equals(back.getString("name"))) throw new IOException();
+        output.putString("stream", "PASS TLS playlist snapshots both directions\n");
+        ok = true;
+        return;
+      }
       HttpsURLConnection c = music.connect(index);
       List<RemoteMusic.Song> list;
       try (InputStream in = c.getInputStream()) {

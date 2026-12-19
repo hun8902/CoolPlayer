@@ -56,6 +56,10 @@ final class Bridge {
                 "내 Mac 연결 · " + host,
                 "직접 만든 페어링 파일인지 확인하세요. 이 연결에만 파일의 인증서를 사용합니다.",
                 () -> {
+                  if (data.optBoolean("sync")) {
+                    PlaylistLink.enable(s, value);
+                    return;
+                  }
                   RemoteMusic music = new RemoteMusic(s);
                   music.tls = tls;
                   s.menu(

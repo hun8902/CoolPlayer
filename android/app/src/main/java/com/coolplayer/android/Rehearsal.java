@@ -80,11 +80,31 @@ final class Rehearsal {
         });
   }
 
+  boolean humming;
+
+  void hum() {
+    if (!a.visibleScreen || a.vehicle || recorder != null) return;
+    if (a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+      s.confirm(
+          "마이크 사용",
+          "허밍은 기기에서만 분석합니다. 허용 후 다시 녹음을 선택하세요.",
+          () -> a.requestPermissions(new String[] {android.Manifest.permission.RECORD_AUDIO}, 306));
+      return;
+    }
+    s.confirm("허밍 녹음 시작", "음이 바뀌는 선율을 5~20초 동안 불러 주세요. 검색용 녹음은 분석 후 삭제됩니다.", () -> start(null));
+  }
+
   void start(Track t) {
     if (!a.visibleScreen || a.vehicle || recorder != null) return;
     try {
       if (!dir().isDirectory() && !dir().mkdir()) throw new IOException();
-      active = File.createTempFile(prefix(t) + System.currentTimeMillis() + "-", ".m4a", dir());
+      humming = t == null;
+      if (humming && a.player != null) a.player.pause();
+      active =
+          humming
+              ? File.createTempFile("hum-", ".m4a", a.getCacheDir())
+              : File.createTempFile(prefix(t) + System.currentTimeMillis() + "-", ".m4a", dir());
       recorder =
           android.os.Build.VERSION.SDK_INT >= 31 ? new MediaRecorder(a) : new MediaRecorder();
       recorder.setAudioSource(MediaRecorder.AudioSource.MIC);
@@ -101,25 +121,26 @@ final class Rehearsal {
       clock.setTextSize(25);
       box.addView(clock);
       clock.start();
-      box.addView(
-          a.button(
-              "원곡 재생 / 일시정지",
-              () -> {
-                if (a.current() == t) a.toggle();
-                else a.play(Collections.singletonList(t), 0);
-              }));
+      if (!humming)
+        box.addView(
+            a.button(
+                "원곡 재생 / 일시정지",
+                () -> {
+                  if (a.current() == t) a.toggle();
+                  else a.play(Collections.singletonList(t), 0);
+                }));
       recording =
           new SheetDialog.Builder(a)
-              .setTitle("마이크 녹음 중")
+              .setTitle(humming ? "허밍 녹음 중 · 최대 20초" : "마이크 녹음 중")
               .setView(box)
-              .setPositiveButton("중지 · 저장", null)
+              .setPositiveButton(humming ? "중지 · 검색" : "중지 · 저장", null)
               .setNegativeButton("버리기", (d, w) -> finish(false))
               .show();
       recording.setOnDismissListener(
           d -> {
             if (d == recording) finish(true);
           });
-      a.handler.postDelayed(timeout, 600000);
+      a.handler.postDelayed(timeout, humming ? 20000 : 600000);
     } catch (Exception e) {
       finish(false);
       a.toast("녹음을 시작할 수 없습니다");
@@ -143,7 +164,12 @@ final class Rehearsal {
       recorder.release();
       recorder = null;
     }
-    if (!save && active != null) active.delete();
+    if (humming) {
+      File temp = active;
+      if (save && a.visibleScreen) Melody.search(s, Uri.fromFile(temp), temp);
+      else if (temp != null) temp.delete();
+      humming = false;
+    } else if (!save && active != null) active.delete();
     else if (save) a.toast("연습실에 저장했습니다");
     active = null;
     recording = null;
@@ -173,8 +199,10 @@ final class Rehearsal {
           File f = files[i];
           s.menu(
               labels[i],
-              Studio.parts("녹음 듣기|M4A 내보내기|삭제"),
+              Studio.parts("녹음 듣기|M4A 내보내기|삭제|원곡 믹싱 · 음정 비교|이 녹음으로 허밍 검색"),
               n -> {
+                if (n == 3) Mixdown.show(this, t, f);
+                if (n == 4) Melody.search(s, Uri.fromFile(f));
                 if (n == 0) listen(f);
                 if (n == 1) {
                   export = f;
@@ -328,7 +356,7 @@ final class Rehearsal {
     if (recording != null) recording.dismiss();
     if (preview != null) preview.dismiss();
     if (metro != null) metro.dismiss();
-    finish(true);
+    finish(!humming);
     stopListening();
     stopBeat();
   }

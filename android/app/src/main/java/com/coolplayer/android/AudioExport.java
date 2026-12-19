@@ -221,6 +221,10 @@ final class AudioExport {
                   || (encoding != AudioFormat.ENCODING_PCM_16BIT
                       && encoding != AudioFormat.ENCODING_PCM_FLOAT))
                 throw new IOException("지원하지 않는 PCM 규격입니다.");
+              if (android.os.Build.VERSION.SDK_INT >= 34
+                  && sink instanceof UsbOutput
+                  && (channels > 2 || encoding != AudioFormat.ENCODING_PCM_16BIT))
+                throw new IOException("PCM16 필요");
               sink.open(rate, Math.min(channels, 2));
               opened = true;
             }

@@ -179,6 +179,7 @@ public final class FolderSync extends JobService {
                   && hash.equals(old.fingerprint)
                   && old.tree.equals(raw)
                   && !old.missing
+                  && !stamp.isEmpty()
                   && old.fileStamp.equals(stamp)) return;
               Library.Track fresh = temp.add(u);
               fresh.fileStamp = stamp;
@@ -194,6 +195,25 @@ public final class FolderSync extends JobService {
                     fresh.lyrics = body;
                     fresh.lyricUri = side.toString();
                   }
+                } catch (Exception ignored) {
+                }
+              }
+              fresh.syncLyrics = signature(fresh.lyrics);
+              for (String sideName : Library.sidecars(stem)) {
+                Uri cover = texts.get(sideName);
+                if (cover == null || sideName.endsWith(".lrc") || sideName.endsWith(".txt"))
+                  continue;
+                try (InputStream stream = c.getContentResolver().openInputStream(cover)) {
+                  byte[] data = Library.readBytes(stream, 12000000);
+                  android.graphics.BitmapFactory.Options opt =
+                      new android.graphics.BitmapFactory.Options();
+                  opt.inJustDecodeBounds = true;
+                  android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length, opt);
+                  if (opt.outWidth <= 0 || opt.outHeight <= 0) continue;
+                  File out = new File(c.getFilesDir(), fresh.id + ".jpg");
+                  java.nio.file.Files.write(out.toPath(), data);
+                  fresh.art = fresh.syncArt = out.getAbsolutePath();
+                  break;
                 } catch (Exception ignored) {
                 }
               }
@@ -292,6 +312,18 @@ public final class FolderSync extends JobService {
     }
   }
 
+  static String signature(String value) {
+    if (value.isEmpty()) return "";
+    try {
+      return android.util.Base64.encodeToString(
+          MessageDigest.getInstance("SHA-256")
+              .digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+          android.util.Base64.NO_WRAP);
+    } catch (Exception impossible) {
+      throw new IllegalStateException(impossible);
+    }
+  }
+
   static List<Library.Track> related(Library lib, Library.Track target) {
     String key = MusicFiles.key(target.uri);
     List<Library.Track> out = new ArrayList<>();
@@ -326,8 +358,21 @@ public final class FolderSync extends JobService {
           t.genre = fresh.genre;
         }
         t.duration = fresh.duration;
-        if (t.art.isEmpty()) t.art = fresh.art;
-        if (t.lyrics.isEmpty()) {
+        if (!fresh.art.isEmpty() && (t.art.isEmpty() || t.art.equals(t.syncArt))) {
+          t.art = fresh.art;
+          t.syncArt = fresh.syncArt;
+        }
+        if (!fresh.tree.isEmpty()) {
+          t.albumArtist = fresh.albumArtist;
+          t.year = fresh.year;
+          t.composer = fresh.composer;
+          t.number = fresh.number;
+          t.disc = fresh.disc;
+          t.invalidate();
+        }
+        if (!fresh.lyrics.isEmpty()
+            && (t.lyrics.isEmpty() || signature(t.lyrics).equals(t.syncLyrics))) {
+          t.syncLyrics = fresh.syncLyrics;
           t.lyrics = fresh.lyrics;
           t.lyricUri = fresh.lyricUri;
         } else if (!fresh.lyricUri.isEmpty() && fresh.lyrics.equals(t.lyrics))

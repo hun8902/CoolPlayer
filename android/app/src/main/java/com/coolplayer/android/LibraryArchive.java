@@ -163,6 +163,7 @@ final class LibraryArchive {
             .put("missing", true);
       } else entry.put("uri", source(c, t.uri));
       entry.put("art", "");
+      entry.put("syncArt", "");
       entry.put("stamp", "");
       if (!t.lyricUri.isEmpty() && !"content".equals(Uri.parse(t.lyricUri).getScheme()))
         entry.put("lyricUri", "");

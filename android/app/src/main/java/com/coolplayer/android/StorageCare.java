@@ -47,8 +47,7 @@ final class StorageCare {
       retain(used, t.uri);
       retain(used, t.lyricUri);
     }
-    Library before = store.undo;
-    if (before != null)
+    for (Library before : store.retained())
       for (Library.Track t : before.tracks) {
         ids.add(t.id);
         art.add(t.art);

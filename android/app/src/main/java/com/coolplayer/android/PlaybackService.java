@@ -228,7 +228,10 @@ public class PlaybackService extends MediaLibraryService {
             if (track != null) items.add(track.media());
           }
         if (!items.isEmpty()) {
-          player.setMediaItems(items);
+          player.setMediaItems(
+              items,
+              0,
+              PlaybackContinuity.position(this, Library.catalog(this).find(items.get(0).mediaId)));
           player.prepare();
           player.play();
         }
@@ -242,7 +245,11 @@ public class PlaybackService extends MediaLibraryService {
               ArrayList<MediaItem> songs = new ArrayList<>();
               for (Library.Track t : lib.page(0, lib.tracks.size())) songs.add(t.media());
               if (!songs.isEmpty()) {
-                player.setMediaItems(songs);
+                player.setMediaItems(
+                    songs,
+                    0,
+                    PlaybackContinuity.position(
+                        this, Library.catalog(this).find(songs.get(0).mediaId)));
                 player.prepare();
                 player.play();
               }

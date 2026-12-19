@@ -86,7 +86,8 @@ final class QueuePanel {
             entry.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
             entry.setOnClickListener(
                 v -> {
-                  host.player.seekTo(p, 0);
+                  host.player.seekTo(
+                      p, PlaybackContinuity.position(host, host.library.find(item.mediaId)));
                   host.player.play();
                 });
             return entry;
@@ -175,7 +176,7 @@ final class QueuePanel {
             row.setOnClickListener(
                 v -> {
                   if (position < host.player.getMediaItemCount()) {
-                    host.player.seekTo(position, 0);
+                    host.player.seekTo(position, PlaybackContinuity.position(host, track));
                     host.player.play();
                   }
                 });

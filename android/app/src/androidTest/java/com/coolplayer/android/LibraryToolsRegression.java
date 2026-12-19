@@ -137,6 +137,24 @@ public final class LibraryToolsRegression extends Instrumentation {
               new ByteArrayInputStream(
                   "\ufeff#EXTM3U\nAlbum/B.mp3\nmissing.mp3\n".getBytes("UTF-8")));
       check(plain.ids.size() == 1 && plain.skipped == 1, "M3U fallback");
+      Library repeated = lib.copy();
+      repeated.playlists.put("repeat", new ArrayList<>(Arrays.asList(clip.id, id, clip.id)));
+      check(
+          repeated.playlist("repeat").get(2).id.equals(clip.id)
+              && repeated.playlist("repeat").size() == 3,
+          "playlist occurrences");
+      repeated.tracks.removeIf(item -> item.id.equals(clip.id));
+      repeated.reindex();
+      repeated.repairReferences();
+      check(
+          repeated.playlist("repeat").size() == 1 && repeated.playlists.get("repeat").size() == 1,
+          "no dangling references");
+      check(
+          AutoLibraryCallback.browse(lib, "coolplayer:auto:root:list:테스트", 0, 1)
+              .get(0)
+              .mediaId
+              .equals(id),
+          "Auto playlist order");
       LibraryArchive archive = Listening.io.submit(() -> LibraryArchive.capture(c, lib)).get();
       archive
           .settings

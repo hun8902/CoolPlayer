@@ -170,6 +170,15 @@ final class TrackDetails {
                               for (Library.Track other : a.library.tracks)
                                 if (other != t && other.mediaKey().equals(next.mediaKey()))
                                   throw new IllegalArgumentException("이미 같은 구간이 있습니다.");
+                              long shift = t.startMs - next.startMs;
+                              if (shift != 0 && !t.lyrics.isEmpty()) {
+                                android.content.SharedPreferences p =
+                                    a.getSharedPreferences("settings", 0);
+                                p.edit()
+                                    .putLong(
+                                        "offset:" + t.id, p.getLong("offset:" + t.id, 0) + shift)
+                                    .apply();
+                              }
                               a.library.replace(next);
                               a.library.save(
                                   next,

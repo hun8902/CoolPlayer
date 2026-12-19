@@ -49,11 +49,14 @@ final class Chapters {
       if (out.size() >= 500) throw new IllegalArgumentException("한 번에 최대 500곡까지 가능합니다.");
       Library.Track t = src.copy();
       t.id = UUID.randomUUID().toString();
+      t.merged = t.syncArt = t.syncLyrics = "";
       t.startMs = src.startMs + at;
       t.endMs = src.startMs + src.duration;
       t.lyrics = t.lyricUri = t.lyricSearchTitle = t.art = "";
       t.favorite = false;
       t.album = src.title;
+      t.albumArtist = src.artist;
+      t.number = String.valueOf(out.size() + 1);
       t.expectedLength = -1;
       name(t, m.group(2));
       out.add(t);

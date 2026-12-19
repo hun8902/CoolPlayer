@@ -156,9 +156,13 @@ final class Listening {
     date.setTimeInMillis(now);
     int today = date.get(Calendar.YEAR) * 1000 + date.get(Calendar.DAY_OF_YEAR),
         slot = date.get(Calendar.HOUR_OF_DAY) / 3;
+    Map<String, String> aliases = new HashMap<>();
+    for (Library.Track t : songs)
+      for (String old : t.merged.split(",")) if (!old.isEmpty()) aliases.put(old, t.id);
+    for (Library.Track t : songs) aliases.remove(t.id);
     try (Cursor row = database(c).rawQuery("SELECT * FROM daily", null)) {
       while (row.moveToNext()) {
-        Row r = report.get(row.getString(0));
+        Row r = report.get(aliases.getOrDefault(row.getString(0), row.getString(0)));
         int plays = row.getInt(4), h = row.getInt(2);
         long ms = row.getLong(7), last = row.getLong(8);
         report.total += ms;

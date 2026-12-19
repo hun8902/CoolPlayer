@@ -930,7 +930,7 @@ public class MainActivity extends Activity {
     list.setOnItemClickListener((p, v, pos, id) -> play(visible, pos));
     list.setOnItemLongClickListener(
         (p, v, pos, id) -> {
-          trackMenu(visible.get(pos));
+          trackMenu(visible.get(pos), pos);
           return true;
         });
     input.addTextChangedListener(
@@ -950,16 +950,17 @@ public class MainActivity extends Activity {
   void filter() {
     visible.clear();
     String q = query.toLowerCase(Locale.ROOT);
-    Set<String> selected =
-        playlistFilter.isEmpty()
-            ? null
-            : new HashSet<>(library.playlists.getOrDefault(playlistFilter, new ArrayList<>()));
-    for (Library.Track t : library.tracks) {
+    boolean ordered = !playlistFilter.isEmpty();
+    for (Library.Track t : ordered ? library.playlist(playlistFilter) : library.tracks) {
       if (tab.equals("즐겨찾기") && !t.favorite) continue;
-      if (!albumFilter.isEmpty() && !t.album.equals(albumFilter)) continue;
-      if (selected != null && !selected.contains(t.id)) continue;
+      if (!albumFilter.isEmpty() && !t.albumLabel().equals(albumFilter)) continue;
+
       if (!q.isEmpty() && !t.searchText().contains(q)) continue;
       visible.add(t);
+    }
+    if (ordered) {
+      adapter.notifyDataSetChanged();
+      return;
     }
     int sort = getSharedPreferences("settings", 0).getInt("sort", 0);
     if (sort == 0) visible.sort(Comparator.comparing(t -> t.title, String.CASE_INSENSITIVE_ORDER));
@@ -1005,12 +1006,12 @@ public class MainActivity extends Activity {
       row.setOnClickListener(
           v -> {
             ArrayList<Library.Track> queue = new ArrayList<>(visible);
-            int index = queue.indexOf(t);
+            int index = pos < queue.size() && queue.get(pos) == t ? pos : queue.indexOf(t);
             if (index >= 0) play(queue, index);
           });
       row.setOnLongClickListener(
           v -> {
-            trackMenu(t);
+            trackMenu(t, pos);
             return true;
           });
       boolean selected = current() != null && current().id.equals(t.id);
@@ -1046,7 +1047,7 @@ public class MainActivity extends Activity {
       detail.setPadding(0, dp(5), 0, 0);
       labels.addView(detail);
       row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
-      TextView more = icon("more", "곡 메뉴", () -> trackMenu(t));
+      TextView more = icon("more", "곡 메뉴", () -> trackMenu(t, pos));
       more.setBackgroundColor(Color.TRANSPARENT);
       more.setContentDescription(t.title + " 메뉴");
       row.addView(more, new LinearLayout.LayoutParams(dp(48), dp(48)));
@@ -1057,7 +1058,7 @@ public class MainActivity extends Activity {
   void renderAlbums() {
     TreeMap<String, ArrayList<Library.Track>> albums = new TreeMap<>();
     for (Library.Track t : library.tracks)
-      albums.computeIfAbsent(t.album, k -> new ArrayList<>()).add(t);
+      albums.computeIfAbsent(t.albumLabel(), k -> new ArrayList<>()).add(t);
     heading(body, "앨범", albums.size() + "개의 앨범");
     ScrollView scroll = new ScrollView(this);
     LinearLayout grid = column();
@@ -1301,6 +1302,13 @@ public class MainActivity extends Activity {
   }
 
   void trackMenu(Library.Track t) {
+    trackMenu(t, visible.indexOf(t));
+  }
+
+  void trackMenu(Library.Track t, int at) {
+    int occurrence = 0;
+    for (int i = 0; i < at && i < visible.size(); i++) if (visible.get(i) == t) occurrence++;
+    int selectedOccurrence = occurrence;
     ArrayList<String> choices =
         new ArrayList<>(
             Arrays.asList(
@@ -1387,7 +1395,7 @@ public class MainActivity extends Activity {
                             library.tracks.remove(t);
                             toast("제거했습니다. 설정에서 마지막 변경을 취소할 수 있습니다.");
                             for (ArrayList<String> ids : library.playlists.values())
-                              ids.remove(t.id);
+                              ids.removeIf(t.id::equals);
                             if (player != null)
                               for (int i = player.getMediaItemCount() - 1; i >= 0; i--)
                                 if (player.getMediaItemAt(i).mediaId.equals(t.id))
@@ -1402,7 +1410,13 @@ public class MainActivity extends Activity {
                   artworkMenu(t);
                   break;
                 case 9:
-                  library.playlists.get(playlistFilter).remove(t.id);
+                  List<String> ids = library.playlists.get(playlistFilter);
+                  if (ids == null) return;
+                  for (int i = 0, found = 0; i < ids.size(); i++)
+                    if (ids.get(i).equals(t.id) && found++ == selectedOccurrence) {
+                      ids.remove(i);
+                      break;
+                    }
                   library.save();
                   render();
                   break;

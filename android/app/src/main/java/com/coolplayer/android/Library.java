@@ -34,6 +34,14 @@ final class Library {
           && title.equals(t.title)
           && artist.equals(t.artist)
           && album.equals(t.album)
+          && merged.equals(t.merged)
+          && albumArtist.equals(t.albumArtist)
+          && year.equals(t.year)
+          && disc.equals(t.disc)
+          && number.equals(t.number)
+          && composer.equals(t.composer)
+          && syncLyrics.equals(t.syncLyrics)
+          && syncArt.equals(t.syncArt)
           && art.equals(t.art)
           && format.equals(t.format)
           && lyrics.equals(t.lyrics)
@@ -54,7 +62,25 @@ final class Library {
     String lyricSearchTitle = "";
     long duration, startMs, endMs;
     boolean video;
-    String genre = "";
+    String merged = "",
+        genre = "",
+        albumArtist = "",
+        year = "",
+        disc = "",
+        number = "",
+        composer = "",
+        syncLyrics = "",
+        syncArt = "";
+
+    String albumLabel() {
+      String who = albumArtist.isEmpty() ? artist : albumArtist;
+      return album + " · " + who + (year.isEmpty() ? "" : " · " + year);
+    }
+
+    void invalidate() {
+      search = null;
+    }
+
     String tree = "", fingerprint = "", fileStamp = "";
     boolean missing;
 
@@ -74,6 +100,14 @@ final class Library {
       j.put("id", id);
       j.put("uri", uri);
       j.put("tree", tree).put("hash", fingerprint).put("stamp", fileStamp).put("missing", missing);
+      j.put("albumArtist", albumArtist);
+      j.put("year", year);
+      j.put("disc", disc);
+      j.put("number", number);
+      j.put("composer", composer);
+      j.put("syncLyrics", syncLyrics);
+      j.put("syncArt", syncArt);
+      j.put("merged", merged);
       j.put("title", title);
       j.put("artist", artist);
       j.put("album", album);
@@ -104,6 +138,14 @@ final class Library {
       t.title = j.optString("title");
       t.lyricSearchTitle = j.optString("lyricSearchTitle", "");
       t.artist = j.optString("artist");
+      t.albumArtist = j.optString("albumArtist", "");
+      t.year = j.optString("year", "");
+      t.disc = j.optString("disc", "");
+      t.number = j.optString("number", "");
+      t.composer = j.optString("composer", "");
+      t.syncLyrics = j.optString("syncLyrics", "");
+      t.syncArt = j.optString("syncArt", "");
+      t.merged = j.optString("merged", "");
       t.album = j.optString("album");
       t.art = j.optString("art");
       t.format = j.optString("format");
@@ -434,6 +476,20 @@ final class Library {
       }
       playlists.put(name, ids);
     }
+    repairReferences();
+  }
+
+  void repairReferences() {
+    for (List<String> ids : playlists.values()) ids.removeIf(id -> find(id) == null);
+  }
+
+  ArrayList<Track> playlist(String name) {
+    ArrayList<Track> result = new ArrayList<>();
+    for (String id : playlists.getOrDefault(name, new ArrayList<>())) {
+      Track t = find(id);
+      if (t != null) result.add(t);
+    }
+    return result;
   }
 
   void save() {
@@ -445,7 +501,10 @@ final class Library {
   }
 
   void save(Track track, LibraryStore.Result callback) {
-    if (track == null) reindex();
+    if (track == null) {
+      reindex();
+      repairReferences();
+    } else track.invalidate();
     LibraryStore.get(context).save(this, track, callback);
   }
 
@@ -479,6 +538,11 @@ final class Library {
       r.setDataSource(context, uri);
       t.title = value(r, MediaMetadataRetriever.METADATA_KEY_TITLE, t.title);
       t.artist = value(r, MediaMetadataRetriever.METADATA_KEY_ARTIST, t.artist);
+      t.albumArtist = value(r, MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST, "");
+      t.year = value(r, MediaMetadataRetriever.METADATA_KEY_YEAR, "");
+      t.disc = value(r, MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER, "");
+      t.number = value(r, MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER, "");
+      t.composer = value(r, MediaMetadataRetriever.METADATA_KEY_COMPOSER, "");
       t.album = value(r, MediaMetadataRetriever.METADATA_KEY_ALBUM, t.album);
       t.genre = value(r, MediaMetadataRetriever.METADATA_KEY_GENRE, "");
       t.video =
@@ -517,6 +581,13 @@ final class Library {
 
   void importFolder(Uri tree) throws Exception {
     walk(tree, DocumentsContract.getTreeDocumentId(tree));
+  }
+
+  static List<String> sidecars(String stem) {
+    List<String> names = new ArrayList<>(Arrays.asList(stem + ".lrc", stem + ".txt"));
+    for (String prefix : new String[] {stem, "cover", "folder", "front"})
+      for (String ext : new String[] {".jpg", ".jpeg", ".png", ".webp"}) names.add(prefix + ext);
+    return names;
   }
 
   interface Visitor {
@@ -562,12 +633,26 @@ final class Library {
             u, c.getColumnCount() > 4 && c.getLong(4) > 0 ? c.getLong(3) + ":" + c.getLong(4) : "");
         if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) dirs.add(id);
         else if (name.matches("(?i).*\\.(flac|m4a|mp3|wav|ogg|opus|aac|aiff|alac)$")) audio.add(u);
-        else if (name.matches("(?i).*\\.(lrc|txt)$")) texts.put(name.toLowerCase(Locale.ROOT), u);
+        else if (name.matches("(?i).*\\.(lrc|txt|png|jpe?g|webp)$"))
+          texts.put(name.toLowerCase(Locale.ROOT), u);
       }
     }
     for (Uri u : audio) {
       if (visitor != null) {
-        visitor.file(u, texts, names.get(u), stamps.get(u));
+        String stem = names.get(u).replaceFirst("\\.[^.]+$", "").toLowerCase(Locale.ROOT);
+        StringBuilder stamp = new StringBuilder(stamps.get(u));
+        for (String file : sidecars(stem)) {
+          Uri side = texts.get(file);
+          if (side != null) {
+            String extra = stamps.get(side);
+            if (extra == null || extra.isEmpty() || stamp.length() == 0) {
+              stamp.setLength(0);
+              break;
+            }
+            stamp.append('|').append(file).append(':').append(extra);
+          }
+        }
+        visitor.file(u, texts, names.get(u), stamp.toString());
         continue;
       }
       try {

@@ -327,9 +327,23 @@ final class LibraryStore {
 
   private Library editor;
   volatile Library undo;
+  final ArrayDeque<Library> undoStack = new ArrayDeque<>();
+
+  synchronized List<Library> retained() {
+    return new ArrayList<>(undoStack);
+  }
+
+  synchronized void remember(Library before) {
+    undoStack.push(before);
+    int limit = Math.max(1, Math.min(10, 30000 / Math.max(1, before.tracks.size())));
+    while (undoStack.size() > limit) undoStack.removeLast();
+    undo = before;
+  }
+
   boolean skipUndo;
 
-  void irreversible() {
+  synchronized void irreversible() {
+    undoStack.clear();
     undo = null;
     skipUndo = true;
   }
@@ -343,6 +357,13 @@ final class LibraryStore {
     Library now = a.library;
     for (Library.Track t : before.tracks) {
       Library.Track live = now.find(t.id);
+      if (live != null && !live.merged.equals(t.merged)) {
+        live.merged = t.merged;
+        live.favorite = t.favorite;
+        live.art = t.art;
+        live.lyrics = t.lyrics;
+        live.lyricUri = t.lyricUri;
+      }
       if (live == null) {
         now.append(t.copy());
         FolderSync.exclude(context, t, false);
@@ -354,7 +375,11 @@ final class LibraryStore {
     now.playlists.clear();
     for (Map.Entry<String, ArrayList<String>> pair : before.playlists.entrySet())
       now.playlists.put(pair.getKey(), new ArrayList<>(pair.getValue()));
-    irreversible();
+    synchronized (this) {
+      undoStack.poll();
+      undo = undoStack.peek();
+      skipUndo = true;
+    }
     now.save();
     a.playlistFilter = "";
     a.render();
@@ -395,7 +420,7 @@ final class LibraryStore {
     boolean listsChanged = single == null && !previous.playlists.equals(next.playlists);
     if (single == null) {
       if (!skipUndo && (listsChanged || previous.tracks.size() > next.tracks.size()))
-        undo = previous;
+        remember(previous);
       skipUndo = false;
     }
     if (single != null) next.replace(single);

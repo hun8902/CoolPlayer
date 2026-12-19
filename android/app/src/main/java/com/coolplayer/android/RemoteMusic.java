@@ -220,7 +220,10 @@ final class RemoteMusic {
     for (File f : cache) {
       if (used <= limit) break;
       long len = f.length();
-      if (f.delete()) used -= len;
+      if (f.delete()) {
+        used -= len;
+        config.edit().remove("file." + f.getName()).apply();
+      }
     }
     return used;
   }
@@ -241,11 +244,25 @@ final class RemoteMusic {
           String title = config.getString("file." + f.getName(), f.getName());
           s.menu(
               title,
-              Studio.parts("재생|저장본 삭제"),
+              Studio.parts("재생|저장본 삭제|음악 파일로 저장 · 보관함 추가"),
               w -> {
                 if (w == 0) {
                   f.setLastModified(System.currentTimeMillis());
                   listen(title, Uri.fromFile(f));
+                } else if (w == 2) {
+                  String ext = f.getName().substring(f.getName().lastIndexOf('.'));
+                  s.exportOffline = f;
+                  a.startActivityForResult(
+                      new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                          .addCategory(Intent.CATEGORY_OPENABLE)
+                          .setType(
+                              ext.equalsIgnoreCase(".mp3")
+                                  ? "audio/mpeg"
+                                  : ext.equalsIgnoreCase(".m4a")
+                                      ? "audio/mp4"
+                                      : "audio/" + ext.substring(1))
+                          .putExtra(Intent.EXTRA_TITLE, title.endsWith(ext) ? title : title + ext),
+                      309);
                 } else
                   s.confirm(
                       "기기 저장본 삭제",

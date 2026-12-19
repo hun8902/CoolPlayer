@@ -6,4 +6,6 @@
     <instrumentation android:name="com.coolplayer.android.PlayerRegression" android:targetPackage="com.coolplayer.android"/>
     <instrumentation android:name="com.coolplayer.android.MediaRegression" android:targetPackage="com.coolplayer.android"/>
     <instrumentation android:name="com.coolplayer.android.LibraryToolsRegression" android:targetPackage="com.coolplayer.android"/>
+    <instrumentation android:name="com.coolplayer.android.StudioRegression" android:targetPackage="com.coolplayer.android"/>
+    <instrumentation android:name="com.coolplayer.android.BridgeRegression" android:targetPackage="com.coolplayer.android"/>
 </manifest>

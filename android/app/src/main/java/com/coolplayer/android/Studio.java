@@ -221,7 +221,7 @@ final class Studio {
         t.title,
         parts(
             "태그 · 별점 · 메모|앨범 · 디스크 정보|현재 위치 북마크|동일 앨범에 표지 적용|버전 비교|가사 편집 · 연습|공연 · 분할 · 하이라이트|녹음 ·"
-                + " 악기 연습실"),
+                + " 악기 연습실|Mac AI 분석 결과 열기"),
         i -> {
           if (i == 0)
             form(
@@ -266,6 +266,19 @@ final class Studio {
                       "보관함에 적용",
                       String.join("\n", v),
                       () -> {
+                        String[] before = {
+                          t.title,
+                          t.artist,
+                          t.album,
+                          t.albumArtist,
+                          t.year,
+                          t.disc,
+                          t.number,
+                          t.genre,
+                          t.composer
+                        };
+                        for (int field = 0; field < before.length; field++)
+                          if (!v[field].equals(before[field])) t.editedFields |= 1 << field;
                         t.title = v[0];
                         t.artist = v[1];
                         t.album = v[2];
@@ -309,6 +322,7 @@ final class Studio {
           if (i == 5) new Practice(this).show(t);
           if (i == 6) Concert.show(this, t);
           if (i == 7) rehearsal.show(t);
+          if (i == 8) readText(raw -> StudioResult.open(this, t, raw));
         });
   }
 
@@ -333,11 +347,21 @@ final class Studio {
             .map(s -> s.format + " · " + s.sampleRate + " Hz · " + s.title + " · " + s.album)
             .toArray(String[]::new),
         i ->
-            jump(
-                songs.get(i),
-                a.current() != null && a.player != null && a.current().id.equals(t.id)
-                    ? a.player.getCurrentPosition()
-                    : 0));
+            menu(
+                songs.get(i).title,
+                parts("같은 위치에서 전환|대표 버전 지정|대표 버전 자동 선택"),
+                n -> {
+                  if (n == 0)
+                    jump(
+                        songs.get(i),
+                        a.current() != null && a.player != null && a.current().id.equals(t.id)
+                            ? a.player.getCurrentPosition()
+                            : 0);
+                  else {
+                    put("preferred." + version(t), n == 1 ? songs.get(i).id : "");
+                    a.toast("대표 버전 목록에 적용했습니다");
+                  }
+                }));
   }
 
   void jump(Track t, long pos) {
@@ -393,6 +417,53 @@ final class Studio {
     return out.toString();
   }
 
+  static String directoryKey(Uri u) {
+    String part = u.getLastPathSegment();
+    if (part == null || !part.contains("/") || !"content".equals(u.getScheme())) return "";
+    return u.getAuthority() + " · " + part.substring(0, part.lastIndexOf('/'));
+  }
+
+  void excluded() {
+    Set<String> keys = new TreeSet<>();
+    SharedPreferences pref = FolderSync.prefs(a);
+    Set<String> ignored =
+        new HashSet<>(pref.getStringSet("excludedFolders", Collections.emptySet()));
+    keys.addAll(ignored);
+    for (Track t : a.library.tracks)
+      if (!t.tree.isEmpty()) {
+        String name = directoryKey(Uri.parse(t.uri));
+        if (!name.isEmpty()) keys.add(name);
+      }
+    String[] ids = keys.toArray(new String[0]);
+    menu(
+        "자동 동기화 제외 · 기존 음악 유지",
+        keys.stream()
+            .map(k -> (ignored.contains(k) ? "제외 중 · " : "동기화 · ") + k)
+            .toArray(String[]::new),
+        i -> {
+          if (!ignored.remove(ids[i])) ignored.add(ids[i]);
+          pref.edit().putStringSet("excludedFolders", ignored).apply();
+          a.toast("다음 자동 동기화에 적용됩니다");
+        });
+  }
+
+  List<Track> representatives(List<Track> input) {
+    Map<String, Track> map = new LinkedHashMap<>();
+    for (Track t : input) {
+      String group = version(t);
+      Track prior = map.get(group);
+      String preferred = get("preferred." + group);
+      if (prior == null
+          || prior.missing && !t.missing
+          || !t.missing
+              && (preferred.equals(t.id)
+                  || !preferred.equals(prior.id)
+                      && (long) t.sampleRate * t.bitDepth
+                          > (long) prior.sampleRate * prior.bitDepth)) map.put(group, t);
+    }
+    return new ArrayList<>(map.values());
+  }
+
   static String folder(Track t) {
     String path = Uri.parse(t.uri).getLastPathSegment();
     if (path != null && path.contains("/")) return path.substring(0, path.lastIndexOf('/'));
@@ -403,12 +474,20 @@ final class Studio {
     String[] items =
         parts(
             "폴더|가수|앨범 아티스트|장르|작곡가|연도|태그|별점|최근 추가|최근 재생|즐겨찾기|가사 없음|표지 없음|가사 본문 검색|연결 끊김|파일 형식|등록한"
-                + " 보관함");
+                + " 보관함|대표 버전만|자동 동기화 제외 폴더");
     menu(
         "보관함 탐색",
         items,
         i -> {
           List<Track> all = new ArrayList<>(a.library.tracks);
+          if (i == 17) {
+            preview("대표 버전", representatives(all));
+            return;
+          }
+          if (i == 18) {
+            excluded();
+            return;
+          }
           if (i == 9) {
             report(
                 all,
@@ -552,8 +631,55 @@ final class Studio {
               if (picks.isEmpty()) return;
               menu(
                   picks.size() + "곡",
-                  parts("재생|새 목록 저장|목록 추가|목록에서 이 곡들 모두 제거|즐겨찾기|즐겨찾기 해제|태그 추가"),
+                  parts(
+                      "재생|새 목록 저장|목록 추가|목록에서 이 곡들 모두 제거|즐겨찾기|즐겨찾기 해제|태그 추가|공통 메타데이터 변경|곡별 버전 중복 없이"
+                          + " 목록 저장"),
                   j -> {
+                    if (j == 7) {
+                      form(
+                          "빈 칸은 유지",
+                          parts("아티스트|앨범|앨범 아티스트|연도|장르|작곡가"),
+                          new String[] {"", "", "", "", "", ""},
+                          v ->
+                              confirm(
+                                  "선택한 " + picks.size() + "곡에 적용",
+                                  String.join(" · ", v),
+                                  () -> {
+                                    for (Track t : picks) {
+                                      if (!v[0].isEmpty()) {
+                                        t.artist = v[0];
+                                        t.editedFields |= 2;
+                                      }
+                                      if (!v[1].isEmpty()) {
+                                        t.album = v[1];
+                                        t.editedFields |= 4;
+                                      }
+                                      if (!v[2].isEmpty()) {
+                                        t.albumArtist = v[2];
+                                        t.editedFields |= 8;
+                                      }
+                                      if (!v[3].isEmpty()) {
+                                        t.year = v[3];
+                                        t.editedFields |= 16;
+                                      }
+                                      if (!v[4].isEmpty()) {
+                                        t.genre = v[4];
+                                        t.editedFields |= 128;
+                                      }
+                                      if (!v[5].isEmpty()) {
+                                        t.composer = v[5];
+                                        t.editedFields |= 256;
+                                      }
+                                      t.invalidate();
+                                    }
+                                    changed();
+                                  }));
+                      return;
+                    }
+                    if (j == 8) {
+                      saveList(representatives(picks));
+                      return;
+                    }
                     if (j == 0) a.play(picks, 0);
                     else if (j == 1) saveList(picks);
                     else if (j < 4)
@@ -809,7 +935,29 @@ final class Studio {
 
   String batchIds, batchMode;
 
+  File exportOffline;
+
   boolean result(int request, Uri uri, int flags) {
+    if (request == 309) {
+      File f = exportOffline;
+      exportOffline = null;
+      if (f == null || uri == null) {
+        a.toast("저장할 파일을 다시 선택하세요");
+        return true;
+      }
+      a.io.execute(
+          () -> {
+            try {
+              if (!"content".equals(uri.getScheme())
+                  || Library.catalog(a).byDocument(uri.toString()) != null) throw new IOException();
+              MediaPanel.transfer(a, f, uri);
+              a.organizer.ui(() -> a.handleFile(10, new Intent().setData(uri).setFlags(flags)));
+            } catch (Exception e) {
+              a.toast("음악 파일을 저장할 수 없습니다");
+            }
+          });
+      return true;
+    }
     if (request == 307 || request == 308) {
       rehearsal.result(request, uri);
       return true;
@@ -888,6 +1036,7 @@ final class Studio {
     view.setOnTouchListener(
         (v, e) -> {
           if (detector.onTouchEvent(e)) {
+            v.setPressed(false);
             v.cancelLongPress();
             return true;
           }

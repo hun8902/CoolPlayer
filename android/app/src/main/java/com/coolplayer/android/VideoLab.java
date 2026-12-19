@@ -19,7 +19,7 @@ final class VideoLab implements Runnable {
   final Studio s;
   ExoPlayer second, master;
   String primary;
-  float initial;
+  boolean audioWasDisabled;
   int delay;
   long duration;
 
@@ -35,7 +35,13 @@ final class VideoLab implements Runnable {
       second = null;
       if (master != null
           && PlaybackService.active() != null
-          && PlaybackService.active().player == master) master.setVolume(initial);
+          && PlaybackService.active().player == master)
+        master.setTrackSelectionParameters(
+            master
+                .getTrackSelectionParameters()
+                .buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, audioWasDisabled)
+                .build());
     }
     master = null;
   }
@@ -58,7 +64,8 @@ final class VideoLab implements Runnable {
     primary = t.id;
     duration = alt.duration;
     master = p.player;
-    initial = master.getVolume();
+    audioWasDisabled =
+        master.getTrackSelectionParameters().disabledTrackTypes.contains(C.TRACK_TYPE_AUDIO);
     try {
       second = new ExoPlayer.Builder(a.getApplicationContext()).build();
       second.setAudioAttributes(master.getAudioAttributes(), false);
@@ -68,9 +75,22 @@ final class VideoLab implements Runnable {
               .buildUpon()
               .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
               .build());
+      second.setVolume(master.getVolume());
+      Track source = alt;
+      second.addListener(
+          new Player.Listener() {
+            public void onTracksChanged(Tracks tracks) {
+              if (second != null) select(second, source);
+            }
+          });
       second.setMediaItem(alt.media());
       second.prepare();
-      master.setVolume(0);
+      master.setTrackSelectionParameters(
+          master
+              .getTrackSelectionParameters()
+              .buildUpon()
+              .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+              .build());
       run();
     } catch (RuntimeException e) {
       stop();
@@ -93,6 +113,7 @@ final class VideoLab implements Runnable {
       a.toast("대체 음원 재생 실패 · 원본으로 전환합니다");
       return;
     }
+    if (second.getVolume() != master.getVolume()) second.setVolume(master.getVolume());
     long desired = master.getCurrentPosition() + delay;
     boolean play = master.isPlaying() && desired >= 0 && (duration <= 0 || desired < duration);
     if (!play) second.pause();
@@ -266,17 +287,21 @@ final class VideoLab implements Runnable {
   void apply(Track t) {
     PlaybackService p = PlaybackService.active();
     if (p == null || p.player == null || t == null || a.current() != t) return;
+    select(p.player, t);
+  }
+
+  void select(ExoPlayer selected, Track t) {
     int n = delay(s.get("audio." + t.id));
     if (!s.get("audio." + t.id).isEmpty())
-      for (Tracks.Group group : p.player.getCurrentTracks().getGroups())
+      for (Tracks.Group group : selected.getCurrentTracks().getGroups())
         if (group.getType() == C.TRACK_TYPE_AUDIO)
           for (int k = 0; k < group.length; k++)
             if (n-- == 0) {
               TrackSelectionOverride o = new TrackSelectionOverride(group.getMediaTrackGroup(), k);
               if (!o.equals(
-                  p.player.getTrackSelectionParameters().overrides.get(group.getMediaTrackGroup())))
-                p.player.setTrackSelectionParameters(
-                    p.player
+                  selected.getTrackSelectionParameters().overrides.get(group.getMediaTrackGroup())))
+                selected.setTrackSelectionParameters(
+                    selected
                         .getTrackSelectionParameters()
                         .buildUpon()
                         .setOverrideForType(o)

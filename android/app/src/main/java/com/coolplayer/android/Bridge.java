@@ -60,19 +60,27 @@ final class Bridge {
                   music.tls = tls;
                   s.menu(
                       host,
-                      Studio.parts("음악 탐색 · 저장|Mac 교환 목록 받기|재생목록 보내기|현재 곡과 위치 보내기"),
+                      Studio.parts(
+                          "음악 탐색 · 저장|Mac 교환 목록 받기|재생목록 보내기|현재 곡과 위치 보내기|현재 곡의 AI 분석 결과 받기|Mac"
+                              + " 리모컨"),
                       i -> {
+                        if (i == 5) remote(music, list);
                         if (i == 0) music.open(list);
-                        if (i == 1)
+                        if (i == 1 || i == 4)
                           s.a.io.execute(
                               () -> {
                                 try {
-                                  HttpsURLConnection c = music.connect(exchange);
+                                  HttpsURLConnection c =
+                                      music.connect(i == 1 ? exchange : new URL(list, "studio"));
                                   try (InputStream in = c.getInputStream()) {
                                     String raw =
                                         new String(
                                             Library.readBytes(in, 2000000), StandardCharsets.UTF_8);
-                                    s.a.organizer.ui(() -> Exchange.receive(s, raw));
+                                    s.a.organizer.ui(
+                                        () -> {
+                                          if (i == 1) Exchange.receive(s, raw);
+                                          else StudioResult.open(s, s.a.current(), raw);
+                                        });
                                   } finally {
                                     c.disconnect();
                                   }
@@ -94,6 +102,44 @@ final class Bridge {
             s.a.toast("Mac 페어링 파일을 확인하세요");
           }
         });
+  }
+
+  void remote(RemoteMusic music, URL list) {
+    android.widget.LinearLayout box = s.a.column();
+    String[] labels = Studio.parts("이전 곡|10초 뒤로|재생 · 일시정지|10초 앞으로|다음 곡");
+    for (int j = 0; j < 5; j++) {
+      String action = new String[] {"previous", "back", "toggle", "forward", "next"}[j];
+      box.addView(
+          s.a.button(
+              labels[j],
+              () ->
+                  s.a.io.execute(
+                      () -> {
+                        try {
+                          HttpsURLConnection c = music.connection(new URL(list, "remote"));
+                          try {
+                            c.setDoOutput(true);
+                            c.setRequestMethod("POST");
+                            byte[] b = action.getBytes(StandardCharsets.US_ASCII);
+                            c.setFixedLengthStreamingMode(b.length);
+                            try (OutputStream out = c.getOutputStream()) {
+                              out.write(b);
+                            }
+                            if (c.getResponseCode() != 202) throw new IOException();
+                          } finally {
+                            c.disconnect();
+                          }
+                        } catch (Exception e) {
+                          s.a.toast("Mac 리모컨과 연결을 확인하세요");
+                        }
+                      })));
+    }
+    new SheetDialog.Builder(s.a)
+        .setTitle("Mac 리모컨")
+        .setMessage("Mac의 Android 메뉴에서 Control 파일을 연결하세요.")
+        .setView(box)
+        .setNegativeButton("닫기", null)
+        .show();
   }
 
   void send(RemoteMusic music, URL exchange, String name, List<Track> tracks) {

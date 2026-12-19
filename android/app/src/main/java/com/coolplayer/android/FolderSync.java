@@ -166,6 +166,11 @@ public final class FolderSync extends JobService {
             String key = MusicFiles.key(u.toString());
             seen.add(key);
             Library.Track old = lib.byDocument(u.toString());
+            String folder = Studio.directoryKey(u);
+            if (!folder.isEmpty()
+                && prefs(c)
+                    .getStringSet("excludedFolders", Collections.emptySet())
+                    .contains(folder)) return;
             if (old == null && prefs(c).getBoolean("skip:" + key, false)) return;
             if (old != null
                 && !old.missing
@@ -352,10 +357,10 @@ public final class FolderSync extends JobService {
       t.video = fresh.video;
       if (!t.clip()) {
         if (contentChanged && !fresh.tree.isEmpty()) {
-          t.title = fresh.title;
-          t.artist = fresh.artist;
-          t.album = fresh.album;
-          t.genre = fresh.genre;
+          if ((t.editedFields & 1) == 0) t.title = fresh.title;
+          if ((t.editedFields & 2) == 0) t.artist = fresh.artist;
+          if ((t.editedFields & 4) == 0) t.album = fresh.album;
+          if ((t.editedFields & 128) == 0) t.genre = fresh.genre;
         }
         t.duration = fresh.duration;
         if (!fresh.art.isEmpty() && (t.art.isEmpty() || t.art.equals(t.syncArt))) {
@@ -363,11 +368,11 @@ public final class FolderSync extends JobService {
           t.syncArt = fresh.syncArt;
         }
         if (!fresh.tree.isEmpty()) {
-          t.albumArtist = fresh.albumArtist;
-          t.year = fresh.year;
-          t.composer = fresh.composer;
-          t.number = fresh.number;
-          t.disc = fresh.disc;
+          if ((t.editedFields & 8) == 0) t.albumArtist = fresh.albumArtist;
+          if ((t.editedFields & 16) == 0) t.year = fresh.year;
+          if ((t.editedFields & 256) == 0) t.composer = fresh.composer;
+          if ((t.editedFields & 64) == 0) t.number = fresh.number;
+          if ((t.editedFields & 32) == 0) t.disc = fresh.disc;
           t.invalidate();
         }
         if (!fresh.lyrics.isEmpty()

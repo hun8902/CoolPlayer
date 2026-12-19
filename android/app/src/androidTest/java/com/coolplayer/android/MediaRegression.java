@@ -340,6 +340,18 @@ public final class MediaRegression extends Instrumentation {
       runOnMainSync(
           () -> {
             check(Math.abs(a.player.getCurrentPosition() - 600) < 200, "position");
+            a.studio.put("alt." + clip.id, "cool-player-welcome");
+            a.media.lab.attach();
+          });
+      waitFor(
+          "alternate ready muted",
+          () ->
+              a.media.lab.second != null
+                  && a.media.lab.second.getPlaybackState() == Player.STATE_READY
+                  && a.media.lab.second.getVolume() == 0);
+      runOnMainSync(
+          () -> {
+            a.studio.put("alt." + clip.id, "");
             a.vehicleChanged(true);
           });
       waitFor(
@@ -347,6 +359,12 @@ public final class MediaRegression extends Instrumentation {
           () ->
               !a.media.video
                   && service.surface == null
+                  && a.media.lab.second == null
+                  && !service
+                      .player
+                      .getTrackSelectionParameters()
+                      .disabledTrackTypes
+                      .contains(C.TRACK_TYPE_AUDIO)
                   && service
                       .player
                       .getTrackSelectionParameters()

@@ -115,7 +115,10 @@ final class Rehearsal {
               .setPositiveButton("중지 · 저장", null)
               .setNegativeButton("버리기", (d, w) -> finish(false))
               .show();
-      recording.setOnDismissListener(d -> finish(true));
+      recording.setOnDismissListener(
+          d -> {
+            if (d == recording) finish(true);
+          });
       a.handler.postDelayed(timeout, 600000);
     } catch (Exception e) {
       finish(false);

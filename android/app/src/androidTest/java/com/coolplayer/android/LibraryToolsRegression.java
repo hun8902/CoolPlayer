@@ -186,6 +186,7 @@ public final class LibraryToolsRegression extends Instrumentation {
       saved.tags = "피아노";
       saved.title = "나의 음악";
       saved.rating = 5;
+      saved.editedFields = 128;
       saved.note = "practice";
       saved.group = "cover";
       saved.alias = "ABC";
@@ -194,6 +195,14 @@ public final class LibraryToolsRegression extends Instrumentation {
               && saved.searchText().contains("나의음악")
               && saved.searchText().contains("피아노"),
           "initial and tag search");
+      Library.Track update = saved.copy();
+      update.genre = "changed";
+      update.tree = "content://fixture";
+      update.fingerprint = "other";
+      saved.fingerprint = "first";
+      saved.genre = "kept";
+      FolderSync.link(Collections.singletonList(saved), update);
+      check(saved.genre.equals("kept"), "manual tags survive sync");
       check(saved.same(Library.Track.from(saved.json())), "studio metadata roundtrip");
       check(scan(lib).incoming.isEmpty(), "unchanged skip");
       t.favorite = true;

@@ -38,6 +38,7 @@ final class Library {
           && note.equals(t.note)
           && alias.equals(t.alias)
           && group.equals(t.group)
+          && editedFields == t.editedFields
           && rating == t.rating
           && merged.equals(t.merged)
           && albumArtist.equals(t.albumArtist)
@@ -68,7 +69,7 @@ final class Library {
     long duration, startMs, endMs;
     boolean video;
     String tags = "", note = "", alias = "", group = "";
-    int rating;
+    int rating, editedFields;
     String merged = "",
         genre = "",
         albumArtist = "",
@@ -130,7 +131,7 @@ final class Library {
       j.put("startMs", startMs);
       j.put("endMs", endMs);
       j.put("genre", genre);
-      j.put("favorite", favorite);
+      j.put("favorite", favorite).put("editedFields", editedFields);
       j.put("lyrics", lyrics);
       j.put("lyricUri", lyricUri);
       j.put("lyricSearchTitle", lyricSearchTitle);
@@ -172,6 +173,7 @@ final class Library {
       t.genre = j.optString("genre");
       t.video = j.optBoolean("video");
       t.favorite = j.optBoolean("favorite");
+      t.editedFields = j.optInt("editedFields") & 511;
       t.lyrics = j.optString("lyrics");
       t.expectedLength = j.optInt("lyricsLength", -1);
       t.lyricUri = j.optString("lyricUri");

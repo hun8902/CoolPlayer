@@ -26,7 +26,7 @@ final class AudioPanel {
   void settings(LinearLayout group) {
     SharedPreferences s = prefs();
     a.settingRow(
-        group, "eq", "고급 이퀄라이저", s.getBoolean("advancedEq", false) ? "켜짐" : "끔", this::equalizer);
+        group, "eq", "이퀄라이저", baseName(), this::equalizer);
     a.settingRow(
         group,
         "settings",
@@ -175,17 +175,45 @@ final class AudioPanel {
     }
   }
 
+  String baseName() {
+    if (prefs().getBoolean("advancedEq", false)) return a.tr("10밴드");
+    int index = prefs().getInt("eqPreset", 0);
+    return a.tr(AppEqualizer.NAMES[index > 0 && index < AppEqualizer.NAMES.length ? index : 0]);
+  }
+
+  String eqStatus(String device, String label) {
+    boolean custom = !ToneProcessor.GLOBAL.equals(device) && prefs().contains("tone." + device);
+    String base = baseName();
+    if (prefs().getBoolean("advancedEq", false))
+      base += custom ? " · 기기 전용" : " · 공통";
+    String route = "studio.route." + device + "." + Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+    Library.Track t = a.current();
+    String source = prefs().contains(route) ? "시간대"
+        : t != null && prefs().contains("studio.sound.track" + t.id) ? "현재 곡"
+        : t != null && prefs().contains("studio.sound.genre" + t.genre) ? "장르" : "공통";
+    int[] profile = SoundLab.parse(prefs().getString(route, SoundLab.profile(prefs(), t)));
+    boolean adjusted = false;
+    for (int i = 4; i < profile.length; i++) if (profile[i] != 0) adjusted = true;
+    String extra = a.studio.on("sound.off") ? "우회 중" : adjusted ? source + " · 켜짐" : "평탄";
+    return label + "\n기본 음색  ·  " + base + "\n31밴드 추가 보정  ·  " + extra;
+  }
+
   void equalizer() {
     SharedPreferences s = prefs();
     PlaybackTools tools = tools();
     String device = tools == null ? ToneProcessor.GLOBAL : tools.device;
     String label = tools == null ? a.tr("기본 출력") : tools.label;
     LinearLayout box = a.column();
+    TextView status = a.text(eqStatus(device, label), 14, a.ink);
+    box.addView(status);
     a.settingSwitch(
         box,
-        "고급 EQ 사용",
+        "기본 음색 대신 10밴드 사용",
         s.getBoolean("advancedEq", false),
-        v -> s.edit().putBoolean("advancedEq", v).apply());
+        v -> {
+          s.edit().putBoolean("advancedEq", v).apply();
+          status.setText(eqStatus(device, label));
+        });
     ToneProcessor processor = tools == null ? null : tools.tone;
     if (processor != null) {
       View meter =
@@ -228,40 +256,26 @@ final class AudioPanel {
       meter.setContentDescription("실시간 주파수 스펙트럼");
       box.addView(meter, new LinearLayout.LayoutParams(-1, a.dp(76)));
     }
-    ArrayList<String> items = new ArrayList<>();
-    items.add("공통 EQ 편집");
+    MainActivity.Actions actions = a.new Actions();
+    actions.add("기본 음색 선택", a::showAppEqualizer);
+    actions.add("10밴드 · 공통", () -> edit(ToneProcessor.GLOBAL, ToneProcessor.profile(s, ToneProcessor.GLOBAL)));
     if (!device.equals(ToneProcessor.GLOBAL)) {
-      items.add("현재 기기 전용 EQ 편집");
-      items.add("현재 기기 설정 해제");
+      actions.add("10밴드 · 현재 기기", () -> edit(device, ToneProcessor.profile(s, device)));
+      if (s.contains("tone." + device)) actions.add("기기 전용 설정 해제", () -> {
+        s.edit().remove("tone." + device).apply();
+        equalizer();
+      });
     }
-    items.add("저장한 프리셋");
+    actions.add("저장한 10밴드 프리셋", () -> presets(device));
+    actions.add("31밴드 · 좌우 별도 보정", () -> new SoundLab(a.studio).editBands());
+    actions.add("기기별 시간대 설정", () -> new Discovery(a.studio).route());
+    String[] items = actions.entries.keySet().toArray(new String[0]);
     SheetDialog dialog =
         new SheetDialog.Builder(a)
-            .setTitle("고급 이퀄라이저")
+            .setTitle("이퀄라이저")
             .setView(box)
-            .setMessage(
-                a.tr("현재 출력")
-                    + "  ·  "
-                    + label
-                    + "\n"
-                    + a.tr(
-                        s.contains("tone." + device) && !device.equals(ToneProcessor.GLOBAL)
-                            ? "기기 전용 설정 적용"
-                            : "공통 설정 적용")
-                    + "\n"
-                    + a.tr("재생 중 출력 장치가 바뀌면 해당 설정을 불러옵니다."))
-            .setItems(
-                items.toArray(new String[0]),
-                (d, w) -> {
-                  if (w == 0)
-                    edit(ToneProcessor.GLOBAL, ToneProcessor.profile(s, ToneProcessor.GLOBAL));
-                  else if (w == items.size() - 1) presets(device);
-                  else if (w == 1) edit(device, ToneProcessor.profile(s, device));
-                  else {
-                    s.edit().remove("tone." + device).apply();
-                    equalizer();
-                  }
-                })
+            .setMessage("기본 음색과 10밴드 중 하나를 사용합니다. 31밴드 보정은 그 위에 추가됩니다.")
+            .setItems(items, (d, w) -> actions.entries.get(items[w]).run())
             .setNegativeButton("닫기", null)
             .create();
     dialog.setOnDismissListener(

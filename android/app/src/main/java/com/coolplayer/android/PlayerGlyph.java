@@ -210,6 +210,19 @@ final class PlayerGlyph extends Drawable {
         line(canvas, 7, 8, 17, 8);
         line(canvas, 7, 12, 15, 12);
         break;
+      case "playlist":
+        line(canvas, 3, 5, 16, 5);
+        line(canvas, 3, 10, 12, 10);
+        line(canvas, 3, 15, 9, 15);
+        line(canvas, 17, 18, 17, 9, 21, 8);
+        canvas.drawOval(12, 16, 17, 20, paint);
+        break;
+      case "queue":
+        line(canvas, 3, 6, 21, 6);
+        line(canvas, 3, 12, 12, 12);
+        line(canvas, 3, 18, 12, 18);
+        line(canvas, 16, 11, 21, 15, 16, 19, 16, 11);
+        break;
       case "music":
         line(canvas, 9, 17, 9, 5, 20, 3, 20, 15);
         canvas.drawOval(3, 15, 9, 20, paint);

@@ -40,6 +40,18 @@ public final class LyricManagerRegression extends Instrumentation {
   static final String KO = "[00:01.00]첫 번째 단위 검사를 위한 가상의 문장입니다\n[00:05.00]두 번째 단위 검사를 위한 문장입니다.";
 
   void tests() throws Exception {
+    Track ben = song("있을 때 잘할걸", "벤", 234440);
+    ben.lyrics = "시간 표시가 없는 기존 가사입니다.";
+    StringBuilder timed = new StringBuilder();
+    for (int j = 0; j < 37; j++) timed.append(1 + 5 * j).append("|검사용 가사 줄 ").append(j).append("＃");
+    String response = new org.json.JSONObject().put("lyrics", timed.toString()).toString();
+    String upgraded = LyricResolver.resolve(ben, url -> {
+      if (!url.endsWith("/player/lyrics/T/2775600")) throw new java.io.IOException("unexpected source");
+      return response;
+    });
+    check("Bugs".equals(ben.match.source) && LyricData.inspect(upgraded, ben.duration).timed == 37,
+        "timed Ben catalog result");
+    check(LyricData.PLAIN.equals(LyricData.inspect(ben.lyrics, ben.duration).type), "preview preserves prior text");
     Track show = song("밤을 달리다", "요아소비", 249000);
     show.album = "夜に駆ける - From THE FIRST TAKE";
     check(LyricData.query(show).title.equals(show.album), "version from album");

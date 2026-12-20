@@ -82,11 +82,22 @@ public final class PlayerRegression extends Instrumentation {
             android.view.ViewGroup tools = (android.view.ViewGroup) a.root.getChildAt(a.root.getChildCount() - 1);
             check(tools.getChildCount() == 3, "three player controls");
             check(a.tr("가사").contentEquals(tools.getChildAt(0).getContentDescription())
-                && "재생 도구".contentEquals(tools.getChildAt(1).getContentDescription())
+                && a.tr("재생 도구").contentEquals(tools.getChildAt(1).getContentDescription())
                 && a.tr("재생 대기열").contentEquals(tools.getChildAt(2).getContentDescription()),
                 "lyrics, more and queue order");
-            check(new ArrayList<>(a.playerActions().entries.keySet()).equals(Arrays.asList(
-                "가사 검색 · 편집", "고급 이퀄라이저", "A–B 구간 반복", "곡 메뉴")), "all tools retained");
+            Set<String> actions = a.playerActions().entries.keySet();
+            check(actions.containsAll(Arrays.asList("가사 직접 검색", "가사 편집", "이퀄라이저",
+                "A–B 구간 반복", "재생목록에 추가", "곡 정보", "보관함 가사 관리")), "direct player actions");
+            ToolDirectory directory = new ToolDirectory(a.studio);
+            check(directory.items.stream().filter(item -> item.matches("EQ")).count() == 1,
+                "unified EQ search");
+            check(directory.items.stream().anyMatch(item -> item.matches("싱크"))
+                && directory.items.stream().anyMatch(item -> item.matches("백업")), "find features");
+            check(!SheetDialog.menuIcon("재생목록").equals(SheetDialog.menuIcon("대기열")), "playlist icon");
+            a.openFullLyrics();
+            check(a.fullLyrics && a.lyricsPanel != null, "standalone full lyrics");
+            a.navigateBack();
+            check(a.now && !a.fullLyrics && !a.showPhoneLyrics, "full lyrics to album");
             if (!a.compactLandscapePlayer()) {
               View art = a.nowArt;
               check(art != null && art.isClickable(), "artwork click available");
@@ -96,6 +107,19 @@ public final class PlayerRegression extends Instrumentation {
               check(!a.showPhoneLyrics, "drag, hold and cancel are not taps");
               gesture(art, 0, 0, 60, false);
               check(a.showPhoneLyrics && a.lyricsPanel != null, "tap art opens lyrics");
+              if (!a.expanded()) {
+                a.openFullLyrics();
+                a.navigateBack();
+                check(a.showPhoneLyrics && !a.fullLyrics, "full lyrics restores previous pane");
+                android.view.ViewGroup bar = (android.view.ViewGroup) a.root.getChildAt(a.root.getChildCount()-1);
+                check(a.tr("앨범아트로 돌아가기").contentEquals(bar.getChildAt(0).getContentDescription()),
+                    "visible cover return");
+                bar.getChildAt(0).performClick();
+                check(a.nowArt != null && !a.showPhoneLyrics, "lyrics control to cover");
+                a.nowArt.performClick();
+                a.navigateBack();
+                check(a.now && !a.showPhoneLyrics && a.nowArt != null, "back restores cover");
+              }
               if (a.expanded()) {
                 art.performClick();
                 check(a.showPhoneLyrics && a.nowArt == art, "wide art keeps lyrics visible");

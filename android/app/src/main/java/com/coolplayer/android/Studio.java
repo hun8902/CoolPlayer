@@ -122,90 +122,26 @@ final class Studio {
   }
 
   void home() {
+    new ToolDirectory(this).show();
+  }
+
+  void humMenu() {
     menu(
-        "Cool Player Studio",
-        parts(
-            "보관함 탐색|여러 곡 선택 · 현재 화면|재생목록 관리|현재 대기열 저장|북마크|재생 · 기록 설정|자동 백업|사운드 스튜디오|스마트 셔플|목록 일괄"
-                + " 추출|화면 꾸미기|Mac 파일 교환|네트워크 음악|Mac 무선 연결|스마트 목록 · 라디오 · 리포트|워치 · 투표 · 목록 이전|비공개"
-                + " 보관함|음악 알람 · Tasker|허밍 검색|전체 가사 관리"),
-        i -> {
-          switch (i) {
-            case 0:
-              browse();
-              break;
-            case 1:
-              select(a.tab.equals("곡") || a.tab.equals("즐겨찾기") ? a.visible : a.library.tracks);
-              break;
-            case 2:
-              pickList(this::manage);
-              break;
-            case 3:
-              queue();
-              break;
-            case 4:
-              bookmarks();
-              break;
-            case 5:
-              options();
-              break;
-            case 7:
-              new SoundLab(this).show();
-              break;
-            case 19:a.lyricTools.home();break;
-            case 18:
-              menu(
-                  "허밍 검색",
-                  parts("지금 녹음 · 20초|기존 녹음 파일 선택"),
-                  op -> {
-                    if (op == 0) rehearsal.hum();
-                    else
-                      confirm(
-                          "허밍 파일 선택",
-                          "5초 이상 녹음한 짧은 선율을 선택하세요. 첫 검색은 곡당 앞부분 90초를 분석합니다. 연습실에서 녹음한 파일도 사용할 수"
-                              + " 있습니다.",
-                          () ->
-                              a.startActivityForResult(
-                                  new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                                      .setType("audio/*")
-                                      .addCategory(Intent.CATEGORY_OPENABLE),
-                                  311));
-                  });
-              break;
-            case 17:
-              MusicAlarm.list(this);
-              break;
-            case 16:
-              if (android.os.Build.VERSION.SDK_INT >= 28) Vault.show(this);
-              else a.toast("Android 9 이상에서 사용할 수 있습니다");
-              break;
-            case 15:
-              new Social(this).show();
-              break;
-            case 14:
-              new Discovery(this).show();
-              break;
-            case 13:
-              PlaylistLink.settings(this);
-              break;
-            case 12:
-              new RemoteMusic(this).show();
-              break;
-            case 11:
-              Exchange.menu(this);
-              break;
-            case 10:
-              appearance();
-              break;
-            case 9:
-              Concert.batch(this);
-              break;
-            case 8:
-              new SoundLab(this).mix();
-              break;
-            case 6:
-              backup();
-              break;
-          }
+        "허밍 검색",
+        parts("지금 녹음 · 20초|기존 녹음 파일 선택"),
+        op -> {
+          if (op == 0) rehearsal.hum();
+          else
+            confirm(
+                "허밍 파일 선택",
+                "5초 이상 녹음한 짧은 선율을 선택하세요. 첫 검색은 곡당 앞부분 90초를 분석합니다. 연습실에서 녹음한 파일도 사용할 수"
+                    + " 있습니다.",
+                () ->
+                    a.startActivityForResult(
+                        new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                            .setType("audio/*")
+                            .addCategory(Intent.CATEGORY_OPENABLE),
+                        311));
         });
   }
 
@@ -645,6 +581,10 @@ final class Studio {
   }
 
   void select(List<Track> source) {
+    selectForPlaylist(source, null);
+  }
+
+  void selectForPlaylist(List<Track> source, String target) {
     List<Track> songs = new ArrayList<>(source);
     if (songs.isEmpty()) {
       a.toast("선택할 곡이 없습니다");
@@ -652,30 +592,71 @@ final class Studio {
     }
     ListView list = new ListView(a);
     list.setChoiceMode(ListView.CHOICE_MODE_MULTIPLE);
-    list.setAdapter(
-        new ArrayAdapter<String>(
-            a,
-            android.R.layout.simple_list_item_multiple_choice,
-            songs.stream().map(Studio::label).toArray(String[]::new)));
     LinearLayout box = a.column();
-    box.addView(
-        a.button(
-            "전체 선택 / 해제",
-            () -> {
-              boolean all = list.getCheckedItemCount() == songs.size();
-              for (int i = 0; i < songs.size(); i++) list.setItemChecked(i, !all);
-            }));
+    List<Integer> shown = new ArrayList<>();
+    Set<Integer> picked = new HashSet<>();
+    ArrayAdapter<String> adapter = new ArrayAdapter<>(a, android.R.layout.simple_list_item_multiple_choice);
+    list.setAdapter(adapter);
+    EditText filter = new EditText(a);
+    filter.setHint(a.tr("곡, 가수, 앨범 검색"));
+    filter.setSingleLine();
+    KeyboardDismiss.done(filter);
+    box.addView(filter);
+    TextView bulk = a.button("", () -> {});
+    box.addView(bulk);
+    Runnable update = () -> bulk.setText(String.format(Locale.getDefault(), "%s  ·  %d / %d",
+        a.tr(shown.isEmpty() ? "검색 결과 없음" : picked.containsAll(shown) ? "표시된 곡 선택 해제" : "표시된 곡 전체 선택"),
+        picked.size(), songs.size()));
+    Runnable refresh = () -> {
+      String q = compact(filter.getText().toString());
+      list.clearChoices();
+      shown.clear();
+      adapter.setNotifyOnChange(false);
+      adapter.clear();
+      for (int i = 0; i < songs.size(); i++) {
+        Track song = songs.get(i);
+        if (!q.isEmpty() && !song.searchText().contains(q)) continue;
+        shown.add(i);
+        adapter.add(label(song));
+      }
+      adapter.notifyDataSetChanged();
+      for (int i = 0; i < shown.size(); i++) if (picked.contains(shown.get(i))) list.setItemChecked(i, true);
+      list.setSelection(0);
+      update.run();
+    };
+    filter.addTextChangedListener(new android.text.TextWatcher() {
+      public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+      public void onTextChanged(CharSequence s, int start, int before, int count) { refresh.run(); }
+      public void afterTextChanged(android.text.Editable s) {}
+    });
+    list.setOnItemClickListener((v, row, i, id) -> {
+      if (list.isItemChecked(i)) picked.add(shown.get(i)); else picked.remove(shown.get(i));
+      update.run();
+    });
+    bulk.setOnClickListener(v -> {
+      boolean add = !picked.containsAll(shown);
+      if (add) picked.addAll(shown); else picked.removeAll(shown);
+      for (int i = 0; i < shown.size(); i++) list.setItemChecked(i, add);
+      update.run();
+    });
+    refresh.run();
+    box.setFocusableInTouchMode(true);
+    box.requestFocus();
     box.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
     new SheetDialog.Builder(a)
-        .setTitle("여러 곡 선택")
+        .setTitle(target == null ? "여러 곡 선택" : target + " · 곡 선택")
         .setFlexibleView(box)
         .setPositiveButton(
-            "편집",
+            target == null ? "편집" : "선택한 곡 추가",
             (d, w) -> {
               List<Track> picks = new ArrayList<>();
               for (int i = 0; i < songs.size(); i++)
-                if (list.isItemChecked(i)) picks.add(songs.get(i));
-              if (picks.isEmpty()) return;
+                if (picked.contains(i)) picks.add(songs.get(i));
+              if (picks.isEmpty()) { a.toast("선택한 곡이 없습니다"); return; }
+              if (target != null) {
+                a.appendTracks(target, picks);
+                return;
+              }
               menu(
                   picks.size() + "곡",
                   parts(

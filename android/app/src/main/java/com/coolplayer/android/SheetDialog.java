@@ -288,9 +288,12 @@ final class SheetDialog extends Dialog {
   }
 
   static String menuIcon(String label) {
+    if (label.contains("이퀄라이저") || label.contains("밴드") || label.contains("음색")) return "eq";
+    if (label.contains("구간 반복")) return "repeat";
     if (label.contains("다음에 재생")) return "next";
     if (label.contains("제거")) return "remove";
-    if (label.contains("재생목록") || label.contains("대기열")) return "queue";
+    if (label.contains("재생목록")) return "playlist";
+    if (label.contains("대기열")) return "queue";
     if (label.contains("앨범아트")) return "album";
     if (label.contains("삭제") || label.contains("비우기")) return "trash";
     if (label.contains("검색")) return "search";

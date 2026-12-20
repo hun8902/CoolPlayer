@@ -159,9 +159,9 @@ final class SoundLab {
   void show() {
     Track t = a.current();
     s.menu(
-        "사운드 스튜디오",
+        "속도와 음향 효과",
         Studio.parts(
-            "속도 · 음높이|채널 · 공간감 · 야간 압축|31밴드 EQ · 좌우 독립|레벨 · 위상 · 순간 음량|현재 설정을 곡에 저장|현재 설정을 장르에 저장|곡"
+            "속도 · 음높이|채널 · 공간감 · 야간 압축|이퀄라이저|레벨 · 위상 · 순간 음량|현재 설정을 곡에 저장|현재 설정을 장르에 저장|곡"
                 + " · 장르 설정 해제|"
                 + (s.on("sound.off") ? "효과 다시 켜기" : "추가 효과 우회")
                 + "|추가 음향 초기화|곡 사이 크로스페이드"),
@@ -209,34 +209,7 @@ final class SoundLab {
                         }
                       });
                 });
-          if (i == 2)
-            s.menu(
-                "편집 채널",
-                Studio.parts("왼쪽|오른쪽|양쪽 동일"),
-                c -> {
-                  String[] names = new String[31], gains = new String[31];
-                  for (int j = 0; j < 31; j++) {
-                    names[j] = HZ[j] + " Hz · ±12 dB";
-                    gains[j] = "" + v[4 + j + (c == 1 ? 31 : 0)];
-                  }
-                  s.form(
-                      "31밴드",
-                      names,
-                      gains,
-                      vals -> {
-                        try {
-                          for (int j = 0; j < 31; j++) {
-                            int db = Integer.parseInt(vals[j]);
-                            if (db < -12 || db > 12) throw new IllegalArgumentException();
-                            if (c != 1) v[4 + j] = db;
-                            if (c != 0) v[35 + j] = db;
-                          }
-                          save(v);
-                        } catch (IllegalArgumentException ex) {
-                          a.toast("각 밴드는 -12~12 dB입니다");
-                        }
-                      });
-                });
+          if (i == 2) a.audioPanel.equalizer();
           if (i == 3) meter();
           if (i >= 4 && i <= 6) {
             if (t == null) {
@@ -266,6 +239,37 @@ final class SoundLab {
                   for (String k : s.prefs().getAll().keySet())
                     if (k.startsWith("studio.sound.")) s.put(k.substring(7), "");
                 });
+        });
+  }
+
+  void editBands() {
+    int[] v = parse(s.get("sound.base"));
+    s.menu(
+        "편집 채널",
+        Studio.parts("왼쪽|오른쪽|양쪽 동일"),
+        c -> {
+          String[] names = new String[31], gains = new String[31];
+          for (int j = 0; j < 31; j++) {
+            names[j] = HZ[j] + " Hz · ±12 dB";
+            gains[j] = "" + v[4 + j + (c == 1 ? 31 : 0)];
+          }
+          s.form(
+              "31밴드",
+              names,
+              gains,
+              vals -> {
+                try {
+                  for (int j = 0; j < 31; j++) {
+                    int db = Integer.parseInt(vals[j]);
+                    if (db < -12 || db > 12) throw new IllegalArgumentException();
+                    if (c != 1) v[4 + j] = db;
+                    if (c != 0) v[35 + j] = db;
+                  }
+                  save(v);
+                } catch (IllegalArgumentException ex) {
+                  a.toast("각 밴드는 -12~12 dB입니다");
+                }
+              });
         });
   }
 

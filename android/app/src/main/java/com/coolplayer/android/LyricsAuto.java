@@ -265,10 +265,15 @@ final class LyricsAuto {
       if (local != null) return local;
     }
     Library.Track track = LyricData.query(source);
+    Lyrics.HttpFailure metadataWait = null;
     if (!source.clip() && !track.lyricRecording.isEmpty()) {
-      String resolved = Lyrics.originalTitle(track, fetch);
-      if (!resolved.isEmpty() && !LyricData.differentVersion(track, resolved, ""))
-        track.title = resolved;
+      try {
+        String resolved = Lyrics.originalTitle(track, fetch);
+        if (!resolved.isEmpty() && !LyricData.differentVersion(track, resolved, ""))
+          track.title = resolved;
+      } catch (Lyrics.HttpFailure e) {
+        if (e.cooling()) metadataWait = e;
+      }
     }
     if (!track.clip() && "FLAC".equalsIgnoreCase(track.format)) {
       byte[] hash = null;
@@ -292,6 +297,7 @@ final class LyricsAuto {
             || track.clip()
             || track.match != null) throw missing;
         if (missing.getCause() instanceof IOException) throw missing;
+        if (metadataWait != null) throw metadataWait;
         if (!track.lyricRecording.isEmpty()) throw missing;
         RecordingLookup.identify(context, track);
         String original = Lyrics.originalTitle(track, fetch);
@@ -393,7 +399,7 @@ final class LyricsAuto {
     return Integer.parseInt(parts[0]) * 60 + Integer.parseInt(parts[1]);
   }
 
-  static String searchBugs(Library.Track track, Fetcher fetch) {
+  static String searchBugs(Library.Track track, Fetcher fetch) throws Exception {
     // Title-only retry is important for bilingual artist names rejected by search.
     List<String> queries =
         Arrays.asList(track.title + " " + artists(track.artist).get(0), track.title);
@@ -426,6 +432,10 @@ final class LyricsAuto {
             return raw;
           }
         }
+      } catch (Lyrics.HttpFailure e) {
+        if (e.status != 404) throw e;
+      } catch (InterruptedException | InterruptedIOException e) {
+        throw e;
       } catch (Exception ignored) {
       }
     return null;

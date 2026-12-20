@@ -81,8 +81,8 @@ public final class PlayerRegression extends Instrumentation {
             a.render();
             android.view.ViewGroup tools = (android.view.ViewGroup) a.root.getChildAt(a.root.getChildCount() - 1);
             check(tools.getChildCount() == 3, "three player controls");
-            check(a.tr("가사").contentEquals(tools.getChildAt(0).getContentDescription())
-                && a.tr("재생 도구").contentEquals(tools.getChildAt(1).getContentDescription())
+            check(a.tr(a.expanded() ? "옆에 가사" : "가사로 전환").contentEquals(tools.getChildAt(0).getContentDescription())
+                && a.tr("더보기").contentEquals(tools.getChildAt(1).getContentDescription())
                 && a.tr("재생 대기열").contentEquals(tools.getChildAt(2).getContentDescription()),
                 "lyrics, more and queue order");
             MainActivity.Actions menu = a.playerActions();
@@ -93,7 +93,17 @@ public final class PlayerRegression extends Instrumentation {
             check(a.tr("더보기").contentEquals(((android.widget.TextView) tools.getChildAt(1)).getText()),
                 "visible more label");
             check(actions.containsAll(Arrays.asList("가사 직접 검색", "가사 편집", "이퀄라이저",
-                "A–B 구간 반복", "재생목록에 추가", "곡 정보", "보관함 가사 관리")), "direct player actions");
+                "A–B 구간 반복", "재생목록에 추가", "곡 정보", "보관함 가사 관리")), "player actions");
+            check(actions.stream().filter(k -> !menu.collapsed.contains(menu.sections.get(k))).count() <= 10,
+                "compact first view");
+            check(Arrays.asList("가사 직접 검색", "가사 편집", "이퀄라이저", "재생목록에 추가", "곡 정보")
+                .stream().noneMatch(k -> menu.collapsed.contains(menu.sections.get(k))), "direct player actions");
+            MainActivity.Actions missing = a.new Actions();
+            Library.Track emptySong = a.current().copy();
+            emptySong.lyrics = "";
+            a.addLyricShortcuts(missing, emptySong);
+            check(!missing.entries.containsKey("가사 싱크 조절") && missing.entries.containsKey("가사 자동 검색"),
+                "no time adjustment when no lyrics exist");
             ToolDirectory directory = new ToolDirectory(a.studio);
             check(directory.items.stream().filter(item -> item.matches("EQ")).count() == 1,
                 "unified EQ search");

@@ -298,6 +298,11 @@ final class SheetDialog extends Dialog {
   }
 
   static String menuIcon(String label) {
+    if (label.contains("기기에서") || label.contains("끊긴 파일")) return "search";
+    if (label.contains("보관함 정리")) return "tools";
+    if (label.contains("폴더") || label.contains("저장공간 / ")) return "folder";
+    if (label.contains("앨범별")) return "album";
+    if (label.contains("동영상")) return "play";
     if (label.contains("이퀄라이저") || label.contains("밴드") || label.contains("음색")) return "eq";
     if (label.contains("구간 반복")) return "repeat";
     if (label.contains("다음에 재생")) return "next";

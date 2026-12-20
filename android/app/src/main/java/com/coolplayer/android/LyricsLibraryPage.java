@@ -20,7 +20,7 @@ final class LyricsLibraryPage {
   private Future<?> task;
   private final Runnable reload = this::load;
   private LinearLayout body, controls, filters;
-  private TextView message, bulk, scopeButton;
+  private TextView message, bulk, scopeButton, clearFilter;
   private ProgressBar spinner;
   private TrackList adapter;
   private LyricTools.Audit audit;
@@ -112,6 +112,12 @@ final class LyricsLibraryPage {
     message = a.text("가사와 시간을 확인하고 있습니다", 13, a.muted);
     message.setPadding(a.dp(4), a.dp(8), 0, a.dp(4));
     controls.addView(message);
+    clearFilter = a.pages.link("close", "필터 해제", () -> {
+      filter = "";
+      update(true);
+    });
+    clearFilter.setVisibility(View.GONE);
+    controls.addView(clearFilter);
     load();
   }
 
@@ -215,10 +221,19 @@ final class LyricsLibraryPage {
     else caption += " · " + tracks.size() + "곡";
     message.setText(caption);
     message.setVisibility(filter.isEmpty() && text.isEmpty() && !tracks.isEmpty() ? View.GONE : View.VISIBLE);
-    bulk.setVisibility(eligible == 0 ? View.GONE : View.VISIBLE);
+    clearFilter.setVisibility(filter.isEmpty() ? View.GONE : View.VISIBLE);
+    bulk.setVisibility(View.VISIBLE);
+    bulk.setEnabled(eligible > 0);
+    bulk.setAlpha(eligible > 0 ? 1f : .55f);
+    if (eligible == 0 && !tracks.isEmpty()) {
+      message.setVisibility(View.VISIBLE);
+      message.setText(String.format(Locale.getDefault(), "%s · %s", caption,
+          a.tr("잠금, 연주곡, 연결이 끊긴 곡은 자동 검색에서 제외됩니다")));
+    }
     String action = filter.equals(LyricData.NONE) ? "없는 가사 가져오기" : timing() ? "시간 가사 찾기"
         : filter.isEmpty() && text.isEmpty() ? "전체 가사 검색" : "목록의 가사 검색";
-    bulk.setText(String.format(Locale.getDefault(), "%s · %d곡", action, eligible));
+    bulk.setText(eligible == 0 ? a.tr("검색할 곡이 없습니다")
+        : String.format(Locale.getDefault(), "%s · %d곡", action, eligible));
     list.setSelectionFromTop(first, top);
     list.setOnScrollListener(new AbsListView.OnScrollListener() {
       public void onScrollStateChanged(AbsListView v, int state) {}

@@ -28,9 +28,9 @@ final class LibraryPanel {
 
   void settings(LinearLayout box, LinearLayout files, LinearLayout records) {
     a.settingRow(box, "album", "폴더 자동 동기화", FolderSync.trees(a).size() + "개", this::folders);
-    a.settingRow(files, "settings", "연결 끊긴 파일 찾기", "", this::check);
+    a.settingRow(files, "link", "연결 끊긴 파일 찾기", "", this::check);
     a.settingRow(records, "queue", "M3U · M3U8 가져오기", "", () -> pick(IMPORT, "*/*", null));
-    a.settingRow(files, "settings", "백업 및 복원", "ZIP", this::archive);
+    a.settingRow(files, "history", "백업 및 복원", "ZIP", this::archive);
     if (LibraryStore.get(a).undo != null) a.settingRow(
         box,
         "repeat",
@@ -138,12 +138,26 @@ final class LibraryPanel {
         () -> {
           Map<String, String> broken = new LinkedHashMap<>();
           Set<String> tested = new HashSet<>();
+          Set<String> absent = new HashSet<>();
           for (Library.Track t : snapshot.tracks) {
             if (a.destroyed) return;
             if (!tested.add(MusicFiles.key(t.uri))) continue;
             try (android.os.ParcelFileDescriptor fd =
                 a.getContentResolver().openFileDescriptor(Uri.parse(t.uri), "r")) {
               if (fd == null) throw new IOException();
+            } catch (FileNotFoundException e) {
+              Uri uri = Uri.parse(t.uri);
+              boolean media = "media".equals(uri.getAuthority());
+              String permission = android.os.Build.VERSION.SDK_INT >= 33
+                  ? (t.video ? "android.permission.READ_MEDIA_VIDEO" : "android.permission.READ_MEDIA_AUDIO")
+                  : "android.permission.READ_EXTERNAL_STORAGE";
+              boolean accessible = media
+                  ? a.checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                  : "file".equals(uri.getScheme()) || a.checkUriPermission(uri, android.os.Process.myPid(),
+                      android.os.Process.myUid(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                          == android.content.pm.PackageManager.PERMISSION_GRANTED;
+              if (accessible) absent.add(MusicFiles.key(t.uri));
+              broken.put(t.id, (accessible ? "파일을 찾지 못함 · " : "접근 권한 확인 · ") + t.title);
             } catch (SecurityException e) {
               broken.put(t.id, "접근 권한 · " + t.title);
             } catch (Exception e) {
@@ -159,15 +173,20 @@ final class LibraryPanel {
                   return;
                 }
                 ArrayList<String> ids = new ArrayList<>(broken.keySet());
-                new SheetDialog.Builder(a)
-                    .setTitle("다시 연결할 파일")
-                    .setItems(
-                        broken.values().toArray(new String[0]),
-                        (d, w) -> {
-                          Library.Track t = a.library.find(ids.get(w));
-                          if (t != null) relink(t);
-                        })
-                    .show();
+                ArrayList<Library.Track> missing = new ArrayList<>();
+                for (Library.Track t : snapshot.tracks)
+                  if (absent.contains(MusicFiles.key(t.uri))) missing.add(t);
+                SheetDialog.Builder report = new SheetDialog.Builder(a)
+                    .setTitle("연결 끊긴 파일 · " + ids.size() + "개")
+                    .setMessage("곡을 누르면 다시 연결할 수 있습니다. 권한 문제나 일시적인 읽기 오류는 일괄 제거에서 제외합니다.")
+                    .setItems(broken.values().toArray(new String[0]), (d, w) -> {
+                      Library.Track t = a.library.find(ids.get(w));
+                      if (t != null) relink(t);
+                    });
+                if (!missing.isEmpty())
+                  report.setPositiveButton("찾지 못한 항목 정리 · " + missing.size() + "개", (d,w) ->
+                      a.cleanup.confirm("연결 끊긴 항목 정리", "이동하거나 저장장치를 분리한 파일도 포함될 수 있습니다.", missing));
+                report.show();
               });
         });
   }

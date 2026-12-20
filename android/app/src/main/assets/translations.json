@@ -1958,5 +1958,37 @@
   "재생목록, 구간, 가사, 표지, EQ, 설정과 청취 기록을 암호화되지 않은 ZIP에 저장합니다. 원본 음악과 영상은 별도로 복사하고 새 기기에서 폴더 권한을 다시 허용하세요.": [
     "The unencrypted ZIP contains playlists, clips, lyrics, covers, EQ, settings and listening history. Copy your media separately and grant folder access on the new device.",
     "暗号化されていないZIPにプレイリスト、区間、歌詞、画像、EQ、設定、再生履歴を保存します。音楽と動画は別途コピーし、新しい端末でフォルダへのアクセスを許可してください。"
+  ],
+  "가사로 전환": [
+    "Switch to lyrics",
+    "歌詞に切替"
+  ],
+  "옆에 가사": [
+    "Lyrics beside art",
+    "横に歌詞"
+  ],
+  "파일 · 편집 · 도구 모음": [
+    "Files, editing & tools",
+    "ファイル・編集・ツール"
+  ],
+  "가사 검색 결과 보기": [
+    "View lyrics results",
+    "歌詞検索の結果を見る"
+  ],
+  "필터 해제": [
+    "Clear filter",
+    "絞り込みを解除"
+  ],
+  "검색할 곡이 없습니다": [
+    "No songs to search",
+    "検索対象の曲はありません"
+  ],
+  "설정 검색": [
+    "Search settings",
+    "設定を検索"
+  ],
+  "일치하는 설정이 없습니다": [
+    "No matching settings",
+    "一致する設定はありません"
   ]
 }

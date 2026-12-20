@@ -209,8 +209,18 @@ final class LyricTools {
     link.setMaxLines(2);
     link.setEllipsize(android.text.TextUtils.TruncateAt.END);
     Runnable refresh = () -> {
-      link.setVisibility(prefs.getBoolean("showProgress", false) ? View.VISIBLE : View.GONE);
-      link.setText(String.format(Locale.getDefault(), "%s · %s  ›", a.tr("가사"), LyricJob.status(a)));
+      String status = LyricJob.status(a);
+      // Old versions kept a cancellation message pinned until the results page reopened.
+      boolean show = prefs.getBoolean("showProgress", false) && !status.startsWith("대기 중인 작업 취소");
+      link.setVisibility(show ? View.VISIBLE : View.GONE);
+      if (!show) return;
+      int total = prefs.getInt("total", 0);
+      boolean finished = total > 0 && prefs.getInt("done", 0) >= total;
+      link.setCompoundDrawablesRelativeWithIntrinsicBounds(
+          new PlayerGlyph(finished ? "history" : "lyrics", a.accent, a.dp(18)), null,
+          new PlayerGlyph("right", a.accent, a.dp(18)), null);
+      link.setCompoundDrawablePadding(a.dp(6));
+      link.setText(finished ? a.tr("가사 검색 결과 보기") : a.tr("가사") + " · " + status);
     };
     SharedPreferences.OnSharedPreferenceChangeListener listener = (p, key) -> refresh.run();
     link.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {

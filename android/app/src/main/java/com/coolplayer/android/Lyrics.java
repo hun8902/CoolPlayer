@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.util.*;
 import java.util.regex.*;
+import java.util.concurrent.TimeUnit;
 import org.json.*;
 
 final class Lyrics {
@@ -129,23 +130,40 @@ final class Lyrics {
   static final class HttpFailure extends IOException {
     final int status;
 
-    HttpFailure(int status, String message) {
-      super(message);
+    final String host;
+    final long until;
+
+    HttpFailure(int status, String host, long until) {
+      super(provider(host) + (status == 429 ? " 요청 제한" : status == 503 ? " 일시 장애" : " 응답 " + status));
       this.status = status;
+      this.host = host;
+      this.until = until;
+    }
+
+    boolean cooling() { return status == 429 || status == 503; }
+
+    private static String provider(String host) {
+      if (host.equals("lrclib.net")) return "LRCLIB";
+      if (host.equals("music.bugs.co.kr")) return "벅스";
+      if (host.equals("musicbrainz.org")) return "MusicBrainz";
+      return "가사 서비스";
+    }
+
+    String waiting() {
+      String time = new java.text.SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(new Date(until));
+      return getMessage() + " · " + time + " 이후 자동 재시도";
     }
   }
 
   private static final Map<String, Long> nextRequest = new HashMap<>();
-  private static final Map<String, Long> blockedUntil = new HashMap<>();
+  private static final Map<String, HttpFailure> blockedUntil = new HashMap<>();
 
   static synchronized String request(String address) throws Exception {
     URL url = new URL(address);
     String host = url.getHost();
     long now = System.currentTimeMillis();
-    long blocked = blockedUntil.getOrDefault(host, 0L);
-    if (blocked > now)
-      throw new HttpFailure(
-          429, "서비스 요청 제한: " + ((blocked - now + 999) / 1000) + "초 후 다시 시도해 주세요.");
+    HttpFailure blocked = blockedUntil.get(host);
+    if (blocked != null && blocked.until > now) throw blocked;
     long delay = nextRequest.getOrDefault(host, 0L) - now;
     if (delay > 0) Thread.sleep(delay);
     if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException();
@@ -163,7 +181,7 @@ final class Lyrics {
         String header = c.getHeaderField("Retry-After");
         if (header != null)
           try {
-            retry = Math.max(0, Long.parseLong(header.trim()) * 1000);
+            retry = Math.max(0, TimeUnit.SECONDS.toMillis(Long.parseLong(header.trim())));
           } catch (NumberFormatException ignored) {
             try {
               retry =
@@ -176,9 +194,13 @@ final class Lyrics {
             } catch (Exception ignoredDate) {
             }
           }
-        blockedUntil.put(host, System.currentTimeMillis() + retry);
+        long start = System.currentTimeMillis();
+        long until = start + Math.min(Long.MAX_VALUE - start, Math.max(5000, retry));
+        HttpFailure failure = new HttpFailure(code, host, until);
+        blockedUntil.put(host, failure);
+        throw failure;
       }
-      if (code != 200) throw new HttpFailure(code, "가사 서비스 응답 " + code);
+      if (code != 200) throw new HttpFailure(code, host, 0);
       try (InputStream in = c.getInputStream()) {
         return new String(Library.readBytes(in, 4_000_000), StandardCharsets.UTF_8);
       }

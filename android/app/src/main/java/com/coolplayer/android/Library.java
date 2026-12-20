@@ -28,6 +28,7 @@ final class Library {
       return id.equals(t.id)
           && uri.equals(t.uri)
           && tree.equals(t.tree)
+          && mediaDocument.equals(t.mediaDocument)
           && fingerprint.equals(t.fingerprint)
           && fileStamp.equals(t.fileStamp)
           && missing == t.missing
@@ -102,7 +103,11 @@ final class Library {
       search = null;
     }
 
-    String tree = "", fingerprint = "", fileStamp = "";
+    String tree = "", fingerprint = "", fileStamp = "", mediaDocument = "";
+
+    String documentKey() {
+      return "com.android.externalstorage.documents\n" + mediaDocument;
+    }
     boolean missing;
 
     boolean clip() {
@@ -120,6 +125,7 @@ final class Library {
       JSONObject j = new JSONObject();
       j.put("id", id);
       j.put("uri", uri);
+      if (!mediaDocument.isEmpty()) j.put("mediaDocument", mediaDocument);
       j.put("tree", tree).put("hash", fingerprint).put("stamp", fileStamp).put("missing", missing);
       j.put("albumArtist", albumArtist);
       j.put("year", year);
@@ -164,6 +170,7 @@ final class Library {
       t.id = j.optString("id");
       t.uri = j.optString("uri");
       t.tree = j.optString("tree", "");
+      t.mediaDocument = j.optString("mediaDocument", "");
       t.fingerprint = j.optString("hash", "");
       t.fileStamp = j.optString("stamp", "");
       t.missing = j.optBoolean("missing");
@@ -316,14 +323,24 @@ final class Library {
     for (int i = 0; i < tracks.size(); i++) {
       Track t = tracks.get(i);
       if (slots.put(t.id, i) != null) throw new IllegalStateException("Duplicate track ID");
-      if (!t.clip()) documents.putIfAbsent(MusicFiles.key(t.uri), t);
+      indexDocument(t);
     }
   }
 
   synchronized void append(Track t) {
     slots.put(t.id, tracks.size());
     tracks.add(t);
-    if (!t.clip()) documents.putIfAbsent(MusicFiles.key(t.uri), t);
+    indexDocument(t);
+  }
+
+  private void indexDocument(Track t) {
+    if (t.clip()) return;
+    documents.putIfAbsent(MusicFiles.key(t.uri), t);
+    if (!t.mediaDocument.isEmpty()) documents.putIfAbsent(t.documentKey(), t);
+  }
+
+  synchronized boolean hasDocument(String key) {
+    return documents.containsKey(key);
   }
 
   synchronized Track byDocument(String uri) {
@@ -336,6 +353,8 @@ final class Library {
     String key = MusicFiles.key(t.uri);
     if (!t.clip() && documents.get(key) != null && documents.get(key).id.equals(t.id))
       documents.put(key, t);
+    if (!t.clip() && !t.mediaDocument.isEmpty() && documents.get(t.documentKey()) != null
+        && documents.get(t.documentKey()).id.equals(t.id)) documents.put(t.documentKey(), t);
   }
 
   synchronized ArrayList<Track> page(int from, int to) {
@@ -640,6 +659,8 @@ final class Library {
     return s == null || s.trim().isEmpty() ? fallback : s;
   }
 
+  boolean includeVideo;
+
   void importFolder(Uri tree) throws Exception {
     walk(tree, DocumentsContract.getTreeDocumentId(tree));
   }
@@ -693,8 +714,10 @@ final class Library {
         stamps.put(
             u, c.getColumnCount() > 4 && c.getLong(4) > 0 ? c.getLong(3) + ":" + c.getLong(4) : "");
         if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) dirs.add(id);
-        else if (name.matches("(?i).*\\.(flac|m4a|mp3|wav|ogg|opus|aac|aiff|alac)$")) audio.add(u);
-        else if (name.matches("(?i).*\\.(lrc|txt|png|jpe?g|webp)$"))
+        else if (name != null && (name.matches("(?i).*\\.(flac|m4a|mp3|wav|ogg|opus|aac|aiff|alac)$")
+            || includeVideo && (name.matches("(?i).*\\.(mp4|mkv|webm|mov|3gp|m4v|avi)$")
+                || mime != null && mime.startsWith("video/")))) audio.add(u);
+        else if (name != null && name.matches("(?i).*\\.(lrc|txt|png|jpe?g|webp)$"))
           texts.put(name.toLowerCase(Locale.ROOT), u);
       }
     }

@@ -36,6 +36,21 @@ public final class LibraryRegression extends Instrumentation {
     try {
       Context c = getTargetContext();
       Library real = LibraryStore.get(c).editing();
+      Library exampleCatalog = Library.empty(c);
+      Library.Track exampleCatalogTrack = real.find("cool-player-welcome").copy();
+      exampleCatalogTrack.uri = "content://media/external_primary/audio/media/131";
+      exampleCatalogTrack.mediaDocument = "primary:Music/Test/Album/example.mp3";
+      exampleCatalog.append(Library.Track.from(exampleCatalogTrack.json()));
+      String saf = android.provider.DocumentsContract.buildDocumentUri(
+          "com.android.externalstorage.documents", exampleCatalogTrack.mediaDocument).toString();
+      check(exampleCatalog.byDocument(saf) != null && exampleCatalog.byDocument(exampleCatalogTrack.uri) != null, "device / SAF alias");
+      check(LibraryCleanup.groups(exampleCatalog.tracks).get("primary:Music/Test").size() == 1,
+          "parent folder includes album");
+      exampleCatalog.playlists.put("demo", new ArrayList<>(Arrays.asList(exampleCatalogTrack.id, exampleCatalogTrack.id)));
+      check(LibraryCleanup.detach(exampleCatalog, Collections.singletonMap(exampleCatalogTrack.id, "changed")).isEmpty(),
+          "skip a relinked item");
+      check(LibraryCleanup.detach(exampleCatalog, Collections.singletonMap(exampleCatalogTrack.id, exampleCatalogTrack.uri)).size() == 1
+          && exampleCatalog.playlists.get("demo").isEmpty() && exampleCatalog.byDocument(saf) == null, "remove repeated references");
       if (upgraded) {
         check(real.find("cool-player-welcome").favorite, "favorite");
         check(

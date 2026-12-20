@@ -63,7 +63,7 @@ public final class LyricJob extends JobService {
         new JobInfo.Builder(ID, new ComponentName(c, LyricJob.class))
             .setPersisted(true)
             .setMinimumLatency(0)
-            .setBackoffCriteria(30000, JobInfo.BACKOFF_POLICY_EXPONENTIAL);
+            .setBackoffCriteria(30000, JobInfo.BACKOFF_POLICY_LINEAR);
     if (p.getBoolean("wifi", false)) {
       if (Build.VERSION.SDK_INT >= 28)
         b.setRequiredNetwork(
@@ -101,7 +101,8 @@ public final class LyricJob extends JobService {
             h.getWritableDatabase()
                 .execSQL(
                     "UPDATE work SET status='cancelled',note='사용자가 취소' WHERE status='waiting'");
-            prefs(c).edit().remove("done").remove("total").putString("status", "대기 중인 작업 취소 · 완료한 곡은 유지됩니다").apply();
+            prefs(c).edit().remove("done").remove("total").putBoolean("showProgress", false)
+                .putString("status", "가사 검색을 중단했습니다. 완료한 곡은 유지됩니다.").apply();
           } catch (Exception e) {
             prefs(c).edit().putString("status", "취소 실패 · 일시 정지됨").apply();
           }
@@ -179,13 +180,34 @@ public final class LyricJob extends JobService {
     }
   }
 
-  static Item next(SQLiteDatabase db) {
-    try (Cursor row =
-        db.rawQuery(
-            "SELECT id,run,sig,op,attempt FROM work WHERE status='waiting' ORDER BY attempt,rowid"
-                + " LIMIT 1",
-            null)) {
-      return row.moveToFirst() ? new Item(row) : null;
+  // Each row is tried at most once per pass. Provider cooldowns are not song failures.
+  static List<Item> waiting(SQLiteDatabase db) {
+    List<Item> rows = new ArrayList<>();
+    try (Cursor row = db.rawQuery(
+        "SELECT id,run,sig,op,attempt FROM work WHERE status='waiting' ORDER BY attempt,rowid", null)) {
+      while (row.moveToNext()) rows.add(new Item(row));
+    }
+    return rows;
+  }
+
+  static void defer(SQLiteDatabase db, Item item, Lyrics.HttpFailure limited) {
+    db.execSQL("UPDATE work SET note=? WHERE id=? AND run=? AND status='waiting'",
+        new Object[] {limited.waiting(), item.id, item.run});
+  }
+
+  static String fetch(Context c, String url, LyricsAuto.Fetcher network) throws Exception {
+    SharedPreferences p = prefs(c);
+    String host = new java.net.URL(url).getHost();
+    String key = "cooldown:" + host;
+    long until = p.getLong(key, 0);
+    if (until > System.currentTimeMillis())
+      throw new Lyrics.HttpFailure(p.getInt(key + ":code", 429), host, until);
+    try {
+      return network.get(url);
+    } catch (Lyrics.HttpFailure e) {
+      if (e.cooling())
+        p.edit().putLong(key, e.until).putInt(key + ":code", e.status).apply();
+      throw e;
     }
   }
 
@@ -261,12 +283,11 @@ public final class LyricJob extends JobService {
     if (store.failure != null) throw new IOException();
     LyricsAuto.Index index = new LyricsAuto.Index(store.catalog());
     int total = pending(db), done = 0, saved = 0, reviews = 0, failures = 0;
-    Set<String> deferred = new HashSet<>();
-    while (!stop.get() && !prefs(c).getBoolean("paused", false)) {
-      Item item = next(db);
-      if (item == null) break;
-      if (deferred.contains(item.id) || prefs(c).getBoolean("wifi", false) && !wifi(c)) {
-        notice(c, "재시도 대기 중 · 남은 곡 " + pending(db), done, total);
+    Lyrics.HttpFailure limited = null;
+    for (Item item : waiting(db)) {
+      if (stop.get() || prefs(c).getBoolean("paused", false)) return true;
+      if (prefs(c).getBoolean("wifi", false) && !wifi(c)) {
+        notice(c, "Wi-Fi 대기 중 · 남은 곡 " + pending(db), done, total);
         return true;
       }
       notice(c, "처리 " + done + " / " + total + " · 저장 " + saved + " · 검토 " + reviews, done, total);
@@ -297,7 +318,7 @@ public final class LyricJob extends JobService {
                       throw new InterruptedIOException();
                     if (prefs(c).getBoolean("wifi", false) && !wifi(c))
                       throw new IOException("Wi-Fi 대기");
-                    return Lyrics.request(url);
+                    return fetch(c, url, Lyrics::request);
                   },
                   index);
           if (stop.get()) return true;
@@ -347,19 +368,24 @@ public final class LyricJob extends JobService {
       } catch (Exception e) {
         if (stop.get()) return true;
         if (store.failure != null) throw new IOException();
-        boolean transientError =
-            e instanceof Lyrics.HttpFailure
-                || e.getCause() instanceof IOException
-                || e instanceof InterruptedIOException;
+        if (prefs(c).getBoolean("paused", false)) return true;
+        if (prefs(c).getBoolean("wifi", false) && !wifi(c)) {
+          notice(c, "Wi-Fi 대기 중 · 남은 곡 " + pending(db), done, total);
+          return true;
+        }
+        Throwable cause = e.getCause() instanceof Lyrics.HttpFailure ? e.getCause() : e;
+        if (cause instanceof Lyrics.HttpFailure && ((Lyrics.HttpFailure) cause).cooling()) {
+          limited = (Lyrics.HttpFailure) cause;
+          defer(db, item, limited);
+          continue;
+        }
+        boolean transientError = cause instanceof Lyrics.HttpFailure
+            ? ((Lyrics.HttpFailure) cause).status >= 500 || ((Lyrics.HttpFailure) cause).status == 408
+            : e.getCause() instanceof IOException || e instanceof InterruptedIOException;
         String reason = e.getMessage();
         if (reason == null || !reason.matches("(?s)^[가-힣].*")) reason = "가사 서비스 오류";
         if (transientError && item.attempt < 2) {
           mark(db, item, "waiting", "재시도 · " + reason);
-          deferred.add(item.id);
-          if (e instanceof Lyrics.HttpFailure) {
-            notice(c, "서비스 제한 · 자동 재시도 대기", done, total);
-            return true;
-          }
           continue;
         }
         failures++;
@@ -367,8 +393,14 @@ public final class LyricJob extends JobService {
       }
       done++;
     }
-    if (!stop.get() && !prefs(c).getBoolean("paused", false))
-      notice(
+    if (stop.get() || prefs(c).getBoolean("paused", false)) return true;
+    int left = pending(db);
+    if (left > 0) {
+      String status = limited == null ? "연결 오류 · 자동 재시도 대기" : limited.waiting();
+      notice(c, status + " · 남은 곡 " + left, done, total);
+      return true;
+    }
+    notice(
           c,
           "완료 "
               + done

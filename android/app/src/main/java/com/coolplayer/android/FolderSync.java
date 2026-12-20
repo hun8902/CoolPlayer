@@ -52,6 +52,10 @@ public final class FolderSync extends JobService {
     SharedPreferences.Editor edit = prefs(c).edit();
     if (hide) edit.putBoolean(key, true);
     else edit.remove(key);
+    if (!t.mediaDocument.isEmpty()) {
+      if (hide) edit.putBoolean("skip:" + t.documentKey(), true);
+      else edit.remove("skip:" + t.documentKey());
+    }
     edit.apply();
   }
 
@@ -351,6 +355,7 @@ public final class FolderSync extends JobService {
       boolean contentChanged = !t.fingerprint.isEmpty() && !t.fingerprint.equals(fresh.fingerprint);
       t.uri = fresh.uri;
       t.tree = fresh.tree;
+      t.mediaDocument = fresh.mediaDocument;
       t.fileStamp = fresh.fileStamp;
       t.fingerprint = fresh.fingerprint;
       t.missing = false;

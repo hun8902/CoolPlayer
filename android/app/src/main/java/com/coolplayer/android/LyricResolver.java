@@ -15,6 +15,8 @@ final class LyricResolver {
   final Set<String> queries = new LinkedHashSet<>();
   Result plain, review;
   Exception error;
+  Lyrics.HttpFailure limited;
+  final Set<String> unavailable = new HashSet<>();
   int count, rejected;
 
   LyricResolver(Track t, Fetcher f) {
@@ -93,11 +95,20 @@ final class LyricResolver {
   void failure(Exception e) throws Exception {
     if (e instanceof InterruptedException || Thread.currentThread().isInterrupted())
       throw new InterruptedIOException();
-    if (e instanceof Lyrics.HttpFailure && ((Lyrics.HttpFailure) e).status == 429) throw e;
+    if (e instanceof Lyrics.HttpFailure) {
+      Lyrics.HttpFailure http = (Lyrics.HttpFailure) e;
+      if (http.cooling()) {
+        unavailable.add(http.host);
+        if (limited == null || limited.until < http.until) limited = http;
+        return;
+      }
+      if (http.status == 404) return;
+    }
     error = e;
   }
 
   Result search(String title, String artist, boolean approximate) throws Exception {
+    if (unavailable.contains("lrclib.net")) return null;
     if (queries.size() >= 12 || tried.size() >= 6 || !queries.add(title + "\n" + artist))
       return null;
     if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException();
@@ -134,7 +145,7 @@ final class LyricResolver {
                         : 1)
             .thenComparingDouble(j -> Math.abs(j.optDouble("duration") - song.duration / 1000d)));
     for (JSONObject j : ranked) {
-      if (tried.size() >= 6) break;
+      if (tried.size() >= 6 || unavailable.contains("lrclib.net")) break;
       try {
         Result r = details(j.optString("id"), true);
         if (r != null) return r;
@@ -146,6 +157,7 @@ final class LyricResolver {
   }
 
   Result bugs(String id, double seconds, boolean trusted) throws Exception {
+    if (unavailable.contains("music.bugs.co.kr")) return null;
     if (!id.matches("\\d+") || LyricData.rejected(song, "Bugs:" + id)) return null;
     try {
       Result r =
@@ -186,7 +198,7 @@ final class LyricResolver {
         if (r != null) return r;
       }
     }
-    if (song.lyricSource.startsWith("Bugs:")) {
+    if (!unavailable.contains("music.bugs.co.kr") && song.lyricSource.startsWith("Bugs:")) {
       String id = song.lyricSource.substring(5);
       if (id.matches("[0-9]+"))
         try {
@@ -236,8 +248,17 @@ final class LyricResolver {
       }
       if (fallback != null) return fallback;
     }
-    String text = LyricsAuto.searchBugs(song, fetch);
-    if (text != null && consider(song.match)) return song.match;
+    if (!unavailable.contains("music.bugs.co.kr")) {
+      try {
+        String text = LyricsAuto.searchBugs(song, fetch);
+        if (text != null && consider(song.match)) return song.match;
+      } catch (Exception e) {
+        failure(e);
+      }
+    }
+    // A valid timed match wins immediately. Never settle for incomplete timing
+    // solely because the other provider asked us to wait.
+    if (limited != null) throw limited;
     if (plain != null) return plain;
     if (review != null) return review;
     if (error instanceof IOException)

@@ -52,6 +52,25 @@ public final class LyricManagerRegression extends Instrumentation {
     check("Bugs".equals(ben.match.source) && LyricData.inspect(upgraded, ben.duration).timed == 37,
         "timed Ben catalog result");
     check(LyricData.PLAIN.equals(LyricData.inspect(ben.lyrics, ben.duration).type), "preview preserves prior text");
+    Track fallback = ben.copy();
+    fallback.lyricSource = "LRCLIB:123";
+    long until = System.currentTimeMillis() + 60000;
+    Lyrics.HttpFailure limited = new Lyrics.HttpFailure(429, "lrclib.net", until);
+    int[] hits = {0};
+    String alternative = LyricResolver.resolve(fallback, url -> {
+      if (url.contains("lrclib.net")) { hits[0]++; throw limited; }
+      return response;
+    });
+    check(alternative.equals(upgraded) && hits[0] == 1, "429 falls back to timed Bugs without hammering LRCLIB");
+    try {
+      LyricResolver.resolve(song("Test", "Artist", 160000), url -> {
+        if (url.contains("lrclib.net")) return "[]";
+        throw new Lyrics.HttpFailure(503, "music.bugs.co.kr", until);
+      });
+      throw new AssertionError("missing 503");
+    } catch (Lyrics.HttpFailure offline) {
+      check(offline.status == 503 && offline.waiting().contains("벅스 일시 장애"), "Bugs 503 is retained");
+    }
     Track show = song("밤을 달리다", "요아소비", 249000);
     show.album = "夜に駆ける - From THE FIRST TAKE";
     check(LyricData.query(show).title.equals(show.album), "version from album");
@@ -199,6 +218,18 @@ public final class LyricManagerRegression extends Instrumentation {
           sql, new Object[] {before.id, "batch", LyricJob.FILL, LyricData.signature(before)});
       java.util.concurrent.atomic.AtomicBoolean stop =
           new java.util.concurrent.atomic.AtomicBoolean(true);
+      LyricJob.defer(db, LyricJob.waiting(db).get(0), limited);
+      check(LyricJob.waiting(db).get(0).attempt == 0, "cooldown preserves attempt budget");
+      try {
+        LyricJob.fetch(c, "https://test.invalid/", url -> { throw limited; });
+      } catch (Lyrics.HttpFailure expected) { check(expected.status == 429, "cooldown recorded"); }
+      try {
+        LyricJob.fetch(c, "https://test.invalid/", url -> { throw new AssertionError("unexpected network"); });
+      } catch (Lyrics.HttpFailure expected) {
+        check(expected.until == until, "persisted cooldown blocks next request");
+      } finally {
+        LyricJob.prefs(c).edit().remove("cooldown:test.invalid").remove("cooldown:test.invalid:code").apply();
+      }
       LyricJob.process(c, db, stop);
       check(LyricJob.pending(db) == 1 && fresh.lyrics.isEmpty(), "interrupted queue preserved");
       stop.set(false);

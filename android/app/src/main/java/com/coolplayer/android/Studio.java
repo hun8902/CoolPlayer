@@ -448,6 +448,7 @@ final class Studio {
   }
 
   static String folder(Track t) {
+    if (t.mediaDocument.contains("/")) return t.mediaDocument.substring(0, t.mediaDocument.lastIndexOf('/'));
     String path = Uri.parse(t.uri).getLastPathSegment();
     if (path != null && path.contains("/")) return path.substring(0, path.lastIndexOf('/'));
     return Uri.decode(t.tree);

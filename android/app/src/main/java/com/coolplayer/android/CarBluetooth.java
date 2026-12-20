@@ -17,13 +17,7 @@ final class CarBluetooth implements CarScreenAwake.BluetoothSource {
   private final Set<Integer> pendingProfiles = new HashSet<>();
   private BluetoothAdapter adapter;
   private Runnable changed = () -> {};
-  private boolean started, registered, carConnected, permissionPending, pickerPending, requestScheduled;
-  private final Runnable permissionRequest = this::requestIfVisible;
-  private void requestIfVisible() {
-    requestScheduled = false;
-    if (activity.carScreenAwake != null && activity.carScreenAwake.needsBluetoothPermission()
-        && !allowed() && !asked()) askPermission();
-  }
+  private boolean started, registered, carConnected, permissionPending, pickerPending;
   private final BluetoothProfile.ServiceListener listener = new BluetoothProfile.ServiceListener() {
     @Override public void onServiceConnected(int profile, BluetoothProfile proxy) {
       pendingProfiles.remove(profile);
@@ -47,20 +41,9 @@ final class CarBluetooth implements CarScreenAwake.BluetoothSource {
             == PackageManager.PERMISSION_GRANTED;
   }
 
-  private boolean asked() {
-    return context
-        .getSharedPreferences("settings", 0)
-        .getBoolean("carBluetoothPermissionAsked", false);
-  }
-
   private void askPermission() {
     if (Build.VERSION.SDK_INT < 31 || allowed() || permissionPending) return;
     permissionPending = true;
-    context
-        .getSharedPreferences("settings", 0)
-        .edit()
-        .putBoolean("carBluetoothPermissionAsked", true)
-        .apply();
     activity.requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT},PERMISSION);
   }
   @Override public void start(Runnable changed) {
@@ -93,8 +76,6 @@ final class CarBluetooth implements CarScreenAwake.BluetoothSource {
   }
   @Override public void stop() {
     started = false;
-    if (activity != null) activity.handler.removeCallbacks(permissionRequest);
-    requestScheduled = false;
     if (registered) {
       context.unregisterReceiver(receiver);
       registered = false;
@@ -120,11 +101,6 @@ final class CarBluetooth implements CarScreenAwake.BluetoothSource {
     carConnected = connected;changed.run();
   }
   @Override public boolean connected() { return carConnected; }
-  @Override public void requestPermissionIfNeeded() {
-    if (adapter != null && !allowed() && !asked() && !requestScheduled && !permissionPending) {
-      requestScheduled = true;activity.handler.postDelayed(permissionRequest,600);
-    }
-  }
   @Override public void permissionResult() {
     permissionPending = false;openProfiles();refresh();
     if (pickerPending) {pickerPending = false;

@@ -32,6 +32,29 @@ final class PlayerGlyph extends Drawable {
     canvas.scale(getBounds().width() / 24f, getBounds().height() / 24f);
     paint.setStyle(Paint.Style.STROKE);
     switch (name) {
+      case "up":
+        line(canvas, 5, 15, 12, 8, 19, 15);
+        break;
+      case "down":
+        line(canvas, 5, 9, 12, 16, 19, 9);
+        break;
+      case "expand":
+        line(canvas, 3, 9, 3, 3, 9, 3);
+        line(canvas, 15, 3, 21, 3, 21, 9);
+        line(canvas, 3, 15, 3, 21, 9, 21);
+        line(canvas, 15, 21, 21, 21, 21, 15);
+        line(canvas, 8, 10, 16, 10);
+        line(canvas, 8, 14, 14, 14);
+        break;
+      case "tools":
+        for (int x : new int[]{3,14}) for (int y : new int[]{3,14})
+          canvas.drawRoundRect(x, y, x+7, y+7, 2, 2, paint);
+        break;
+      case "speed":
+        canvas.drawArc(3, 4, 21, 22, 140, 260, false, paint);
+        line(canvas, 12, 14, 17, 9);
+        canvas.drawCircle(12, 14, 1, paint);
+        break;
       case "remove":
         canvas.drawCircle(12, 12, 9, paint);
         line(canvas, 7, 12, 17, 12);

@@ -287,6 +287,16 @@ final class SheetDialog extends Dialog {
     }
   }
 
+  static SheetDialog loading(MainActivity a, String title, String detail) {
+    LinearLayout box = a.row();
+    ProgressBar bar = new ProgressBar(a);
+    box.addView(bar, new LinearLayout.LayoutParams(a.dp(26), a.dp(26)));
+    TextView message = a.text(a.tr(detail), 15, a.ink);
+    message.setPadding(a.dp(12), a.dp(12), 0, a.dp(16));
+    box.addView(message, new LinearLayout.LayoutParams(0, -2, 1));
+    return new Builder(a).setTitle(title).setView(box).show();
+  }
+
   static String menuIcon(String label) {
     if (label.contains("이퀄라이저") || label.contains("밴드") || label.contains("음색")) return "eq";
     if (label.contains("구간 반복")) return "repeat";

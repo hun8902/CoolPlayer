@@ -74,10 +74,16 @@ public final class LyricJob extends JobService {
     }
     p.edit()
         .putBoolean("paused", false)
+        .putBoolean("showProgress", true)
+        .remove("done").remove("total")
         .putString("status", p.getBoolean("wifi", false) && !wifi(c) ? "Wi-Fi 대기 중" : "작업 대기 중")
         .apply();
-    if (c.getSystemService(JobScheduler.class).schedule(b.build()) == JobScheduler.RESULT_FAILURE)
-      p.edit().putString("status", "예약 실패 · 이어하기를 눌러 주세요").apply();
+    try {
+      if (c.getSystemService(JobScheduler.class).schedule(b.build()) == JobScheduler.RESULT_SUCCESS) return;
+    } catch (RuntimeException ignored) {
+      // Keep pending rows so the user can retry from the progress sheet.
+    }
+    p.edit().putBoolean("paused", true).putString("status", "예약 실패 · 이어서 실행을 눌러 주세요").apply();
   }
 
   static void pause(Context c) {
@@ -95,17 +101,20 @@ public final class LyricJob extends JobService {
             h.getWritableDatabase()
                 .execSQL(
                     "UPDATE work SET status='cancelled',note='사용자가 취소' WHERE status='waiting'");
-            prefs(c).edit().putString("status", "대기 중인 작업 취소 · 완료한 곡은 유지됩니다").apply();
+            prefs(c).edit().remove("done").remove("total").putString("status", "대기 중인 작업 취소 · 완료한 곡은 유지됩니다").apply();
           } catch (Exception e) {
             prefs(c).edit().putString("status", "취소 실패 · 일시 정지됨").apply();
           }
         });
   }
 
+  static final AtomicInteger preparing = new AtomicInteger();
+
   static void enqueue(Context context, List<Track> tracks, int op) {
     Context c = context.getApplicationContext();
     List<Track> snapshots = new ArrayList<>();
     for (Track t : tracks) if (t != null) snapshots.add(t.copy());
+    preparing.incrementAndGet();
     work.execute(
         () -> {
           try (Journal h = new Journal(c)) {
@@ -132,11 +141,14 @@ public final class LyricJob extends JobService {
             } else if (prior == 0) prefs(c).edit().putString("status", "대상 곡이 없습니다").apply();
           } catch (Exception e) {
             prefs(c).edit().putString("status", "작업 목록 저장 실패").apply();
+          } finally {
+            preparing.decrementAndGet();
           }
         });
   }
 
   static void retry(Context context) {
+    preparing.incrementAndGet();
     Context c = context.getApplicationContext();
     work.execute(
         () -> {
@@ -146,6 +158,10 @@ public final class LyricJob extends JobService {
                 "UPDATE work SET status='waiting',attempt=0,note='재시도' WHERE status='failed'");
             if (pending(db) > 0) schedule(c);
             else prefs(c).edit().putString("status", "실패한 곡이 없습니다").apply();
+          } catch (Exception e) {
+            prefs(c).edit().putString("status", "재시도 목록을 읽지 못했습니다").apply();
+          } finally {
+            preparing.decrementAndGet();
           }
         });
   }
@@ -187,7 +203,7 @@ public final class LyricJob extends JobService {
   }
 
   static void notice(Context c, String text, int n, int total) {
-    prefs(c).edit().putString("status", text).apply();
+    prefs(c).edit().putString("status", text).putInt("done", n).putInt("total", total).apply();
     NotificationManager nm = c.getSystemService(NotificationManager.class);
     if (!nm.areNotificationsEnabled()) return;
     try {
@@ -224,6 +240,7 @@ public final class LyricJob extends JobService {
             if (!stop.get() && !prefs(this).getBoolean("paused", false))
               retry = process(getApplicationContext(), h.getWritableDatabase(), stop);
           } catch (Exception e) {
+            prefs(this).edit().putBoolean("paused", true).apply();
             notice(this, "보관함이나 저장 공간을 확인한 뒤 이어가세요", 0, 0);
           } finally {
             if (!stop.get()) jobFinished(p, retry);

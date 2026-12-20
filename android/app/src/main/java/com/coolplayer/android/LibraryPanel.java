@@ -26,16 +26,16 @@ final class LibraryPanel {
     return a.getSharedPreferences("documents", 0);
   }
 
-  void settings(LinearLayout box) {
+  void settings(LinearLayout box, LinearLayout files, LinearLayout records) {
     a.settingRow(box, "album", "폴더 자동 동기화", FolderSync.trees(a).size() + "개", this::folders);
-    a.settingRow(box, "settings", "연결 끊긴 파일 찾기", "", this::check);
-    a.settingRow(box, "queue", "M3U · M3U8 가져오기", "", () -> pick(IMPORT, "*/*", null));
-    a.settingRow(box, "settings", "백업 및 복원", "ZIP", this::archive);
-    a.settingRow(
+    a.settingRow(files, "settings", "연결 끊긴 파일 찾기", "", this::check);
+    a.settingRow(records, "queue", "M3U · M3U8 가져오기", "", () -> pick(IMPORT, "*/*", null));
+    a.settingRow(files, "settings", "백업 및 복원", "ZIP", this::archive);
+    if (LibraryStore.get(a).undo != null) a.settingRow(
         box,
         "repeat",
-        "마지막 변경 취소",
-        LibraryStore.get(a).undo == null ? "" : "가능",
+        "보관함 변경 되돌리기",
+        "",
         () -> LibraryStore.get(a).undo(a));
   }
 
@@ -133,7 +133,7 @@ final class LibraryPanel {
 
   void check() {
     Library snapshot = a.library.copy();
-    a.toast("파일 연결을 확인합니다.");
+    SheetDialog loading = SheetDialog.loading(a, "파일 연결 확인", "음악 파일을 확인하고 있습니다");
     a.io.execute(
         () -> {
           Map<String, String> broken = new LinkedHashMap<>();
@@ -152,8 +152,10 @@ final class LibraryPanel {
           }
           ui(
               () -> {
+                if (!loading.isShowing()) return;
+                loading.dismiss();
                 if (broken.isEmpty()) {
-                  a.toast("모든 파일을 열 수 있습니다.");
+                  new SheetDialog.Builder(a).setTitle("파일 확인 완료").setMessage("모든 파일을 열 수 있습니다.").show();
                   return;
                 }
                 ArrayList<String> ids = new ArrayList<>(broken.keySet());

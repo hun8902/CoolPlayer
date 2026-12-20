@@ -16,7 +16,6 @@ public final class CarAwakeRegression extends Instrumentation {
     public void start(Runnable c){changed=c;started=true;}
     public void stop(){started=false;on=false;}
     public boolean connected(){return on;}
-    public void requestPermissionIfNeeded(){}
     public void showPicker(){}
     public void permissionResult(){}
     void set(boolean value){on=value;changed.run();}

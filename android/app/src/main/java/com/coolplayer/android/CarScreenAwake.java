@@ -12,7 +12,6 @@ final class CarScreenAwake {
     void start(Runnable changed);
     void stop();
     boolean connected();
-    void requestPermissionIfNeeded();
     void showPicker();
     void permissionResult();
   }
@@ -51,9 +50,6 @@ final class CarScreenAwake {
     if (lyrics == value) return;
     lyrics = value; update();
   }
-  boolean needsBluetoothPermission() {
-    return started && resumed && lyrics && !projected();
-  }
   private boolean projected() {
     return connectionType == CarConnection.CONNECTION_TYPE_PROJECTION || connectionType == CarConnection.CONNECTION_TYPE_NATIVE;
   }
@@ -67,6 +63,5 @@ final class CarScreenAwake {
     boolean keep = started && resumed && lyrics && (projected() || bluetooth.connected());
     if (keep) activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     else activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-    if (needsBluetoothPermission()) bluetooth.requestPermissionIfNeeded();
   }
 }

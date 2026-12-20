@@ -209,6 +209,8 @@ public final class LyricManagerRegression extends Instrumentation {
       db.execSQL(sql, new Object[] {before.id, "late", LyricJob.FILL, LyricData.signature(before)});
       LyricJob.process(c, db, stop);
       check(fresh.lyricBatch.equals("batch") && LyricJob.pending(db) == 0, "stale batch skipped");
+      check(LyricJob.prefs(c).getInt("done", -1) == 1 && LyricJob.prefs(c).getInt("total", -1) == 1,
+          "progress counts survive after completion");
       db.execSQL(sql, new Object[] {fresh.id, "batch", LyricJob.UNDO, LyricData.signature(fresh)});
       LyricJob.process(c, db, stop);
       check(fresh.lyrics.isEmpty() && fresh.lyricUri.equals(before.lyricUri), "batch restore link");

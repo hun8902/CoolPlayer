@@ -23,10 +23,8 @@ final class AudioPanel {
     return live == null ? null : live.tools;
   }
 
-  void settings(LinearLayout group) {
+  void settings(LinearLayout group, LinearLayout records) {
     SharedPreferences s = prefs();
-    a.settingRow(
-        group, "eq", "이퀄라이저", baseName(), this::equalizer);
     a.settingRow(
         group,
         "settings",
@@ -39,8 +37,8 @@ final class AudioPanel {
         s.getBoolean("skipSilence", false),
         v -> s.edit().putBoolean("skipSilence", v).apply());
     a.settingRow(group, "repeat", "A–B 구간 반복", "", this::loop);
-    a.settingRow(group, "queue", "스마트 재생목록", "", this::mixes);
-    a.settingRow(group, "settings", "청취 통계", "", () -> report(8));
+    a.settingRow(records, "queue", "스마트 재생목록", "", this::mixes);
+    a.settingRow(records, "settings", "청취 통계", "", () -> report(8));
   }
 
   void loop() {

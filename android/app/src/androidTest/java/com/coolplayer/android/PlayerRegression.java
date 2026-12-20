@@ -85,7 +85,13 @@ public final class PlayerRegression extends Instrumentation {
                 && a.tr("재생 도구").contentEquals(tools.getChildAt(1).getContentDescription())
                 && a.tr("재생 대기열").contentEquals(tools.getChildAt(2).getContentDescription()),
                 "lyrics, more and queue order");
-            Set<String> actions = a.playerActions().entries.keySet();
+            MainActivity.Actions menu = a.playerActions();
+            Set<String> actions = menu.entries.keySet();
+            check(menu.icons.keySet().containsAll(actions), "player menu icons");
+            for (String group : new HashSet<>(menu.sections.values()))
+              check(Collections.frequency(menu.sections.values(), group) <= 4, "compact group " + group);
+            check(a.tr("더보기").contentEquals(((android.widget.TextView) tools.getChildAt(1)).getText()),
+                "visible more label");
             check(actions.containsAll(Arrays.asList("가사 직접 검색", "가사 편집", "이퀄라이저",
                 "A–B 구간 반복", "재생목록에 추가", "곡 정보", "보관함 가사 관리")), "direct player actions");
             ToolDirectory directory = new ToolDirectory(a.studio);
@@ -94,7 +100,11 @@ public final class PlayerRegression extends Instrumentation {
             check(directory.items.stream().anyMatch(item -> item.matches("싱크"))
                 && directory.items.stream().anyMatch(item -> item.matches("백업")), "find features");
             check(!SheetDialog.menuIcon("재생목록").equals(SheetDialog.menuIcon("대기열")), "playlist icon");
-            a.openFullLyrics();
+            android.view.ViewGroup top = (android.view.ViewGroup) a.root.getChildAt(0);
+            View full = top.getChildAt(top.getChildCount()-1);
+            check(full instanceof android.widget.TextView &&
+                a.tr("전체 가사 보기").contentEquals(((android.widget.TextView) full).getText()), "full lyrics label");
+            full.performClick();
             check(a.fullLyrics && a.lyricsPanel != null, "standalone full lyrics");
             a.navigateBack();
             check(a.now && !a.fullLyrics && !a.showPhoneLyrics, "full lyrics to album");
@@ -171,6 +181,17 @@ public final class PlayerRegression extends Instrumentation {
             a.now = false;
             a.render();
             check(a.mini != null, "mini controls");
+            SharedPreferences jobs = LyricJob.prefs(a);
+            boolean original = jobs.getBoolean("showProgress", false);
+            try {
+              jobs.edit().putBoolean("showProgress", false).apply();
+              View banner = a.root.getChildAt(1);
+              check(banner.getVisibility() == View.GONE, "no progress before work");
+              jobs.edit().putBoolean("showProgress", true).apply();
+              check(banner.isShown() && banner.isClickable(), "show progress without reopening library");
+            } finally {
+              jobs.edit().putBoolean("showProgress", original).apply();
+            }
             a.player.clearMediaItems();
             a.toggle();
           });

@@ -40,7 +40,12 @@ final class LyricsSearch {
     panel.addView(modes);
     TextView status = host.text(host.tr("곡명 또는 가수 이름으로 검색하세요"), 12, host.muted);
     status.setPadding(host.dp(4), host.dp(12), host.dp(4), host.dp(12));
+    status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
     panel.addView(status);
+    ProgressBar loading = new ProgressBar(host, null, android.R.attr.progressBarStyleHorizontal);
+    loading.setIndeterminate(true);
+    loading.setVisibility(View.INVISIBLE);
+    panel.addView(loading, new LinearLayout.LayoutParams(-1, host.dp(6)));
     ListView results = new ListView(host);
     ArrayList<Lyrics.Result> items = new ArrayList<>();
     BaseAdapter a =
@@ -113,6 +118,7 @@ final class LyricsSearch {
         () -> {
           if (busy[0]) return;
           busy[0] = true;
+          loading.setVisibility(View.VISIBLE);
           int gen = generation[0], p = page[0];
           String q = terms[0], ar = terms[1];
           status.setText(host.tr("검색 중…"));
@@ -126,6 +132,7 @@ final class LyricsSearch {
                     () -> {
                       if (host.destroyed || !dialog.isShowing() || gen != generation[0]) return;
                       busy[0] = false;
+                      loading.setVisibility(View.INVISIBLE);
                       HashSet<String> ids = new HashSet<>();
                       for (Lyrics.Result r : items) ids.add(r.source + ":" + r.id);
                       for (Lyrics.Result r : found.results)
@@ -163,6 +170,7 @@ final class LyricsSearch {
               artist.clearFocus();
               generation[0]++;
               busy[0] = false;
+              loading.setVisibility(View.INVISIBLE);
               page[0] = 0;
               hasMore[0] = false;
               more.setVisibility(View.GONE);
@@ -263,6 +271,7 @@ final class LyricsSearch {
           Lyrics.Result selected = items.get(position);
           int gen = ++generation[0];
           busy[0] = true;
+          loading.setVisibility(View.VISIBLE);
           status.setText(host.tr("가사를 불러오는 중…"));
           host.searchIo.execute(
               () -> {
@@ -272,6 +281,7 @@ final class LyricsSearch {
                       () -> {
                         if (host.destroyed || !dialog.isShowing() || gen != generation[0]) return;
                         busy[0] = false;
+                        loading.setVisibility(View.INVISIBLE);
                         status.setText(
                             String.format(Locale.ROOT, "%d%s", items.size(), host.tr("개 결과")));
                         host.lyricTools.compare(before, selected, dialog::dismiss);
@@ -281,6 +291,7 @@ final class LyricsSearch {
                       () -> {
                         if (!dialog.isShowing() || gen != generation[0]) return;
                         busy[0] = false;
+                        loading.setVisibility(View.INVISIBLE);
                         status.setText(host.tr("다른 검색 결과를 선택해 주세요"));
                       });
                 }

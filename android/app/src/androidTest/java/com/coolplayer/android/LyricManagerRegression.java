@@ -1,0 +1,226 @@
+package com.coolplayer.android;
+
+import android.app.Instrumentation;
+import android.content.Context;
+import android.database.sqlite.*;
+import android.os.Bundle;
+import com.coolplayer.android.Library.Track;
+import com.coolplayer.android.Lyrics.Result;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.TimeUnit;
+import org.json.*;
+
+public final class LyricManagerRegression extends Instrumentation {
+  int n;
+
+  @Override
+  public void onCreate(Bundle b) {
+    super.onCreate(b);
+    start();
+  }
+
+  void check(boolean ok, String what) {
+    if (!ok) throw new AssertionError(what);
+    n++;
+  }
+
+  Track song(String title, String artist, long duration) {
+    Track t = new Track();
+    t.id = UUID.randomUUID().toString();
+    t.title = title;
+    t.artist = artist;
+    t.album = "Album";
+    t.uri = "file:///unavailable";
+    t.duration = duration;
+    return t;
+  }
+
+  static final String JP = "[00:01.00]これはテスト用に作成したサンプルです。\n[00:05.00]二番目のテスト用サンプルです。";
+  static final String KO = "[00:01.00]첫 번째 단위 검사를 위한 가상의 문장입니다\n[00:05.00]두 번째 단위 검사를 위한 문장입니다.";
+
+  void tests() throws Exception {
+    Track show = song("밤을 달리다", "요아소비", 249000);
+    show.album = "夜に駆ける - From THE FIRST TAKE";
+    check(LyricData.query(show).title.equals(show.album), "version from album");
+    check(!LyricsAuto.sameTitle(show.album, "夜に駆ける", "YOASOBI"), "edition guard");
+    check(LyricsAuto.sameTitle("세븐틴", "セブンティーン", "YOASOBI"), "transcription");
+    check(LyricsAuto.sameTitle("마지막 장면 (feat. 이성경)", "LAST SCENE", "싸이 (PSY)"), "featured title");
+    check(!LyricsAuto.sameTitle("첫 곡 (OST)", "다른 곡 (OST)", "Artist"), "common suffix");
+    check(
+        LyricsAuto.usable(JP, song("ENEMY", "TWICE (트와이스)", 162000)),
+        "Japanese lyrics for bilingual name");
+    check(LyricsAuto.usable(JP, song("레몬", "요네즈 켄시", 240000)), "translated title script");
+    check(
+        LyricsAuto.usable(
+            "This is a test for the English version of a song with Japanese artist metadata.",
+            song("Test (English version)", "YOASOBI", 120000)),
+        "English edition");
+    check(LyricsAuto.sameTitle("Drowning", "Drowning (Drowning)", "WOODZ"), "duplicate title");
+    Track file = LyricData.query(song("01. Artist - Blue-Green", "알 수 없는 아티스트", 122000));
+    check(file.title.equals("Blue-Green") && file.artist.equals("Artist"), "filename parts");
+    check(LyricData.near("RIS OUT", "IRIS OUT") && !LyricData.near("봄", "밤"), "edit distance");
+    check(LyricData.inspect("hello", 3000).type.equals(LyricData.PLAIN), "plain");
+    check(LyricData.inspect("[99:59.00]", 150000).type.equals(LyricData.BAD), "out of bounds");
+    check(
+        LyricData.inspect("[00:05]one\n[00:03]two", 9000).type.equals(LyricData.BAD),
+        "out of order");
+    check(LyricData.inspect("[00:05]one\n[00:05]two", 9000).type.equals(LyricData.BAD), "repeated");
+    check(LyricData.inspect("[00:05]one\nsecond", 9000).type.equals(LyricData.PART), "partial");
+    check(
+        Lyrics.parse("[00:05]one\nsecond", true).get(0).text.contains("\nsecond"),
+        "keep translation");
+    check(LyricData.inspect(JP, 180000).valid(), "synced");
+    Result r = Result.of("LRCLIB", "4123", "Title", "Singer", "Album", 160, JP);
+    check(
+        Lyrics.included(r, "Title", "")
+            && !Lyrics.included(r, "Singer", "")
+            && !Lyrics.included(r, "Album", ""),
+        "title only");
+    check(!Lyrics.included(r, "", "Title") && Lyrics.included(r, "", "Singer"), "artist only");
+    Track t = song("Title", "Singer", 160000);
+    LyricFiles.assign(t, r, true, "", "");
+    LyricData.flag(t, "lock", true);
+    Track restored = Track.from(t.json());
+    check(
+        t.same(restored)
+            && LyricData.protectedSong(restored)
+            && restored.lyricSource.equals("LRCLIB:4123"),
+        "manual protection + persistent binding");
+    LyricData.reject(t, LyricData.key(JP));
+    check(!LyricsAuto.usable(JP, t), "rejection");
+    Track old = song("Old", "Singer", 160000);
+    old.lyrics = KO;
+    Track next = old.copy();
+    next.lyrics = "edited";
+    check(!LyricData.same(old, next), "concurrent edit");
+    Track test = song("Sample", "Singer", 160000);
+    test.alias = "Other";
+    check(LyricsAuto.artistMatches(test, "Other"), "artist alias");
+    String string = "fLaC ISRC=USABC2300123";
+    check(
+        RecordingLookup.recording(string.getBytes(StandardCharsets.UTF_8), string.length())
+            .equals("USABC2300123"),
+        "ISRC");
+    LyricTiming timing = new LyricTiming(180000);
+    timing.index = 3600;
+    Arrays.fill(timing.power, 45);
+    String lrc = timing.align("one\ntwo\nthree");
+    check(Lyrics.parse(lrc).size() == 3 && LyricData.inspect(lrc, 180000).valid(), "draft timing");
+    Track typo = song("RIS OUT", "米津玄師", 152000);
+    String found =
+        LyricsAuto.remote(
+            typo,
+            url -> {
+              JSONObject j =
+                  new JSONObject()
+                      .put("artistName", "米津玄師")
+                      .put("id", 123)
+                      .put("duration", 152)
+                      .put("trackName", "IRIS OUT")
+                      .put("syncedLyrics", JP);
+              if (url.contains("/api/get/")) return j.toString();
+              if (url.contains("/search?"))
+                return url.contains("IRIS") ? new JSONArray().put(j).toString() : "[]";
+              return "";
+            });
+    check(typo.match.review && found.equals(JP), "typo never silently applies");
+    String ranked =
+        LyricsAuto.remote(
+            test,
+            url -> {
+              JSONObject j =
+                  new JSONObject()
+                      .put("artistName", "Singer")
+                      .put("id", 123)
+                      .put("duration", 160)
+                      .put("trackName", "Sample")
+                      .put(
+                          "plainLyrics",
+                          "This is sample plain text, which should not suppress a timed source.");
+              if (url.contains("/api/get/")) return j.toString();
+              if (url.contains("/api/v2/search?")) return new JSONArray().put(j).toString();
+              if (url.contains("search/track"))
+                return "<tr trackId=\"555\"><span track_title=\"Sample\""
+                    + " artist_disp_nm=\"Singer\"></span></tr>";
+              if (url.contains("/track/555")) return "재생 시간</th><td>2:40</td>";
+              if (url.contains("/lyrics/T/555"))
+                return new JSONObject().put("lyrics", KO).toString();
+              return "";
+            });
+    check(ranked.equals(KO) && test.match.source.equals("Bugs"), "second provider upgrades plain");
+    Context c = getTargetContext();
+    Library lib = LibraryStore.get(c).editing();
+    java.io.File sidecar = java.io.File.createTempFile("lyrics", ".lrc", c.getCacheDir());
+    java.nio.file.Files.write(sidecar.toPath(), JP.getBytes(StandardCharsets.UTF_8));
+    Track fresh = song("Journal", "Test", 180000);
+    fresh.lyricUri = android.net.Uri.fromFile(sidecar).toString();
+    fresh.uri = "file:///" + fresh.id;
+    runOnMainSync(
+        () -> {
+          lib.append(fresh);
+          lib.save();
+        });
+    LibraryStore.writer.submit(() -> {}).get(30, TimeUnit.SECONDS);
+    Track before = fresh.copy();
+    Track after = before.copy();
+    LyricFiles.assign(after, r, false, "qa", "");
+    check(LyricFiles.commit(c, before, after, 0, 0, () -> false), "journal apply");
+    check(!LyricFiles.commit(c, before, after, 0, 0, () -> false), "outdated write blocked");
+    check(
+        LyricFiles.undoBatch(c, after, "qa", () -> false) && fresh.lyrics.isEmpty(),
+        "batch rollback");
+    LyricFiles.stage(c, before, r);
+    check(LyricFiles.candidate(c, before).text.equals(JP), "review saved");
+    LyricTools.Audit audit = new LyricTools.Audit();
+    audit.scan(Arrays.asList(old, next, before, restored));
+    check(
+        audit.missing.size() == 1 && audit.upgrade.size() == 1 && audit.groups.containsKey("잠금"),
+        "audit groups");
+    try (SQLiteDatabase db = SQLiteDatabase.create(null);
+        LyricJob.Journal schema = new LyricJob.Journal(c)) {
+      schema.onCreate(db);
+      String sql =
+          "INSERT OR REPLACE INTO work(id,run,op,sig,status,note) VALUES"
+              + " (?,?,?,?,'waiting','test')";
+      db.execSQL(
+          sql, new Object[] {before.id, "batch", LyricJob.FILL, LyricData.signature(before)});
+      java.util.concurrent.atomic.AtomicBoolean stop =
+          new java.util.concurrent.atomic.AtomicBoolean(true);
+      LyricJob.process(c, db, stop);
+      check(LyricJob.pending(db) == 1 && fresh.lyrics.isEmpty(), "interrupted queue preserved");
+      stop.set(false);
+      LyricJob.process(c, db, stop);
+      check(
+          LyricJob.pending(db) == 0 && fresh.lyrics.equals(JP) && fresh.lyricBatch.equals("batch"),
+          "resume with local timed file");
+      db.execSQL(sql, new Object[] {before.id, "late", LyricJob.FILL, LyricData.signature(before)});
+      LyricJob.process(c, db, stop);
+      check(fresh.lyricBatch.equals("batch") && LyricJob.pending(db) == 0, "stale batch skipped");
+      db.execSQL(sql, new Object[] {fresh.id, "batch", LyricJob.UNDO, LyricData.signature(fresh)});
+      LyricJob.process(c, db, stop);
+      check(fresh.lyrics.isEmpty() && fresh.lyricUri.equals(before.lyricUri), "batch restore link");
+    } finally {
+      sidecar.delete();
+    }
+    runOnMainSync(
+        () -> {
+          lib.tracks.remove(fresh);
+          lib.save();
+        });
+    LibraryStore.writer.submit(() -> {}).get(30, TimeUnit.SECONDS);
+  }
+
+  @Override
+  public void onStart() {
+    Bundle report = new Bundle();
+    try {
+      tests();
+      report.putString("stream", "PASS " + n + " lyrics manager checks\n");
+      finish(-1, report);
+    } catch (Throwable e) {
+      report.putString("stream", "FAIL " + n + " " + android.util.Log.getStackTraceString(e));
+      finish(0, report);
+    }
+  }
+}

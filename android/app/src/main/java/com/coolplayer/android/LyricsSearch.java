@@ -14,16 +14,18 @@ final class LyricsSearch {
   }
 
   void show(Library.Track t) {
+    Library.Track before = t.copy();
+    Library.Track query = LyricData.query(t);
     LinearLayout panel = host.column();
     panel.setPadding(0, 0, 0, 0);
     EditText title = new EditText(host);
     title.setHint(host.tr("곡명"));
     title.setSingleLine();
-    title.setText(t.lyricSearchTitle.isEmpty() ? t.title : t.lyricSearchTitle);
+    title.setText(query.title);
     EditText artist = new EditText(host);
     artist.setHint(host.tr("가수 이름"));
     artist.setSingleLine();
-    artist.setText(t.artist.equals("알 수 없는 아티스트") ? "" : t.artist);
+    artist.setText(query.artist.equals("알 수 없는 아티스트") ? "" : query.artist);
     LinearLayout fields = host.row();
     fields.setBackground(host.shape(host.card, 24));
     fields.setPadding(host.dp(4), 0, host.dp(4), 0);
@@ -33,7 +35,9 @@ final class LyricsSearch {
     LinearLayout filters = host.row();
     filters.addView(artist, new LinearLayout.LayoutParams(0, host.dp(40), 1));
     panel.addView(filters);
-    final boolean[] artistFilter = {false};
+    final int[] mode = {0};
+    LinearLayout modes = host.row();
+    panel.addView(modes);
     TextView status = host.text(host.tr("곡명 또는 가수 이름으로 검색하세요"), 12, host.muted);
     status.setPadding(host.dp(4), host.dp(12), host.dp(4), host.dp(12));
     panel.addView(status);
@@ -74,6 +78,17 @@ final class LyricsSearch {
               album.setPadding(0, host.dp(4), 0, 0);
               entry.addView(album);
             }
+            String delta =
+                result.seconds > 0 && t.duration > 0
+                    ? String.format(Locale.ROOT, " · %+.1f초", result.seconds - t.duration / 1000.0)
+                    : "";
+            entry.addView(
+                host.text(
+                    result.detail()
+                        + delta
+                        + (LyricData.rejected(before, result.key()) ? " · 제외됨" : ""),
+                    12,
+                    host.muted));
             return entry;
           }
         };
@@ -153,9 +168,10 @@ final class LyricsSearch {
               more.setVisibility(View.GONE);
               items.clear();
               a.notifyDataSetChanged();
-              terms[0] = artistFilter[0] ? "" : title.getText().toString().trim();
-              terms[1] = artist.getText().toString().trim();
+              terms[0] = mode[0] == 2 ? "" : title.getText().toString().trim();
+              terms[1] = mode[0] == 1 ? "" : artist.getText().toString().trim();
               if ((terms[0] + terms[1]).trim().isEmpty()) {
+                (mode[0] == 2 ? artist : title).requestFocus();
                 status.setText(host.tr("곡명 또는 가수 이름을 입력하세요"));
                 return;
               }
@@ -183,24 +199,34 @@ final class LyricsSearch {
         });
     fields.addView(clearQuery, new LinearLayout.LayoutParams(host.dp(48), host.dp(48)));
     fields.addView(search, new LinearLayout.LayoutParams(host.dp(48), host.dp(48)));
-    TextView artistOnly = host.text(host.tr("가수로만 검색"), 12, host.muted);
-    artistOnly.setGravity(Gravity.CENTER);
-    artistOnly.setPadding(host.dp(12), 0, host.dp(12), 0);
-    artistOnly.setBackground(host.shape(host.card, 20));
-    artistOnly.setFocusable(true);
-    artistOnly.setOnClickListener(
-        v -> {
-          artistFilter[0] = !artistFilter[0];
-          artistOnly.setSelected(artistFilter[0]);
-          artistOnly.setTextColor(artistFilter[0] ? host.accent : host.muted);
-          artistOnly.setText(
-              String.format(
-                  java.util.Locale.ROOT, "%s%s", artistFilter[0] ? "✓ " : "", host.tr("가수로만 검색")));
-          title.setEnabled(!artistFilter[0]);
-          title.setAlpha(artistFilter[0] ? .45f : 1);
-          search.performClick();
-        });
-    filters.addView(artistOnly, new LinearLayout.LayoutParams(-2, host.dp(48)));
+    String[] choices = {"곡명 + 가수", "곡명만", "가수만"};
+    TextView[] tabs = new TextView[3];
+    for (int i = 0; i < 3; i++) {
+      final int index = i;
+      TextView tab =
+          tabs[i] = host.text(host.tr(choices[i]), 13, i == 0 ? host.accent : host.muted);
+      tab.setContentDescription(host.tr(new String[] {"곡명과 가수로 검색", "곡명으로만 검색", "가수로만 검색"}[i]));
+      tab.setGravity(Gravity.CENTER);
+      tab.setFocusable(true);
+      tab.setSelected(i == 0);
+      tab.setBackground(host.shape(i == 0 ? host.card : Color.TRANSPARENT, 18));
+      tab.setOnClickListener(
+          v -> {
+            mode[0] = index;
+            for (int j = 0; j < tabs.length; j++) {
+              tabs[j].setSelected(index == j);
+              tabs[j].setBackground(host.shape(index == j ? host.card : Color.TRANSPARENT, 18));
+              tabs[j].setTextColor(index == j ? host.accent : host.muted);
+            }
+            title.setEnabled(index != 2);
+            title.setAlpha(index == 2 ? .45f : 1);
+            clearQuery.setEnabled(index != 2);
+            artist.setEnabled(index != 1);
+            artist.setAlpha(index == 1 ? .45f : 1);
+            search.performClick();
+          });
+      modes.addView(tab, new LinearLayout.LayoutParams(0, host.dp(46), 1));
+    }
     title.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
     title.setOnEditorActionListener(
         (view, action, event) -> {
@@ -235,36 +261,28 @@ final class LyricsSearch {
     results.setOnItemClickListener(
         (p, v, position, id) -> {
           Lyrics.Result selected = items.get(position);
+          int gen = ++generation[0];
+          busy[0] = true;
           status.setText(host.tr("가사를 불러오는 중…"));
           host.searchIo.execute(
               () -> {
                 try {
-                  String raw = Lyrics.resolve(selected);
+                  selected.text = Lyrics.resolve(selected);
                   host.runOnUiThread(
                       () -> {
-                        if (host.destroyed || !dialog.isShowing()) return;
-                        TextView preview = host.text(raw, 15, host.ink);
-                        preview.setPadding(host.dp(16), host.dp(8), host.dp(16), host.dp(8));
-                        ScrollView scroll = new ScrollView(host);
-                        scroll.addView(preview);
-                        new SheetDialog.Builder(host)
-                            .setTitle(selected.title + " · " + selected.artist)
-                            .setView(scroll)
-                            .setPositiveButton(
-                                "이 가사 사용",
-                                (dd, ww) -> {
-                                  host.applyLyrics(t, raw);
-                                  dialog.dismiss();
-                                })
-                            .setNegativeButton("취소", null)
-                            .show();
+                        if (host.destroyed || !dialog.isShowing() || gen != generation[0]) return;
+                        busy[0] = false;
                         status.setText(
-                            String.format(
-                                java.util.Locale.ROOT, "%d%s", items.size(), host.tr("개 결과")));
+                            String.format(Locale.ROOT, "%d%s", items.size(), host.tr("개 결과")));
+                        host.lyricTools.compare(before, selected, dialog::dismiss);
                       });
                 } catch (Exception e) {
-                  host.toast("이 결과의 가사를 불러오지 못했습니다");
-                  host.runOnUiThread(() -> status.setText(host.tr("다른 검색 결과를 선택해 주세요")));
+                  host.runOnUiThread(
+                      () -> {
+                        if (!dialog.isShowing() || gen != generation[0]) return;
+                        busy[0] = false;
+                        status.setText(host.tr("다른 검색 결과를 선택해 주세요"));
+                      });
                 }
               });
         });

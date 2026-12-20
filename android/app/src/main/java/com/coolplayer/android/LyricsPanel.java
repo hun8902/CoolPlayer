@@ -63,6 +63,8 @@ final class LyricsPanel {
       return;
     }
     if (lines.isEmpty()) {
+      lyricContent.addView(host.button("시간 가사 찾기", () -> host.autoLyrics(t)));
+      host.space(lyricContent, 12);
       TextView plain = host.text(t.lyrics, host.lyricFontSize(), host.ink);
       plain.setLineSpacing(host.dp(8), 1.1f);
       lyricContent.addView(plain);
@@ -70,10 +72,13 @@ final class LyricsPanel {
       return;
     }
 
+    lines = Lyrics.parse(t.lyrics, true);
+    boolean times = LyricFiles.settings(host).getBoolean("lyricTimes", false);
     for (Lyrics.Line line : lines) {
       TextView v =
           host.text(
-              line.text.trim().isEmpty() ? "♪" : line.text,
+              (times ? Library.time(line.time) + "   " : "")
+                  + (line.text.trim().isEmpty() ? "♪" : line.text),
               host.fullLyrics ? Math.max(24, host.lyricFontSize()) : host.lyricFontSize(),
               host.muted);
       v.setTypeface(null, Typeface.BOLD);

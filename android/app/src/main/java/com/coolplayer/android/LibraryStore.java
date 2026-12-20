@@ -363,6 +363,7 @@ final class LibraryStore {
         live.art = t.art;
         live.lyrics = t.lyrics;
         live.lyricUri = t.lyricUri;
+        LyricData.copyInfo(t, live);
       }
       if (live == null) {
         now.append(t.copy());

@@ -141,6 +141,7 @@ public final class FolderSync extends JobService {
   }
 
   static final class Scan {
+    final ArrayList<Library.Track> lyricNew=new ArrayList<>();
     final Context c;
     final AtomicBoolean stop;
     final Set<String> failed = new HashSet<>(),
@@ -266,6 +267,7 @@ public final class FolderSync extends JobService {
         }
         if (t == null) {
           lib.append(n);
+          lyricNew.add(n);
           added++;
           continue;
         }
@@ -302,6 +304,7 @@ public final class FolderSync extends JobService {
       lib.save(
           null,
           ok -> {
+            if(ok) LyricJob.auto(c,lyricNew);
             if (ok) reload(c, changed);
             finish(ok ? report : "저장 실패", done);
           });
@@ -375,12 +378,12 @@ public final class FolderSync extends JobService {
           if ((t.editedFields & 32) == 0) t.disc = fresh.disc;
           t.invalidate();
         }
-        if (!fresh.lyrics.isEmpty()
+        if (!LyricData.locked(t) && !fresh.lyrics.isEmpty()
             && (t.lyrics.isEmpty() || signature(t.lyrics).equals(t.syncLyrics))) {
           t.syncLyrics = fresh.syncLyrics;
           t.lyrics = fresh.lyrics;
           t.lyricUri = fresh.lyricUri;
-        } else if (!fresh.lyricUri.isEmpty() && fresh.lyrics.equals(t.lyrics))
+        } else if (!LyricData.locked(t) && !fresh.lyricUri.isEmpty() && fresh.lyrics.equals(t.lyrics))
           t.lyricUri = fresh.lyricUri;
       }
     }

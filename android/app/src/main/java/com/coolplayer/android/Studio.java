@@ -127,7 +127,7 @@ final class Studio {
         parts(
             "보관함 탐색|여러 곡 선택 · 현재 화면|재생목록 관리|현재 대기열 저장|북마크|재생 · 기록 설정|자동 백업|사운드 스튜디오|스마트 셔플|목록 일괄"
                 + " 추출|화면 꾸미기|Mac 파일 교환|네트워크 음악|Mac 무선 연결|스마트 목록 · 라디오 · 리포트|워치 · 투표 · 목록 이전|비공개"
-                + " 보관함|음악 알람 · Tasker|허밍 검색"),
+                + " 보관함|음악 알람 · Tasker|허밍 검색|전체 가사 관리"),
         i -> {
           switch (i) {
             case 0:
@@ -151,6 +151,7 @@ final class Studio {
             case 7:
               new SoundLab(this).show();
               break;
+            case 19:a.lyricTools.home();break;
             case 18:
               menu(
                   "허밍 검색",
@@ -566,7 +567,7 @@ final class Studio {
                   t ->
                       switch (i) {
                         case 10 -> !t.favorite;
-                        case 11 -> !t.lyrics.isEmpty() || !t.lyricUri.isEmpty();
+                        case 11 -> !LyricData.missing(t);
                         case 12 -> !t.art.isEmpty();
                         default -> !t.missing;
                       });
@@ -679,8 +680,9 @@ final class Studio {
                   picks.size() + "곡",
                   parts(
                       "재생|새 목록 저장|목록 추가|목록에서 이 곡들 모두 제거|즐겨찾기|즐겨찾기 해제|태그 추가|공통 메타데이터 변경|곡별 버전 중복 없이"
-                          + " 목록 저장"),
+                          + " 목록 저장|선택 곡 가사 관리"),
                   j -> {
+                    if(j==9){a.lyricTools.audit("선택 곡",picks);return;}
                     if (j == 7) {
                       form(
                           "빈 칸은 유지",

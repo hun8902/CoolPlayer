@@ -17,6 +17,13 @@ final class LyricsCatalog {
     {"Dori", "떨림", "Heart Flutter"},
     {"헤이즈 (Heize)", "멈춰줘", "Hold Me Back"},
     {"헤이즈 (Heize)", "모든 걸 가르쳐준 사람이니까", "It was all you"},
+    {"YOASOBI", "밤을 달리다", "夜に駆ける"},
+    {"YOASOBI", "밤을 달리다", "Yoru ni Kakeru"},
+    {"YOASOBI", "세븐틴", "セブンティーン"},
+    {"YOASOBI", "세븐틴", "Seventeen"},
+    {"Kenshi Yonezu", "레몬", "Lemon"},
+    {"Kenshi Yonezu", "아이리스 아웃", "IRIS OUT"},
+    {"싸이", "마지막 장면", "Last Scene"},
     {"YOASOBI", "모험", "アドベンチャー"},
     {"YOASOBI", "무대에 서서", "舞台に立って"},
     {"헤이즈 (Heize)", "미래일기", "Broken diary"},
@@ -40,6 +47,7 @@ final class LyricsCatalog {
   // Stable public recording IDs for providers whose search endpoint can be unavailable.
   // These hints are used only when title, artist and recording duration match.
   static final String[][] BUGS = {
+    {"벤", "있을 때 잘할걸", "2775600", "234"},
     {"린", "내 마음은 빛을 닮아", "6221221", "171"},
     {"Sondia", "사랑이 될까요 (Possible Love)", "33277522", "231.613"}
   };

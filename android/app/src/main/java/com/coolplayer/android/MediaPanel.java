@@ -476,7 +476,8 @@ final class MediaPanel {
     new SheetDialog.Builder(a)
         .setTitle("앨범아트 · 가사 자동 매칭")
         .setMessage(
-            "빈 항목만 찾습니다. 검색 시 곡명과 가수 정보를 iTunes 및 기존 가사 검색 서비스에 전송합니다. 일치하는 표지가 없으면 영상 프레임을 사용합니다.")
+            "빈 항목만 찾습니다. 표지를 먼저 찾고 가사는 별도로 처리합니다. 곡명·가수·앨범·녹음 ID로 iTunes 및 가사 서비스를 조회합니다. 일치하는 표지가"
+                + " 없으면 영상 프레임을 사용합니다.")
         .setItems(
             options,
             (d, w) -> {
@@ -561,10 +562,10 @@ final class MediaPanel {
     dialog.setOnDismissListener(d -> stop.set(true));
     dialog.show();
     ArrayList<Library.Track> snapshots = new ArrayList<>();
-    for (Library.Track t : items) snapshots.add(t.copy());
+    for (Library.Track t : items) if (t.art.isEmpty()) snapshots.add(t.copy());
     a.batchIo.execute(
         () -> {
-          int n = 0, covers = 0, lyrics = 0;
+          int n = 0, covers = 0;
           for (Library.Track t : snapshots) {
             if (stop.get() || a.destroyed) return;
             int count = ++n;
@@ -577,19 +578,14 @@ final class MediaPanel {
                             count,
                             snapshots.size(),
                             t.title)));
-            String art = "", words = "";
+            String art = "";
             if (t.art.isEmpty())
               try {
                 byte[] data = mode == 3 ? (t.video ? frame(a, t) : null) : cover(a, t);
                 if (data != null) art = a.writeArt(t, data);
               } catch (Exception ignored) {
               }
-            if (mode == 0 && !stop.get() && t.lyrics.trim().isEmpty())
-              try {
-                words = Lyrics.automatic(a, t);
-              } catch (Exception ignored) {
-              }
-            String foundArt = art, foundLyrics = words;
+            String foundArt = art;
             CountDownLatch done = new CountDownLatch(1);
             boolean[] applied = {false, false};
             a.runOnUiThread(
@@ -608,13 +604,7 @@ final class MediaPanel {
                     live.art = foundArt;
                     applied[0] = true;
                   } else if (!foundArt.isEmpty()) new File(foundArt).delete();
-                  if (live.lyrics.trim().isEmpty()
-                      && foundLyrics != null
-                      && !foundLyrics.trim().isEmpty()) {
-                    live.lyrics = foundLyrics;
-                    applied[1] = true;
-                  }
-                  if (!applied[0] && !applied[1]) {
+                  if (!applied[0]) {
                     done.countDown();
                     return;
                   }
@@ -634,19 +624,28 @@ final class MediaPanel {
             try {
               done.await();
               if (applied[0]) covers++;
-              if (applied[1]) lyrics++;
               if (n < items.size()) Thread.sleep(1100);
             } catch (InterruptedException e) {
               return;
             }
           }
-          String summary = "표지 " + covers + "개 · 가사 " + lyrics + "개 저장";
+          String summary = "표지 " + covers + "개 저장";
           a.runOnUiThread(
               () -> {
                 if (!a.destroyed && !stop.get()) {
                   dialog.dismiss();
                   a.render();
                   a.toast(summary);
+                  if (mode == 0) {
+                    List<Library.Track> lyrics = new ArrayList<>();
+                    for (Library.Track song : items)
+                      if (LyricData.missing(song) && !LyricData.protectedSong(song))
+                        lyrics.add(song);
+                    if (!lyrics.isEmpty()) {
+                      LyricJob.enqueue(a, lyrics, LyricJob.FILL);
+                      a.lyricTools.progress();
+                    }
+                  }
                 }
               });
         });

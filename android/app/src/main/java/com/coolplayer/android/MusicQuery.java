@@ -52,7 +52,7 @@ final class MusicQuery {
             return release >= year && release <= end;
           });
     }
-    if (q.contains("가사없") || q.contains("가사가없")) add("가사 없음", (t, r) -> t.lyrics.trim().isEmpty());
+    if (q.contains("가사없") || q.contains("가사가없")) add("가사 없음", (t, r) -> LyricData.missing(t));
     else if (q.contains("가사")) add("가사 있음", (t, r) -> !t.lyrics.trim().isEmpty());
     if (q.contains("즐겨찾기") || q.contains("좋아요")) add("즐겨찾기", (t, r) -> t.favorite);
     int stars = number(q, "별점([1-5])");

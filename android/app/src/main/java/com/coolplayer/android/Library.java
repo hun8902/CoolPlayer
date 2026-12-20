@@ -52,6 +52,12 @@ final class Library {
           && format.equals(t.format)
           && lyrics.equals(t.lyrics)
           && lyricUri.equals(t.lyricUri)
+          && lyricArtist.equals(t.lyricArtist)
+          && lyricSource.equals(t.lyricSource)
+          && lyricRejected.equals(t.lyricRejected)
+          && lyricRecording.equals(t.lyricRecording)
+          && lyricState.equals(t.lyricState)
+          && lyricBatch.equals(t.lyricBatch)
           && lyricSearchTitle.equals(t.lyricSearchTitle)
           && video == t.video
           && startMs == t.startMs
@@ -65,7 +71,14 @@ final class Library {
 
     String id, uri, title, artist, album, art = "", format = "", lyrics = "";
     String lyricUri = "";
+    String lyricArtist = "";
+    String lyricSource = "";
+    String lyricRejected = "";
+    String lyricRecording = "";
+    String lyricState = "";
+    String lyricBatch = "";
     String lyricSearchTitle = "";
+    transient Lyrics.Result match;
     long duration, startMs, endMs;
     boolean video;
     String tags = "", note = "", alias = "", group = "";
@@ -134,6 +147,12 @@ final class Library {
       j.put("favorite", favorite).put("editedFields", editedFields);
       j.put("lyrics", lyrics);
       j.put("lyricUri", lyricUri);
+      j.put("lyricArtist", lyricArtist);
+      j.put("lyricSource", lyricSource);
+      j.put("lyricRejected", lyricRejected);
+      j.put("lyricRecording", lyricRecording);
+      j.put("lyricState", lyricState);
+      j.put("lyricBatch", lyricBatch);
       j.put("lyricSearchTitle", lyricSearchTitle);
       j.put("sampleRate", sampleRate);
       j.put("bitDepth", bitDepth);
@@ -149,6 +168,12 @@ final class Library {
       t.fileStamp = j.optString("stamp", "");
       t.missing = j.optBoolean("missing");
       t.title = j.optString("title");
+      t.lyricArtist = j.optString("lyricArtist", "");
+      t.lyricSource = j.optString("lyricSource", "");
+      t.lyricRejected = j.optString("lyricRejected", "");
+      t.lyricRecording = j.optString("lyricRecording", "");
+      t.lyricState = j.optString("lyricState", "");
+      t.lyricBatch = j.optString("lyricBatch", "");
       t.lyricSearchTitle = j.optString("lyricSearchTitle", "");
       t.artist = j.optString("artist");
       t.albumArtist = j.optString("albumArtist", "");
@@ -197,7 +222,7 @@ final class Library {
                     year,
                     genre,
                     composer,
-                    alias,
+                    alias, lyricArtist, lyricSearchTitle,
                     tags,
                     note,
                     group)

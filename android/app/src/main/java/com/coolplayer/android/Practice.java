@@ -25,7 +25,7 @@ final class Practice {
             "가사 편집|들으며 줄별 시간 찍기|한 줄 · 이후 시간 보정|번역 · 발음 병기|이전 버전으로 교환|LRC 저장|문장 반복 · 받아쓰기|구간 저장 · 반복"
                 + " 연습|저장한 구간 열기|반복 종료|단어장 · 연습 메모|자막을 가사로 가져오기|텍스트 공유"),
         i -> {
-          ArrayList<Line> lines = Lyrics.parse(t.lyrics);
+          ArrayList<Line> lines = Lyrics.parse(t.lyrics).isEmpty()?new ArrayList<>():Lyrics.parse(t.lyrics,true);
           switch (i) {
             case 0:
               editor("가사 · LRC", t.lyrics, v -> commit(t, v));
@@ -272,7 +272,6 @@ final class Practice {
       return;
     }
     if (!t.lyrics.isEmpty() && t.lyrics.length() <= 250000) s.put("lyrics." + t.id, t.lyrics);
-    t.lyricUri = t.syncLyrics = "";
     a.applyLyrics(t, text);
   }
 

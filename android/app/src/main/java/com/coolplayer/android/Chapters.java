@@ -52,6 +52,7 @@ final class Chapters {
       t.merged = t.syncArt = t.syncLyrics = "";
       t.startMs = src.startMs + at;
       t.endMs = src.startMs + src.duration;
+      LyricData.copyInfo(new Library.Track(),t);
       t.lyrics = t.lyricUri = t.lyricSearchTitle = t.art = "";
       t.favorite = false;
       t.album = src.title;

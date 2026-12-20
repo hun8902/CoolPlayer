@@ -149,6 +149,7 @@ final class FileActions {
       if (keep.lyrics.isEmpty()) {
         keep.lyrics = t.lyrics;
         keep.lyricUri = t.lyricUri;
+        LyricData.copyInfo(t, keep);
         keep.lyricSearchTitle = t.lyricSearchTitle;
       }
     }

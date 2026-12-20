@@ -3,6 +3,10 @@ package com.coolplayer.android;
 import android.app.Instrumentation;
 import android.content.*;
 import android.os.Bundle;
+import android.os.SystemClock;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
 import androidx.media3.common.*;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -35,6 +39,21 @@ public final class PlayerRegression extends Instrumentation {
     throw new AssertionError(what);
   }
 
+  void gesture(View v, int dx, int dy, long time, boolean cancel) {
+    long start = SystemClock.uptimeMillis();
+    for (int action : new int[] {MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE,
+        cancel ? MotionEvent.ACTION_CANCEL : MotionEvent.ACTION_UP}) {
+      boolean down = action == MotionEvent.ACTION_DOWN;
+      MotionEvent e = MotionEvent.obtain(start, start + (down ? 0 : time), action,
+          20 + (down ? 0 : dx), 20 + (down ? 0 : dy), 0);
+      try {
+        v.dispatchTouchEvent(e);
+      } finally {
+        e.recycle();
+      }
+    }
+  }
+
   @Override
   public void onStart() {
     Bundle report = new Bundle();
@@ -57,6 +76,23 @@ public final class PlayerRegression extends Instrumentation {
                     a.library.find("cool-player-experience-morning-blue")),
                 0);
             a.now = true;
+            a.fullLyrics = false;
+            a.showPhoneLyrics = false;
+            a.render();
+            if (!a.compactLandscapePlayer()) {
+              View art = a.nowArt;
+              check(art != null && art.isClickable(), "artwork click available");
+              gesture(art, 0, a.dp(70), 140, false);
+              gesture(art, 0, 0, ViewConfiguration.getLongPressTimeout() + 1L, false);
+              gesture(art, 0, 0, 50, true);
+              check(!a.showPhoneLyrics, "drag, hold and cancel are not taps");
+              gesture(art, 0, 0, 60, false);
+              check(a.showPhoneLyrics && a.lyricsPanel != null, "tap art opens lyrics");
+              if (a.expanded()) {
+                art.performClick();
+                check(a.showPhoneLyrics && a.nowArt == art, "wide art keeps lyrics visible");
+              }
+            }
             a.fullLyrics = true;
             a.render();
           });
@@ -74,7 +110,14 @@ public final class PlayerRegression extends Instrumentation {
                     && b.getString("lyricTrackId").equals(a.current().id),
                 "pending picker identity");
             check(a.timeline != null && a.lyricsPanel != null, "full lyrics");
-            a.player.seekToNextMediaItem();
+            a.fullLyrics = false;
+            a.showPhoneLyrics = false;
+            a.render();
+            if (a.compactLandscapePlayer()) a.player.seekToNextMediaItem();
+            else {
+              gesture(a.nowArt, -a.dp(90), 0, 150, false);
+              check(!a.showPhoneLyrics, "swipe does not open lyrics");
+            }
           });
       await(
           () ->

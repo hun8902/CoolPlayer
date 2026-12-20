@@ -54,7 +54,7 @@ public final class WatchActivity extends Activity
           x.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
           send(key);
         });
-    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(46), 1);
+    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(48), 1);
     lp.setMargins(dp(2), 0, dp(2), 0);
     row.addView(v, lp);
     return v;
@@ -84,18 +84,24 @@ public final class WatchActivity extends Activity
     action(seek, "+10초", "forward", "10초 앞으로");
     LinearLayout extra = line(box);
     action(extra, "★", "favorite", "즐겨찾기 변경");
-    action(extra, "표시", "bookmark", "북마크 저장");
+    action(extra, "북마크", "bookmark", "북마크 저장");
     root.addView(box);
     setContentView(root);
   }
 
   void send(String command) {
-    if (!active || phone == null) return;
+    if (!active) return;
+    if (phone == null) {
+      if (!"status".equals(command)) Toast.makeText(this, "휴대폰을 연결하세요", Toast.LENGTH_SHORT).show();
+      return;
+    }
     Wearable.getMessageClient(this)
         .sendMessage(phone, "/coolplayer/v1/command", command.getBytes(StandardCharsets.UTF_8))
         .addOnFailureListener(
             this,
             e -> {
+              if (!active) return;
+              resetControls();
               phone = null;
               artist.setText("휴대폰 연결 확인");
             });
@@ -123,6 +129,7 @@ public final class WatchActivity extends Activity
                 .addOnFailureListener(WatchActivity.this, e -> artist.setText("연결을 확인하세요"));
           } else send("status");
           if (SystemClock.elapsedRealtime() - last > 9000) {
+            resetControls();
             title.setText("Cool Player");
             artist.setText("휴대폰 앱 연결 확인");
             position.setText("");
@@ -141,9 +148,17 @@ public final class WatchActivity extends Activity
     h.post(refresh);
   }
 
+  void resetControls() {
+    toggle.setText("▶");
+    toggle.setContentDescription("휴대폰 연결 필요");
+    position.setText("");
+  }
+
   @Override
   protected void onStop() {
     active = false;
+    phone = null;
+    resetControls();
     h.removeCallbacks(refresh);
     Wearable.getMessageClient(this).removeListener(this);
     super.onStop();
@@ -162,6 +177,7 @@ public final class WatchActivity extends Activity
       artist.setText(j.optString("status", j.optString("artist", "")));
       position.setText(j.optString("time", ""));
       toggle.setText(j.optBoolean("playing") ? "Ⅱ" : "▶");
+      toggle.setContentDescription(j.optBoolean("playing") ? "일시정지" : "재생");
       if (j.has("notice")) Toast.makeText(this, j.optString("notice"), Toast.LENGTH_SHORT).show();
     } catch (Exception ignored) {
     }

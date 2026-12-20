@@ -485,7 +485,7 @@
   ],
   "앱 정보": [
     "About",
-    "このアプリについて"
+    "アプリ情報"
   ],
   "확인": [
     "OK",
@@ -1256,8 +1256,8 @@
     "Open-source components\nThese licenses apply to included third-party libraries. They are not the terms of use for Cool Player.\nAndroidX Core, Window, Annotation, Media3 and Google Guava: Apache License 2.0. Each project retains its copyright and license terms.\nhttps://www.apache.org/licenses/LICENSE-2.0\nhttps://github.com/androidx/media\nhttps://github.com/androidx/androidx\nhttps://github.com/google/guava\n\n"
   ],
   "음악 재생": [
-    "Music playback",
-    "Music playback"
+    "Playback",
+    "音楽再生"
   ],
   "기기에서 선택한 음악 파일과 폴더를 보관함에 추가해 재생합니다. 곡·앨범·즐겨찾기·재생목록으로 음악을 탐색하고, 재생 대기열에서 다음에 들을 곡을 관리할 수 있습니다.": [
     "Add music files and folders from your device to your library. Browse songs, albums, favorites and playlists, and manage upcoming songs in the playback queue.",
@@ -1276,8 +1276,8 @@
     "Use shuffle, repeat, playback speed, a sleep timer and the in-app equalizer. Home screen widgets offer playback controls and playlist access. Audio effects depend on device support."
   ],
   "파일 관리": [
-    "File management",
-    "File management"
+    "Files",
+    "ファイル管理"
   ],
   "보관함이나 재생목록에서 제거하는 동작과 기기의 원본 파일을 삭제하는 동작은 구분됩니다. 파일 삭제를 선택하고 경고를 확인한 경우 음악과 연결된 가사 파일이 삭제될 수 있습니다. 자세한 조작은 설정의 사용법에서 확인하세요.": [
     "Removing an entry from the library or a playlist is separate from deleting its original file. Choosing file deletion and confirming the warning may delete the music and linked lyric files. See User guide in Settings for instructions.",
@@ -1285,7 +1285,7 @@
   ],
   "내 음악": [
     "My music",
-    "My music"
+    "マイミュージック"
   ],
   "가사 보관": [
     "Keeping lyrics",
@@ -1633,7 +1633,7 @@
   ],
   "저장한 프리셋": [
     "Saved presets",
-    "保存済みプリセット"
+    "保存したプリセット"
   ],
   "현재 출력": [
     "Current output",
@@ -2014,5 +2014,481 @@
   "폴더별로 제거": [
     "Remove by folder",
     "フォルダ別に削除"
+  ],
+  "목록에서 검색": [
+    "Search this list",
+    "リスト内を検索"
+  ],
+  "앨범 또는 가수 검색": [
+    "Search albums or artists",
+    "アルバム・歌手を検索"
+  ],
+  "재생목록 검색": [
+    "Search playlists",
+    "プレイリストを検索"
+  ],
+  "재생 위치": [
+    "Playback position",
+    "再生位置"
+  ],
+  "대기열이 변경되었습니다": [
+    "The queue has changed",
+    "再生キューが変更されました"
+  ],
+  "현재 곡": [
+    "Current track",
+    "現在の曲"
+  ],
+  "검색어를 바꿨습니다. 검색을 눌러 주세요.": [
+    "Tap Search to update the results.",
+    "検索を押して結果を更新してください。"
+  ],
+  "곡명 지우기": [
+    "Clear title",
+    "曲名を消去"
+  ],
+  "가수 이름 지우기": [
+    "Clear artist",
+    "アーティスト名を消去"
+  ],
+  "이미 등록됨": [
+    "Already added",
+    "追加済み"
+  ],
+  "이 재생목록이 비어 있습니다.": [
+    "This playlist is empty.",
+    "プレイリストは空です。"
+  ],
+  "아직 음악이 없습니다.": [
+    "No songs yet.",
+    "曲がありません。"
+  ],
+  "10밴드 편집": [
+    "Edit 10-band EQ",
+    "10バンドを編集"
+  ],
+  "저장된 규칙 삭제": [
+    "Delete saved rule",
+    "保存したルールを削除"
+  ],
+  "재생 설정을 적용했습니다": [
+    "Playback settings applied",
+    "再生設定を適用しました"
+  ],
+  "빈 재생목록": [
+    "Empty playlist",
+    "空のプレイリスト"
+  ],
+  "창을 닫아도 가져오기는 계속됩니다.": [
+    "Import continues if you close this window.",
+    "閉じても読み込みは続きます。"
+  ],
+  "폴더 확인 중": [
+    "Reading folders",
+    "フォルダを確認中"
+  ],
+  "파일 확인 중": [
+    "Reading files",
+    "ファイルを確認中"
+  ],
+  "가져오기와 정리": [
+    "Import and organize",
+    "読み込みと整理"
+  ],
+  "기기 검색, 앨범과 폴더 정리": [
+    "Scan device, manage albums and folders",
+    "端末検索とアルバム・フォルダ整理"
+  ],
+  "휴대폰의 음악과 동영상 찾기": [
+    "Find music and videos on this device",
+    "端末内の音楽と動画を検索"
+  ],
+  "파일 또는 하위 폴더까지 선택": [
+    "Select files or a folder with subfolders",
+    "ファイルやサブフォルダをまとめて選択"
+  ],
+  "앨범, 폴더, 끊긴 파일과 자동 동기화 관리": [
+    "Manage albums, folders, missing files and sync",
+    "アルバム・フォルダ・不明なファイルと同期の管理"
+  ],
+  "같은 곡을 찾아 비교": [
+    "Find and compare duplicate tracks",
+    "重複した曲を比較"
+  ],
+  "앱이 사용하는 공간 확인": [
+    "Check app storage use",
+    "ストレージ使用量を確認"
+  ],
+  "새 재생목록": [
+    "New playlist",
+    "新規プレイリスト"
+  ],
+  "검색 결과 없음": [
+    "No matches",
+    "検索結果なし"
+  ],
+  "재생목록 이름을 입력하세요": [
+    "Enter a playlist name",
+    "プレイリスト名を入力してください"
+  ],
+  "같은 이름의 재생목록이 있습니다": [
+    "A playlist with this name already exists",
+    "同名のプレイリストがあります"
+  ],
+  "폴더 확인 중 · %1$d곡": [
+    "Reading folders · %1$d tracks",
+    "フォルダを確認中 · %1$d曲"
+  ],
+  "파일 확인 중 · %1$d / %2$d": [
+    "Reading files · %1$d / %2$d",
+    "ファイルを確認中 · %1$d / %2$d"
+  ],
+  "현재 곡  %1$d / %2$d곡": [
+    "Now playing  %1$d / %2$d",
+    "再生中  %1$d / %2$d曲"
+  ],
+  "가사를 입력하세요": [
+    "Enter lyrics",
+    "歌詞を入力してください"
+  ],
+  "가사 입력": [
+    "Enter lyrics",
+    "歌詞を入力"
+  ],
+  "시간 정보가 없는 가사입니다": [
+    "These lyrics have no timestamps",
+    "時間情報のない歌詞です"
+  ],
+  "바로가기": [
+    "Shortcuts",
+    "ショートカット"
+  ],
+  "재생과 기기": [
+    "Playback and devices",
+    "再生とデバイス"
+  ],
+  "보관함과 파일": [
+    "Library and files",
+    "ライブラリとファイル"
+  ],
+  "도움말과 앱 정보": [
+    "Help and about",
+    "ヘルプとアプリ情報"
+  ],
+  "기본 음색": [
+    "Base sound",
+    "基本音色"
+  ],
+  "10밴드 조절": [
+    "10-band controls",
+    "10バンド調整"
+  ],
+  "추가 보정과 자동 적용": [
+    "Fine tuning and automation",
+    "追加補正と自動適用"
+  ],
+  "기본 설정": [
+    "General",
+    "一般"
+  ],
+  "고객 지원": [
+    "Help and about",
+    "ヘルプとアプリ情報"
+  ],
+  "데이터 관리": [
+    "Data and storage",
+    "データと保存"
+  ],
+  "아직 추가한 곡이 없습니다.": [
+    "This playlist is empty.",
+    "プレイリストは空です。"
+  ],
+  "앨범아트 변경": [
+    "Change artwork",
+    "アートワークを変更"
+  ],
+  "동영상 재생 및 편집": [
+    "Play video, split or export audio",
+    "動画再生・曲の分割・音声抽出"
+  ],
+  "음원 편집": [
+    "Split, export audio or match",
+    "曲の分割・音声抽出・自動検索"
+  ],
+  "기타 기능": [
+    "More options",
+    "その他の機能"
+  ],
+  "가사 편집": [
+    "Edit lyrics · LRC or plain text",
+    "歌詞編集・LRCまたはテキスト"
+  ],
+  "중복 곡 정리": [
+    "Find duplicate songs",
+    "重複曲を整理"
+  ],
+  "폴더 선택": [
+    "Add folder and subfolders",
+    "フォルダとサブフォルダを追加"
+  ],
+  "파일을 확인하고 있습니다": [
+    "Reading music information",
+    "音楽情報を読み込み中"
+  ],
+  "창을 닫아도 계속 가져옵니다.": [
+    "Import continues if you close this window.",
+    "閉じても読み込みは続きます。"
+  ],
+  "재생 준비 중입니다. 잠시 후 다시 눌러 주세요.": [
+    "Preparing playback",
+    "再生を準備中です"
+  ],
+  "음원 추출 내역": [
+    "Audio export jobs",
+    "音声抽出の管理"
+  ],
+  "10밴드 이퀄라이저": [
+    "10-band EQ",
+    "10バンドEQ"
+  ],
+  "고급 설정": [
+    "Advanced",
+    "詳細設定"
+  ],
+  "저장한 프리셋이 없습니다. 10밴드를 조절한 뒤 이름을 붙여 저장하세요.": [
+    "Save a named preset in the EQ editor.",
+    "EQ編集で名前を付けて保存してください。"
+  ],
+  "전체 곡 분석": [
+    "Start or resume library analysis",
+    "全曲解析を開始・再開"
+  ],
+  "충전 중에만 전체 곡 분석": [
+    "Analyze library only while charging",
+    "充電中のみ全曲を解析"
+  ],
+  "가사를 검색할까요?": [
+    "Import lyrics for these songs?",
+    "Import lyrics for these songs?"
+  ],
+  "직접 검색": [
+    "Search by song or artist",
+    "曲名・アーティストで検索"
+  ],
+  "이 가사는 재생에 맞춰 움직이지 않습니다.": [
+    "These lyrics have no timestamps",
+    "時間情報のない歌詞です"
+  ],
+  "저장된 가사가 없습니다": [
+    "Listen with lyrics",
+    "歌詞と一緒に楽しもう"
+  ],
+  "돋보기를 눌러 다시 검색하세요.": [
+    "Tap Search to update the results.",
+    "検索を押して結果を更新してください。"
+  ],
+  "곡명이나 가수를 입력하세요": [
+    "Search by song title or artist",
+    "曲名またはアーティスト名で検索"
+  ],
+  "가사를 불러오지 못했습니다. 다른 결과를 선택하세요.": [
+    "Choose another search result",
+    "別の検索結果を選択してください"
+  ],
+  "구간 추출": [
+    "Export audio or a clip",
+    "音声・区間を書き出す"
+  ],
+  "앨범아트와 가사 찾기": [
+    "Match artwork and lyrics",
+    "カバーと歌詞を自動検索"
+  ],
+  "동영상에서 표지 만들기": [
+    "Use video frame offline",
+    "動画のフレームを使用（オフライン）"
+  ],
+  "음원 추출": [
+    "Extract and save audio",
+    "音声の抽出と保存"
+  ],
+  "저장할 위치 선택": [
+    "Audio ready to save",
+    "抽出完了・保存待ち"
+  ],
+  "음원 추출 다시 시도": [
+    "Restart audio export",
+    "音声抽出を再開"
+  ],
+  "원본 그대로 복사하면 시작과 끝이 조금 달라질 수 있습니다. M4A나 MP3를 고르면 파일을 다시 인코딩합니다.": [
+    "Copy uses compressed frame boundaries. M4A and MP3 conversions re-encode the audio.",
+    "コピーは圧縮フレーム単位です。M4A・MP3変換では再エンコードします。"
+  ],
+  "원본 그대로 복사": [
+    "Copy original audio if supported",
+    "元の音声をコピー（対応形式）"
+  ],
+  "기기에 있는 음악과 동영상을 한 번에 찾습니다.": [
+    "Find music and videos on this device",
+    "端末内の音楽と動画を検索"
+  ],
+  "파일이나 폴더를 직접 선택합니다.": [
+    "Select files or a folder with subfolders",
+    "ファイルやサブフォルダをまとめて選択"
+  ],
+  "앨범이나 폴더를 빼거나 사라진 파일을 찾습니다.": [
+    "Manage albums, folders, missing files and sync",
+    "アルバム・フォルダ・不明なファイルと同期の管理"
+  ],
+  "여러 번 추가한 곡을 찾아 비교합니다.": [
+    "Find and compare duplicate tracks",
+    "重複した曲を比較"
+  ],
+  "앱이 차지하는 용량을 확인하고 캐시를 비웁니다.": [
+    "Check app storage use",
+    "ストレージ使用量を確認"
+  ],
+  "화면": [
+    "Display",
+    "画面"
+  ],
+  "재생 옵션": [
+    "Playback options",
+    "再生オプション"
+  ],
+  "음향 효과": [
+    "Sound effects",
+    "音響効果"
+  ],
+  "기기 연결": [
+    "Devices",
+    "デバイス接続"
+  ],
+  "음악 관리": [
+    "Manage music",
+    "楽曲管理"
+  ],
+  "개인 설정": [
+    "Preferences",
+    "個人設定"
+  ],
+  "음악 추천": [
+    "Recommendations",
+    "おすすめ"
+  ],
+  "곡 찾기": [
+    "Find music",
+    "曲を探す"
+  ],
+  "도움말": [
+    "Help",
+    "ヘルプ"
+  ],
+  "저작권": [
+    "Copyright",
+    "著作権"
+  ],
+  "기기 전체 검색": [
+    "Scan device",
+    "端末を検索"
+  ],
+  "검색 현황": [
+    "Search status",
+    "検索状況"
+  ],
+  "싱크 가사 찾기": [
+    "Find synced lyrics",
+    "同期歌詞を検索"
+  ],
+  "싱크 자동 맞춤": [
+    "Estimate timing",
+    "タイミングを自動調整"
+  ],
+  "싱크 없음": [
+    "Unsynced",
+    "同期なし"
+  ],
+  "싱크 오류": [
+    "Timing errors",
+    "同期エラー"
+  ],
+  "싱크 가사": [
+    "Synced lyrics",
+    "同期歌詞"
+  ],
+  "모든 기기": [
+    "All devices",
+    "すべての端末"
+  ],
+  "현재 기기만": [
+    "This device only",
+    "この端末のみ"
+  ],
+  "시간대별 자동 변경": [
+    "Time-based presets",
+    "時間帯別プリセット"
+  ],
+  "10밴드 직접 조절": [
+    "Use custom 10-band EQ",
+    "10バンドを手動調整"
+  ],
+  "가사 설정": [
+    "Lyrics settings",
+    "歌詞設定"
+  ],
+  "가사 검색, 싱크 조절": [
+    "Search and sync lyrics",
+    "歌詞検索、同期調整"
+  ],
+  "상세 검색, 허밍 검색": [
+    "Filters and humming search",
+    "詳細検索、ハミング検索"
+  ],
+  "음향 효과, 셔플, 북마크": [
+    "Effects, shuffle, bookmarks",
+    "音響効果、シャッフル、ブックマーク"
+  ],
+  "곡 편집, 재생목록, 음원 추출": [
+    "Edit songs, playlists, extract audio",
+    "楽曲編集、プレイリスト、音声抽出"
+  ],
+  "음악 가져오기, 보관함 정리, 저장공간": [
+    "Import, cleanup, storage",
+    "読み込み、整理、ストレージ"
+  ],
+  "Mac, 음악 서버, 워치": [
+    "Mac, music servers, watches",
+    "Mac、音楽サーバー、ウォッチ"
+  ],
+  "화면 꾸미기, 음악 알람, 자동 백업": [
+    "Appearance, alarms, automatic backups",
+    "外観、アラーム、自動バックアップ"
+  ],
+  "재생목록, 위젯": [
+    "Playlists and widgets",
+    "プレイリストとウィジェット"
+  ],
+  "빠진 가사 찾기": [
+    "Find missing lyrics",
+    "歌詞のない曲を検索"
+  ],
+  "현재 음색": [
+    "Current sound",
+    "現在の音色"
+  ],
+  "공통 음색 조절": [
+    "Adjust sound for all devices",
+    "全機器共通の音色調整"
+  ],
+  "이 기기의 음색 조절": [
+    "Adjust sound for this device",
+    "この機器の音色調整"
+  ],
+  "데이터 사용 안내": [
+    "How your data is used",
+    "データの利用について"
+  ],
+  "가사 초안 편집": [
+    "Edit draft lyrics",
+    "歌詞の下書きを編集"
   ]
 }

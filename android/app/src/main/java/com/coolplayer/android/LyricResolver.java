@@ -258,7 +258,13 @@ final class LyricResolver {
     }
     // A valid timed match wins immediately. Never settle for incomplete timing
     // solely because the other provider asked us to wait.
-    if (limited != null) throw limited;
+    if (limited != null) {
+      // Keep partial results local to this query. Never attach a song to the shared host cooldown.
+      Result candidate = plain != null ? plain : review;
+      if (candidate != null)
+        throw new Lyrics.HttpFailure(limited.status, limited.host, limited.until, candidate);
+      throw limited;
+    }
     if (plain != null) return plain;
     if (review != null) return review;
     if (error instanceof IOException)

@@ -178,7 +178,7 @@ final class LibraryPanel {
                   if (absent.contains(MusicFiles.key(t.uri))) missing.add(t);
                 SheetDialog.Builder report = new SheetDialog.Builder(a)
                     .setTitle("연결 끊긴 파일 · " + ids.size() + "개")
-                    .setMessage("곡을 누르면 다시 연결할 수 있습니다. 권한 문제나 일시적인 읽기 오류는 일괄 제거에서 제외합니다.")
+                    .setMessage("곡을 눌러 원본 파일을 다시 선택하세요. 읽기 권한이 없거나 일시적으로 열리지 않는 파일은 일괄 제거하지 않습니다.")
                     .setItems(broken.values().toArray(new String[0]), (d, w) -> {
                       Library.Track t = a.library.find(ids.get(w));
                       if (t != null) relink(t);
@@ -332,8 +332,8 @@ final class LibraryPanel {
     new SheetDialog.Builder(a)
         .setTitle("백업 및 복원")
         .setMessage(
-            "재생목록, 구간, 가사, 표지, EQ, 설정과 청취 기록을 암호화되지 않은 ZIP에 저장합니다. 원본 음악과 영상은 별도로 복사하고 새 기기에서 폴더"
-                + " 권한을 다시 허용하세요.")
+            "재생목록, 저장한 구간, 가사, 앨범아트, 이퀄라이저, 앱 설정과 청취 기록을 ZIP 파일로 저장합니다. ZIP 파일은 암호화되지 않습니다.\n\n"
+                + "음악과 동영상 원본은 따로 복사하세요. 새 기기에서는 폴더 접근 권한을 다시 허용해야 합니다.")
         .setItems(
             menu.toArray(new String[0]),
             (d, w) -> {
@@ -414,7 +414,7 @@ final class LibraryPanel {
     Library old = a.library.copy();
     long expected = LibraryStore.get(a).nextRevision();
     SheetDialog wait =
-        new SheetDialog.Builder(a).setTitle("백업 확인 및 복원 중…").setView(new ProgressBar(a)).show();
+        new SheetDialog.Builder(a).setTitle("백업을 복원하는 중…").setView(new ProgressBar(a)).show();
     wait.setCancelable(false);
     Context c = a.getApplicationContext();
     Listening.io.execute(

@@ -20,10 +20,10 @@ final class Practice {
 
   void show(Track t) {
     s.menu(
-        "가사 · 연습",
+        "가사 연습",
         Studio.parts(
-            "가사 편집|들으며 줄별 시간 찍기|한 줄 · 이후 시간 보정|번역 · 발음 병기|이전 버전으로 교환|LRC 저장|문장 반복 · 받아쓰기|구간 저장 · 반복"
-                + " 연습|저장한 구간 열기|반복 종료|단어장 · 연습 메모|자막을 가사로 가져오기|텍스트 공유"),
+            "가사 편집|들으면서 싱크 맞추기|줄별 시간 조절|번역이나 발음 추가|이전 가사로 바꾸기|LRC 저장|한 줄씩 받아쓰기|구간 저장 · 반복"
+                + " 연습|저장한 구간 열기|반복 종료|연습 메모|자막을 가사로 가져오기|텍스트 공유"),
         i -> {
           ArrayList<Line> lines = Lyrics.parse(t.lyrics).isEmpty()?new ArrayList<>():Lyrics.parse(t.lyrics,true);
           switch (i) {
@@ -146,7 +146,7 @@ final class Practice {
               stop();
               break;
             case 10:
-              editor("단어장 · 연습 메모", s.get("study." + t.id), v -> s.put("study." + t.id, v));
+              editor("연습 메모", s.get("study." + t.id), v -> s.put("study." + t.id, v));
               break;
             case 11:
               s.readText(
@@ -261,6 +261,12 @@ final class Practice {
     new SheetDialog.Builder(a)
         .setTitle(title)
         .setView(wrap(v))
+        .validate(() -> {
+          if (title.equals("연습 메모")
+              || v.length() <= 250000 && !v.getText().toString().trim().isEmpty()) return true;
+          v.setError(a.tr("가사 길이를 확인하세요"));
+          return false;
+        })
         .setPositiveButton("저장", (d, i) -> action.accept(v.getText().toString()))
         .setNegativeButton("취소", null)
         .show();
@@ -300,9 +306,10 @@ final class Practice {
     render.run();
     box.addView(
         a.button(
-            "지금 이 줄 시작",
+            "현재 시간으로 지정",
             () -> {
-              if (!current(t) || index[0] >= lines.size()) return;
+              if (!current(t)) { a.toast("곡이 변경되었습니다"); return; }
+              if (index[0] >= lines.size()) { a.toast("완료"); return; }
               long at = a.player.getCurrentPosition();
               if (index[0] > 0 && lines.get(index[0] - 1).time >= at) {
                 a.toast("이전 줄보다 뒤에서 찍으세요");
@@ -320,10 +327,10 @@ final class Practice {
             }));
     box.addView(a.button("재생 / 일시정지", a::toggle));
     new SheetDialog.Builder(a)
-        .setTitle("시간 찍기")
+        .setTitle("싱크 맞추기")
         .setView(box)
         .setPositiveButton(
-            "편집 확인",
+            "편집 내용 확인",
             (d, w) -> {
               StringBuilder value = new StringBuilder();
               for (int j = 0; j < lines.size(); j++) {

@@ -59,22 +59,7 @@ final class Studio {
       a.toast("항목이 없습니다");
       return;
     }
-    if (items.length > 40) {
-      ListView list = new ListView(a);
-      list.setAdapter(new ArrayAdapter<String>(a, android.R.layout.simple_list_item_1, items));
-      SheetDialog dialog =
-          new SheetDialog.Builder(a)
-              .setTitle(title)
-              .setFlexibleView(list)
-              .setNegativeButton("닫기", null)
-              .show();
-      list.setOnItemClickListener(
-          (v, row, i, id) -> {
-            dialog.dismiss();
-            choose.accept(i);
-          });
-      return;
-    }
+
     new SheetDialog.Builder(a)
         .setTitle(title)
         .setItems(items, (d, i) -> choose.accept(i))
@@ -86,34 +71,42 @@ final class Studio {
     new SheetDialog.Builder(a)
         .setTitle(title)
         .setMessage(message)
-        .setPositiveButton("적용", (d, i) -> yes.run())
+        .setPositiveButton(title.endsWith("삭제") ? "삭제" : "적용", (d, i) -> yes.run())
         .setNegativeButton("취소", null)
         .show();
   }
 
   void form(String title, String[] labels, String[] values, Consumer<String[]> save) {
+    form(title, labels, values, v -> true, save);
+  }
+
+  void form(String title, String[] labels, String[] values,
+      java.util.function.Predicate<String[]> validate, Consumer<String[]> save) {
     LinearLayout box = a.column();
     EditText[] inputs = new EditText[labels.length];
     for (int i = 0; i < labels.length; i++) {
-      box.addView(a.text(labels[i], 14, a.muted));
+      TextView label = a.text(labels[i], 14, a.muted);
+      label.setPadding(0, a.dp(8), 0, a.dp(4));
+      box.addView(label);
       EditText v = inputs[i] = new EditText(a);
+      v.setId(View.generateViewId());
+      label.setLabelFor(v.getId());
+      if (i == labels.length - 1) KeyboardDismiss.done(v);
       v.setSingleLine();
       v.setTextColor(a.ink);
       v.setText(values[i]);
       box.addView(v);
     }
+    String[] result = new String[inputs.length];
     new SheetDialog.Builder(a)
         .setTitle(title)
         .setView(box)
         .setNegativeButton("취소", null)
-        .setPositiveButton(
-            "다음",
-            (d, w) -> {
-              String[] result = new String[inputs.length];
-              for (int i = 0; i < inputs.length; i++)
-                result[i] = inputs[i].getText().toString().trim();
-              save.accept(result);
-            })
+        .validate(() -> {
+          for (int i = 0; i < inputs.length; i++) result[i] = inputs[i].getText().toString().trim();
+          return validate.test(result);
+        })
+        .setPositiveButton("다음", (d, w) -> save.accept(result))
         .show();
   }
 
@@ -197,7 +190,7 @@ final class Studio {
     menu(
         t.title,
         parts(
-            "태그 · 별점 · 메모|앨범 · 디스크 정보|현재 위치 북마크|동일 앨범에 표지 적용|버전 비교|가사 편집 · 연습|공연 · 분할 · 하이라이트|녹음 ·"
+            "태그와 별점 편집|앨범 정보 편집|현재 위치에 북마크 추가|앨범 전체에 표지 적용|버전 비교|가사 연습|구간 편집|녹음 ·"
                 + " 악기 연습실|Mac AI 분석 결과 열기|음원 품질 분석|USB DAC 직접 재생|AI 장르 · 악기 분석"),
         i -> {
           if (i == 0)
@@ -621,6 +614,8 @@ final class Studio {
         adapter.add(label(song));
       }
       adapter.notifyDataSetChanged();
+      bulk.setEnabled(!shown.isEmpty());
+      bulk.setAlpha(shown.isEmpty() ? .6f : 1f);
       for (int i = 0; i < shown.size(); i++) if (picked.contains(shown.get(i))) list.setItemChecked(i, true);
       list.setSelection(0);
       update.run();
@@ -647,6 +642,11 @@ final class Studio {
     new SheetDialog.Builder(a)
         .setTitle(target == null ? "여러 곡 선택" : target + " · 곡 선택")
         .setFlexibleView(box)
+        .validate(() -> {
+          if (!picked.isEmpty()) return true;
+          a.toast("선택한 곡이 없습니다");
+          return false;
+        })
         .setPositiveButton(
             target == null ? "편집" : "선택한 곡 추가",
             (d, w) -> {
@@ -661,8 +661,8 @@ final class Studio {
               menu(
                   picks.size() + "곡",
                   parts(
-                      "재생|새 목록 저장|목록 추가|목록에서 이 곡들 모두 제거|즐겨찾기|즐겨찾기 해제|태그 추가|공통 메타데이터 변경|곡별 버전 중복 없이"
-                          + " 목록 저장|선택 곡 가사 관리"),
+                      "재생|새 목록 저장|목록 추가|목록에서 이 곡들 모두 제거|즐겨찾기|즐겨찾기 해제|태그 추가|공통 메타데이터 변경|한 곡에 한 버전만"
+                          + " 목록 저장|선택한 곡의 가사 관리"),
                   j -> {
                     if(j==9){a.lyricTools.audit("선택 곡",picks);return;}
                     if (j == 7) {
@@ -792,6 +792,7 @@ final class Studio {
         Track t = a.library.find(a.player.getMediaItemAt(i).mediaId);
         if (t != null) songs.add(t);
       }
+    if (songs.isEmpty()) { a.toast("대기열이 비어 있습니다"); return; }
     saveList(songs);
   }
 
@@ -799,7 +800,7 @@ final class Studio {
     ArrayList<Track> songs = a.library.playlist(name);
     menu(
         name,
-        parts("재생 · 편집|이름 변경|복제|다른 목록과 합쳐서 저장|순서 변경|반복 항목 제거"),
+        parts("곡 목록 보기|이름 변경|복제|재생목록 합치기|순서 변경|중복 곡 제거"),
         i -> {
           switch (i) {
             case 0:
@@ -821,7 +822,7 @@ final class Studio {
               break;
             case 5:
               confirm(
-                  "반복 항목 제거",
+                  "중복 곡 제거",
                   "각 곡의 첫 번째 위치만 남깁니다",
                   () -> {
                     a.library.playlists.put(name, new ArrayList<>(new LinkedHashSet<>(ids(songs))));
@@ -862,7 +863,7 @@ final class Studio {
           return true;
         });
     new SheetDialog.Builder(a)
-        .setTitle("길게 눌러 이동")
+        .setTitle("길게 눌러 순서 변경")
         .setFlexibleView(list)
         .setPositiveButton(
             "저장",

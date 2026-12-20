@@ -144,6 +144,12 @@ final class Social {
       new SheetDialog.Builder(a)
           .setTitle("최대 5곡 선택")
           .setFlexibleView(list)
+          .validate(() -> {
+            int n = list.getCheckedItemCount();
+            if (n >= 1 && n <= 5) return true;
+            a.toast("1~5곡을 선택하세요");
+            return false;
+          })
           .setPositiveButton(
               "투표 저장",
               (d, w) -> {

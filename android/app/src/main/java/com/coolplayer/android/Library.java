@@ -660,6 +660,7 @@ final class Library {
   }
 
   boolean includeVideo;
+  java.util.function.IntConsumer folderProgress;
 
   void importFolder(Uri tree) throws Exception {
     walk(tree, DocumentsContract.getTreeDocumentId(tree));
@@ -767,6 +768,7 @@ final class Library {
       } catch (Exception bad) {
         failedFiles.add(u.getLastPathSegment());
       }
+      if (folderProgress != null) folderProgress.accept(tracks.size());
     }
     for (String d : dirs)
       try {

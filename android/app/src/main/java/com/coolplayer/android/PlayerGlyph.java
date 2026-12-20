@@ -275,6 +275,12 @@ final class PlayerGlyph extends Drawable {
         line(canvas, 17, 18, 17, 9, 21, 8);
         canvas.drawOval(12, 16, 17, 20, paint);
         break;
+      case "queue_pane":
+        canvas.drawRoundRect(2, 4, 22, 20, 3, 3, paint);
+        line(canvas, 10, 4, 10, 20);
+        line(canvas, 14, 9, 18, 9);
+        line(canvas, 14, 13, 18, 13);
+        break;
       case "queue":
         line(canvas, 3, 6, 21, 6);
         line(canvas, 3, 12, 12, 12);

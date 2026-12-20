@@ -29,64 +29,72 @@ final class ToolDirectory {
   }
 
   void add(String group, String icon, String name, String detail, String aliases, Runnable action) {
-    items.add(new Item(group, icon, a.tr(name), a.tr(detail), aliases + " " + name, action));
+    items.add(new Item(group, icon, a.tr(name), a.tr(detail), aliases + " " + name + " " + detail + " " + a.tr(group), action));
   }
 
   ToolDirectory(Studio s) {
     a = s.a;
-    String group = "가사와 검색";
-    add(group, "lyrics", "보관함 가사 관리", "없는 가사와 시간 오류를 찾아 한 번에 정리", "전체 가사 일괄 실패 재시도", a.lyricTools::home);
-    add(group, "settings", "가사 표시 설정", "재생 시각 표시와 새 곡 자동 검색 설정", "타임 시간 와이파이", a.lyricTools::options);
+    String group = "가사";
+    add(group, "lyrics", "보관함 가사 관리", "가사가 없거나 싱크가 맞지 않는 곡을 찾습니다.", "전체 가사 일괄 실패 재시도", a.lyricTools::home);
+    add(group, "settings", "가사 설정", "가사에 시간을 표시하거나 새 곡의 가사를 자동으로 찾습니다.", "타임 시간 와이파이", a.lyricTools::options);
     if (a.current() != null) {
-      add(group, "expand", "전체 가사 보기", "재생 중인 곡의 가사를 크게 보기", "전체화면", a::openFullLyrics);
-      add(group, "search", "현재 곡 가사 검색", "곡명이나 가수로 직접 검색", "노래 제목", () -> {
+      add(group, "expand", "전체 가사 보기", "현재 곡의 가사를 화면 가득 보여 줍니다.", "전체화면", a::openFullLyrics);
+      add(group, "search", "현재 곡 가사 검색", "곡명이나 가수로 검색합니다.", "노래 제목", () -> {
         if (a.current() != null) a.searchLyrics(a.current());
       });
-      add(group, "clock", "가사 싱크 조절", "현재 곡의 가사 시간을 앞뒤로 조절", "타이밍 오프셋 동기화", a::showLyricTiming);
+      add(group, "clock", "가사 싱크 조절", "가사가 나오기 시작하는 시간을 앞당기거나 늦춥니다.", "타이밍 오프셋 동기화", a::showLyricTiming);
     }
-    add(group, "search", "보관함 상세 검색", "가수, 형식, 별점 등 조건으로 곡 찾기", "탐색 필터", s::browse);
-    add(group, "wave", "허밍 검색", "흥얼거린 멜로디로 보관함에서 찾기", "녹음", s::humMenu);
+    group = "곡 찾기";
+    add(group, "search", "상세 검색", "가수, 파일 형식, 별점으로 곡을 찾습니다.", "탐색 필터", s::browse);
+    add(group, "wave", "허밍 검색", "멜로디를 흥얼거리면 보관함에서 비슷한 곡을 찾습니다.", "녹음", s::humMenu);
     group = "바로 실행";
-    add(group, "eq", "이퀄라이저", "기본 음색, 10밴드, 좌우 31밴드와 기기별 설정", "eq 이퀄 프리셋 저음 고음", a.audioPanel::equalizer);
-    add(group, "repeat", "A–B 구간 반복", "시작과 끝을 지정해 반복 듣기", "ab 연습", a.audioPanel::loop);
-    add(group, "speed", "재생 속도", "느리게 또는 빠르게 듣기", "배속", a::chooseSpeed);
-    add(group, "clock", "취침 타이머", "시간을 정해 자동으로 재생 멈추기", "슬립 종료", a::sleepTimer);
-    group = "음향과 재생";
-    add(group, "wave", "음높이와 음향 효과", "음높이, 공간감, 야간 압축, 곡 사이 전환", "사운드 스튜디오 피치 크로스페이드", () -> new SoundLab(s).show());
-    add(group, "eq", "음량 평준화", "곡마다 다른 소리 크기 맞추기", "볼륨 노멀라이즈", a.audioPanel::normalize);
-    add(group, "shuffle", "스마트 셔플", "곡의 순서를 조건에 맞춰 섞기", "랜덤", () -> new SoundLab(s).mix());
-    add(group, "bookmark", "북마크", "저장한 재생 위치로 이동", "책갈피", s::bookmarks);
-    add(group, "history", "재생과 기록 설정", "재생 방식과 청취 기록 관리", "이력", s::options);
-    group = "보관함과 재생목록";
-    add(group, "edit", "여러 곡 편집", "곡을 골라 재생목록, 태그, 가사 편집", "선택 일괄", () ->
+    add(group, "eq", "이퀄라이저", "기본 음색을 고르거나 주파수별로 소리를 조절합니다.", "eq 이퀄 프리셋 저음 고음 10밴드 31밴드 좌우 기기", a.audioPanel::equalizer);
+    add(group, "repeat", "A–B 구간 반복", "선택한 구간을 반복해서 듣습니다.", "ab 연습", a.audioPanel::loop);
+    add(group, "speed", "재생 속도", "음악을 느리게 또는 빠르게 재생합니다.", "배속", a::chooseSpeed);
+    add(group, "clock", "취침 타이머", "설정한 시간이 지나면 재생을 멈춥니다.", "슬립 종료", a::sleepTimer);
+    group = "재생";
+    add(group, "wave", "음향 효과", "음높이와 공간감을 조절하고 곡 사이를 부드럽게 연결합니다.", "사운드 스튜디오 피치 크로스페이드", () -> new SoundLab(s).show());
+    add(group, "eq", "음량 평준화", "곡이 바뀔 때 소리 크기가 비슷하도록 맞춥니다.", "볼륨 노멀라이즈", a.audioPanel::normalize);
+    add(group, "shuffle", "스마트 셔플", "원하는 조건에 맞춰 재생 순서를 섞습니다.", "랜덤", () -> new SoundLab(s).mix());
+    add(group, "bookmark", "북마크", "저장한 위치부터 다시 듣습니다.", "책갈피", s::bookmarks);
+    add(group, "history", "재생 설정", "재생 방식과 청취 기록 저장 여부를 설정합니다.", "이력", s::options);
+    group = "음악 관리";
+    add(group, "edit", "여러 곡 편집", "여러 곡을 골라 태그를 바꾸거나 재생목록에 넣습니다.", "선택 일괄", () ->
         s.select(a.tab.equals("곡") || a.tab.equals("즐겨찾기") || !a.playlistFilter.isEmpty()
             || !a.albumFilter.isEmpty() ? a.visible : a.library.tracks));
-    add(group, "playlist", "재생목록 편집", "이름 바꾸기, 복제, 순서 변경과 병합", "플레이리스트 중복", () -> s.pickList(s::manage));
-    add(group, "queue", "대기열 저장", "현재 재생 순서를 재생목록으로 저장", "큐", s::queue);
-    add(group, "history", "스마트 목록과 통계", "나만의 라디오, 추천 곡, 기간별 청취 기록", "리포트 자동화", () -> new Discovery(s).show());
-    add(group, "export", "여러 곡 음원 추출", "재생목록의 곡을 파일로 내보내기", "변환 일괄", () -> Concert.batch(s));
-    add(group, "lock", "비공개 보관함", "개인 음악 보관함 잠금 및 관리", "보안", () -> {
+    add(group, "playlist", "재생목록 편집", "이름이나 곡 순서를 바꾸고 목록을 합칩니다.", "플레이리스트 중복", () -> s.pickList(s::manage));
+    add(group, "queue", "대기열 저장", "지금 듣는 순서로 재생목록을 만듭니다.", "큐", s::queue);
+    add(group, "history", "음악 추천", "스마트 재생목록을 만들거나 청취 통계를 확인합니다.", "리포트 자동화 라디오", () -> new Discovery(s).show());
+    add(group, "export", "여러 곡 음원 추출", "재생목록에 있는 곡을 각각 파일로 저장합니다.", "변환 일괄", () -> Concert.batch(s));
+    add(group, "lock", "비공개 보관함", "잠금을 풀어야 들을 수 있는 음악을 관리합니다.", "보안", () -> {
       if (android.os.Build.VERSION.SDK_INT >= 28) Vault.show(s);
       else a.toast("Android 9 이상에서 사용할 수 있습니다");
     });
-    group = "연결과 백업";
-    add(group, "history", "자동 백업", "보관함과 설정 백업 관리", "복구", s::backup);
-    add(group, "folder", "Mac 파일 교환", "맥과 보관함 파일 주고받기", "전송", () -> Exchange.menu(s));
-    add(group, "link", "Mac 무선 연결", "맥과 재생목록 연결 및 동기화", "원격 리모컨", () -> PlaylistLink.settings(s));
-    add(group, "music", "네트워크 음악", "음악 서버에서 듣거나 기기에 저장", "nas smb 오프라인", () -> new RemoteMusic(s).show());
-    add(group, "link", "워치와 공유", "워치, 투표, 재생목록 이전", "wear tv", () -> new Social(s).show());
-    group = "화면과 알람";
-    add(group, "album", "화면 꾸미기", "앨범 표지 모양, 배경과 강조색 변경", "테마 블랙", s::appearance);
-    add(group, "clock", "음악 알람", "재생 예약과 Tasker 연결", "자동화", () -> MusicAlarm.list(s));
+    group = "파일 관리";
+    add(group, "search", "기기 전체 검색", "기기에 있는 음악과 동영상을 한 번에 찾습니다.", "스캔 전체 일괄", a.deviceMedia::choose);
+    add(group, "add", "음악 가져오기", "파일이나 폴더를 직접 선택합니다.", "추가 동영상 불러오기", a::importMenu);
+    add(group, "folder", "보관함 정리", "앨범이나 폴더를 빼거나 사라진 파일을 찾습니다.", "삭제 제거 원본 누락 동기화 파일 연결", a.cleanup::menu);
+    add(group, "sort", "중복 곡 정리", "여러 번 추가한 곡을 찾아 비교합니다.", "중복 파일", a::scanDuplicates);
+    add(group, "settings", "저장공간 관리", "앱이 차지하는 용량을 확인하고 캐시를 비웁니다.", "용량 캐시", () -> StorageCare.show(a, false));
+    group = "기기 연결";
+    add(group, "folder", "Mac으로 파일 전송", "Mac과 보관함 파일을 주고받습니다.", "전송", () -> Exchange.menu(s));
+    add(group, "link", "Mac 무선 연결", "Mac과 재생목록을 동기화합니다.", "원격 리모컨", () -> PlaylistLink.settings(s));
+    add(group, "music", "음악 서버", "서버에 있는 곡을 듣거나 기기에 저장합니다.", "nas smb 오프라인", () -> new RemoteMusic(s).show());
+    add(group, "link", "공유", "워치를 연결하거나 함께 들을 곡을 투표로 정합니다.", "wear tv", () -> new Social(s).show());
+    group = "개인 설정";
+    add(group, "history", "자동 백업", "보관함과 설정을 백업합니다.", "복구", s::backup);
+    add(group, "album", "화면 꾸미기", "앨범아트 모양과 배경색을 바꿉니다.", "테마 블랙", s::appearance);
+    add(group, "clock", "음악 알람", "알람이 울릴 때 들을 음악을 고릅니다.", "자동화 Tasker 예약", () -> MusicAlarm.list(s));
   }
 
   private static final String[] GROUPS = {
-      "가사와 검색", "음향과 재생", "보관함과 재생목록", "연결과 백업", "화면과 알람"
+      "가사", "곡 찾기", "재생", "음악 관리", "파일 관리", "기기 연결", "개인 설정"
   };
-  private static final String[] ICONS = {"lyrics", "wave", "playlist", "link", "clock"};
+  private static final String[] ICONS = {"lyrics", "search", "wave", "playlist", "folder", "link", "clock"};
   private static final String[] DETAILS = {
-      "가사 관리, 싱크 조절, 허밍 검색", "음량, 음높이, 셔플, 북마크", "곡 편집, 대기열 저장, 음원 추출",
-      "Mac, 음악 서버, 워치, 자동 백업", "화면 꾸미기, 음악 알람"
+      "가사 검색, 싱크 조절", "상세 검색, 허밍 검색", "음향 효과, 셔플, 북마크",
+      "곡 편집, 재생목록, 음원 추출", "음악 가져오기, 보관함 정리, 저장공간",
+      "Mac, 음악 서버, 워치", "화면 꾸미기, 음악 알람, 자동 백업"
   };
 
   void render(LinearLayout box) {
@@ -107,8 +115,8 @@ final class ToolDirectory {
           LinearLayout card = pages.card();
           body.addView(card);
           int[] colors = a.darkTheme
-              ? new int[]{0xffa5c4ff,0xffbcaaf7,0xff7ddac2,0xff9bc9f4,0xffffc581}
-              : new int[]{0xff4669ad,0xff7653ac,0xff187466,0xff316d9f,0xff98561c};
+              ? new int[]{0xffa5c4ff,0xffbcaaf7,0xff7ddac2,0xffffb9a8,0xff9bc9f4,0xffffc581,0xffc2d0ed}
+              : new int[]{0xff4669ad,0xff7653ac,0xff187466,0xff904937,0xff316d9f,0xff98561c,0xff4669ad};
           for (int i = 0; i < GROUPS.length; i++) {
             String group = GROUPS[i];
             pages.row(card, ICONS[i], group, DETAILS[i], colors[i], () -> {
@@ -117,7 +125,15 @@ final class ToolDirectory {
             });
           }
         } else {
-          if (!searching) {
+          if (searching) {
+            int count = 0;
+            for (Item item : items) if (item.matches(pages.term)) count++;
+            if (count > 0) {
+              TextView hits = a.text(a.tr("검색 결과") + " · " + count, 14, a.muted);
+              hits.setPadding(a.dp(6), 0, 0, a.dp(8));
+              body.addView(hits);
+            }
+          } else {
             TextView label = a.text(pages.category, 16, a.ink);
             label.setTypeface(null, android.graphics.Typeface.BOLD);
             label.setPadding(a.dp(6), 0, 0, a.dp(10));
@@ -141,7 +157,6 @@ final class ToolDirectory {
     };
     pages.search(box, "도구 검색", pages.term, term -> {
       pages.term = term;
-      pages.category = "";
       redraw.run();
     });
     box.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));

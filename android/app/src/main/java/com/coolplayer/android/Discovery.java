@@ -16,8 +16,8 @@ final class Discovery {
 
   void show() {
     s.menu(
-        "내 음악 분석",
-        Studio.parts("새 스마트 목록|저장된 규칙|개인 라디오|기간별 청취 통계|이퀄라이저|문장 검색 · 시간 맞춤"),
+        "음악 추천",
+        Studio.parts("스마트 재생목록 만들기|저장된 규칙|나만의 라디오|청취 통계|문장으로 곡 찾기"),
         i -> {
           if (i == 0) rule("", new String[] {"", "", "", "", "", "", "", "", "", ""});
           if (i == 1) {
@@ -34,7 +34,7 @@ final class Discovery {
                       Studio.parts("새로 계산|수정|삭제"),
                       op -> {
                         if (op == 2) {
-                          s.put("rule." + name, "");
+                          s.confirm("저장된 규칙 삭제", name, () -> s.put("rule." + name, ""));
                           return;
                         }
                         try {
@@ -51,8 +51,7 @@ final class Discovery {
           }
           if (i == 2) radio();
           if (i == 3) s.menu("기간 선택", Studio.parts("오늘|최근 7일|이번 달|올해|작년 오늘|전체"), this::period);
-          if (i == 4) a.audioPanel.equalizer();
-          if (i == 5) MusicQuery.show(s);
+          if (i == 4) MusicQuery.show(s);
         });
   }
 

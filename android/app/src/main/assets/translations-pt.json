@@ -328,5 +328,6 @@
   "가사 메뉴의 ‘가사 파일 내보내기’에서 원하는 폴더에 LRC 또는 TXT 파일로 보관할 수 있습니다.": "Escolha Exportar letras no menu de letras para salvar um arquivo LRC ou TXT em uma pasta selecionada.",
   "재생목록·설정·앱에서 저장한 가사와 변경한 앨범아트는 앱 전용 공간에 저장됩니다. 별도로 보관할 가사는 파일로 내보내세요. 사용자가 외부 폴더에 보관한 원본 파일과 앱 전용 데이터는 저장 위치가 다릅니다.": "Listas de reprodução, configurações, letras salvas e arte personalizada são armazenadas no armazenamento específico do aplicativo. Exporte as letras que você deseja manter separadamente. Os arquivos originais mantidos em pastas externas são armazenados separadamente dos dados do aplicativo.",
   "앨범아트 배경 (테스트)": "Capa como fundo (teste)",
-  "전체 화면 가사": "Letra em tela cheia"
+  "전체 화면 가사": "Letra em tela cheia",
+  "재생목록, 위젯": "Listas de reprodução e widgets"
 }

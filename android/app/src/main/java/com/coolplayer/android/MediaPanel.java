@@ -126,9 +126,9 @@ final class MediaPanel {
     ArrayList<String> names = new ArrayList<>();
     if (t.video) names.add("동영상으로 재생");
     names.add("시간표로 곡 나누기");
-    names.add("음원 추출 · 구간 저장");
-    names.add("앨범아트 · 가사 자동 매칭");
-    if (t.video) names.add("영상 설정 · 대체 음원 · 싱크");
+    names.add("구간 추출");
+    names.add("앨범아트와 가사 찾기");
+    if (t.video) names.add("영상 설정");
     new SheetDialog.Builder(a)
         .setTitle(t.title)
         .setItems(
@@ -180,6 +180,10 @@ final class MediaPanel {
         .setTitle("시간표로 곡 나누기")
         .setView(box)
         .setMessage("한 줄에 시작 시각과 곡명을 입력하세요. 다음 시작 시각이 앞 곡의 끝입니다. 원본은 유지합니다.")
+        .validate(() -> {
+          try { Chapters.parse(src, field.getText().toString()); return true; }
+          catch (IllegalArgumentException e) { field.setError(e.getMessage()); return false; }
+        })
         .setPositiveButton(
             "미리 보기",
             (d, w) -> {
@@ -266,9 +270,23 @@ final class MediaPanel {
           a.button("현재 위치를 끝으로", () -> end.setText(Chapters.time(a.player.getCurrentPosition()))));
     }
     new SheetDialog.Builder(a)
-        .setTitle("음원 추출 · 구간 저장")
+        .setTitle("구간 추출")
         .setView(box)
-        .setMessage("원본 복사는 압축 프레임 경계에 맞춥니다. M4A와 MP3 변환은 다시 인코딩합니다.")
+        .setMessage("원본 그대로 복사하면 시작과 끝이 조금 달라질 수 있습니다. M4A나 MP3를 고르면 파일을 다시 인코딩합니다.")
+        .validate(() -> {
+          EditText field = start;
+          try {
+            long from = Chapters.millis(start.getText().toString());
+            field = end;
+            long to = Chapters.millis(end.getText().toString());
+            if (to <= t.duration && to - from >= 250) return true;
+            field.setError(a.tr("곡 안에서 0.25초 이상 선택하세요."));
+          } catch (IllegalArgumentException e) {
+            field.setError(e.getMessage());
+          }
+          field.requestFocus();
+          return false;
+        })
         .setPositiveButton(
             "형식 선택",
             (d, w) -> {
@@ -281,7 +299,7 @@ final class MediaPanel {
                     .setTitle("추출 형식")
                     .setItems(
                         new String[] {
-                          "원본 오디오 복사 · 지원 코덱", "M4A · AAC", "MP3", "WAV · PCM 16", "FLAC · PCM 16"
+                          "원본 그대로 복사", "M4A · AAC", "MP3", "WAV · PCM 16", "FLAC · PCM 16"
                         },
                         (dd, ww) -> extract(t, from, to, AudioExport.Mode.values()[ww]))
                     .show();
@@ -322,7 +340,7 @@ final class MediaPanel {
     TextView label = a.text("준비 중…", 15, a.ink);
     SheetDialog.Builder b =
         new SheetDialog.Builder(a)
-            .setTitle("오디오 추출 · 저장")
+            .setTitle("음원 추출")
             .setView(label)
             .setNegativeButton("백그라운드로", null);
     if (autoSave) b.setNeutralButton("중지", (d, w) -> ExportService.stop.set(true));
@@ -372,7 +390,7 @@ final class MediaPanel {
     File f = ExportService.staged(a);
     boolean ready = f != null && f.isFile();
     new SheetDialog.Builder(a)
-        .setTitle(ready ? "추출 완료 · 저장 대기" : "오디오 추출 다시 시작")
+        .setTitle(ready ? "저장할 위치 선택" : "음원 추출 다시 시도")
         .setMessage(
             p.getString("title", "")
                 + (p.contains("batch") ? " · " + p.getInt("index", 0) + "곡 완료 · 미완료 곡부터 재개" : "")
@@ -471,13 +489,13 @@ final class MediaPanel {
     for (Library.Track t : pending) if (t.video && t.art.isEmpty()) videoSource = true;
     String[] options =
         videoSource
-            ? new String[] {"표지와 가사 검색", "가사만", "표지만 검색", "영상 장면을 표지로 · 오프라인"}
+            ? new String[] {"표지와 가사 검색", "가사만", "표지만 검색", "동영상에서 표지 만들기"}
             : new String[] {"표지와 가사 검색", "가사만", "표지만 검색"};
     new SheetDialog.Builder(a)
-        .setTitle("앨범아트 · 가사 자동 매칭")
+        .setTitle("앨범아트와 가사 찾기")
         .setMessage(
-            "빈 항목만 찾습니다. 표지를 먼저 찾고 가사는 별도로 처리합니다. 곡명·가수·앨범·녹음 ID로 iTunes 및 가사 서비스를 조회합니다. 일치하는 표지가"
-                + " 없으면 영상 프레임을 사용합니다.")
+            "비어 있는 항목만 채웁니다. 검색할 때 곡명, 가수, 앨범명과 녹음 ID를 iTunes와 가사 서비스에 보냅니다. "
+                + "동영상 표지를 찾지 못하면 영상 속 장면을 사용합니다.")
         .setItems(
             options,
             (d, w) -> {
@@ -555,7 +573,7 @@ final class MediaPanel {
     TextView status = a.text("검색 준비 중…", 14, a.ink);
     SheetDialog dialog =
         new SheetDialog.Builder(a)
-            .setTitle("앨범아트 · 가사 자동 매칭")
+            .setTitle("앨범아트와 가사 찾기")
             .setView(status)
             .setNegativeButton("취소", (d, w) -> stop.set(true))
             .create();

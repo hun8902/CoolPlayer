@@ -135,8 +135,8 @@ final class LyricTools {
     SharedPreferences p = LyricJob.prefs(a);
     box.addView(
         a.text(
-            "가사 검색 시 곡명·가수·앨범 및 확인 가능한 녹음 ID를 LRCLIB, 벅스, MusicBrainz에 조회합니다. 음원은 전송하지 않습니다. 자동 검색은"
-                + " 새 곡의 빈 가사만 채웁니다.",
+            "자동 검색을 켜면 새로 추가한 곡 중 가사가 없는 곡만 자동으로 찾습니다.\n\n"
+                + "곡명, 가수, 앨범명과 녹음 ID를 LRCLIB, 벅스, MusicBrainz에 보냅니다. 음원 파일은 보내지 않습니다.",
             14,
             a.muted));
     a.settingSwitch(
@@ -146,7 +146,7 @@ final class LyricTools {
         b -> p.edit().putBoolean("auto", b).apply());
     a.settingSwitch(
         box,
-        "일괄 검색은 Wi-Fi에서만",
+        "Wi-Fi에서만 여러 곡 검색",
         p.getBoolean("wifi", false),
         b -> {
           p.edit().putBoolean("wifi", b).apply();
@@ -155,7 +155,7 @@ final class LyricTools {
         });
     a.settingSwitch(
         box,
-        "줄마다 재생 시각 표시",
+        "가사 앞에 시간 표시",
         LyricFiles.settings(a).getBoolean("lyricTimes", false),
         b -> {
           LyricFiles.settings(a).edit().putBoolean("lyricTimes", b).apply();
@@ -175,24 +175,24 @@ final class LyricTools {
       if (!LyricData.protectedSong(t) && (op != LyricJob.FILL || LyricData.missing(t)))
         byId.put(t.id, t);
     if (byId.isEmpty()) {
-      a.toast("검색 가능한 곡이 없습니다");
+      a.toast("검색할 곡이 없습니다");
       return;
     }
     String detail =
         op == LyricJob.FILL
-            ? "빈 가사만 채웁니다."
+            ? "가사가 없는 곡만 찾습니다."
             : op == LyricJob.UPGRADE
-                ? "이 앱이 자동 저장한 동일 본문만 시간 가사로 바꿉니다. 그 외에는 비교 후 선택하세요."
-                : "새 후보를 모읍니다. 직접 선택하기 전에는 교체하지 않습니다.";
+                ? "앱이 자동으로 저장한 가사와 내용이 같으면 시간만 추가합니다. 나머지는 직접 비교한 뒤 바꿀 수 있습니다."
+                : "검색 결과를 비교한 뒤 원하는 가사만 저장하세요. 선택하기 전까지 기존 가사는 그대로입니다.";
     new SheetDialog.Builder(a)
-        .setTitle("가사를 한 번에 가져올까요?")
+        .setTitle("가사를 검색할까요?")
         .setMessage(
             byId.size()
                 + "곡 · "
                 + detail
-                + "\n잠금·연주곡은 제외합니다. 온라인 검색 시 곡명·가수·앨범과 녹음 ID를 가사 및 음악 정보 서비스에 조회합니다.")
+                + "\n잠근 곡과 연주곡은 건너뜁니다. 검색에 필요한 곡명, 가수, 앨범명과 녹음 ID를 온라인 서비스에 보냅니다.")
         .setPositiveButton(
-            "가사 가져오기",
+            op == LyricJob.CHECK ? "검색 시작" : "가사 가져오기",
             (d, w) -> {
               LyricJob.enqueue(a, new ArrayList<>(byId.values()), op);
               progress();
@@ -248,6 +248,10 @@ final class LyricTools {
     TextView text = a.text("작업을 확인하고 있습니다", 15, a.ink);
     text.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
     box.addView(text);
+    TextView providers = a.text("", 13, a.muted);
+    providers.setPadding(0, a.dp(6), 0, 0);
+    providers.setVisibility(View.GONE);
+    box.addView(providers);
     ProgressBar bar = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
     bar.setIndeterminate(true);
     box.addView(bar, new LinearLayout.LayoutParams(-1, a.dp(24)));
@@ -299,7 +303,7 @@ final class LyricTools {
         choices.removeAllViews();
         if (notes.isEmpty()) {
           choices.addView(a.text("아직 검색한 곡이 없습니다", 14, a.muted));
-        } else if (!states.containsValue("review") && !states.containsValue("failed")) {
+        } else if (!states.containsValue("review") && !states.containsValue("failed") && !states.containsValue("waiting")) {
           filter = "";
           TextView caption = a.text("곡별 결과 · " + notes.size() + "곡", 14, a.muted);
           caption.setPadding(a.dp(4), a.dp(10), 0, a.dp(6));
@@ -307,9 +311,9 @@ final class LyricTools {
         } else {
           if (!states.containsValue(filter)) filter = "";
           select("", "전체", notes.size());
-          for (String key : new String[]{"review", "failed"}) {
+          for (String key : new String[]{"waiting", "review", "failed"}) {
             int count = Collections.frequency(states.values(), key);
-            if (count > 0) select(key, key.equals("review") ? "교체 검토" : "실패", count);
+            if (count > 0) select(key, key.equals("waiting") ? "대기" : key.equals("review") ? "비교" : "실패", count);
           }
         }
         List<Track> tracks = new ArrayList<>();
@@ -348,8 +352,11 @@ final class LyricTools {
         int total = prefs.getInt("total", 0);
         int done = prefs.getInt("done", 0);
         String status = LyricJob.status(a);
-        text.setText(waiting < 0 ? "작업 기록을 읽지 못했습니다"
-            : preparing ? "검색 목록을 준비하고 있습니다" : status);
+        text.setText(waiting < 0 ? "검색 기록을 열 수 없습니다"
+            : preparing ? "검색할 곡을 확인하고 있습니다" : status);
+        String availability = active && !paused ? LyricJob.providerStatus(a) : "";
+        providers.setText(availability);
+        providers.setVisibility(availability.isEmpty() ? View.GONE : View.VISIBLE);
         bar.setVisibility(preparing || active || (total > 0 && done == total) ? View.VISIBLE : View.GONE);
         bar.setIndeterminate(preparing || total == 0 && !paused);
         bar.setMax(Math.max(1, total));
@@ -365,7 +372,7 @@ final class LyricTools {
       }
 
       String state() {
-        return LyricJob.status(a) + "/" + LyricJob.preparing.get() + "/" + prefs.getBoolean("paused", false)
+        return LyricJob.status(a) + "/" + LyricJob.providerStatus(a) + "/" + LyricJob.preparing.get() + "/" + prefs.getBoolean("paused", false)
             + "/" + prefs.getLong("reviewChanged", 0);
       }
 
@@ -418,7 +425,7 @@ final class LyricTools {
         ui(() -> {
           if (!loading.isShowing()) return;
           loading.dismiss();
-          a.toast("이전 검토 이후 곡 정보가 바뀌었습니다");
+          a.toast("곡 정보가 바뀌었습니다. 다시 검색해 주세요.");
           track(a.library.find(t.id));
         });
       }
@@ -517,7 +524,7 @@ final class LyricTools {
             a.muted));
     boolean same = LyricData.body(before.lyrics).equals(LyricData.body(r.text));
     if (!before.lyrics.isEmpty())
-      box.addView(a.text(same ? "본문 일치 · 시간 정보 비교" : "본문이 달라집니다. 번역·발음과 버전을 확인하세요.", 14, a.accent));
+      box.addView(a.text(same ? "가사는 같습니다. 시간이 맞는지 확인하세요." : "가사 내용이 다릅니다. 저장하기 전에 확인하세요.", 14, a.accent));
     LinearLayout columns = a.expanded() ? a.row() : a.column();
     for (int i = 0; i < 2; i++) {
       if (i == 0 && before.lyrics.isEmpty()) continue;
@@ -609,17 +616,17 @@ final class LyricTools {
     if (t == null) return;
     Track before = t.copy();
     String[] actions = {
-      "가사 자동 검색 · 비교",
-      "곡명·가수 직접 검색",
-      "검색용 원제 · 가수 · 녹음 ID",
-      "기억한 연결 해제",
+      "자동으로 찾기",
+      "직접 검색",
+      "검색할 곡 정보",
+      "저장한 검색 정보 지우기",
       LyricData.locked(t) ? "가사 잠금 해제" : "가사 잠금",
       LyricData.instrumental(t) ? "연주곡 해제" : "연주곡으로 지정",
-      "잘못된 가사 신고 · 다시 찾기",
-      "제외한 후보 초기화",
+      "잘못된 가사 다시 찾기",
+      "제외한 가사 다시 표시",
       "이전 가사 복원",
-      "시간 자동 추정 · 초안",
-      "가사 편집 · 연습",
+      "싱크 자동 맞춤",
+      "가사 연습",
       "가사 설정",
       "보관함 전체 가사 관리"
     };
@@ -644,18 +651,21 @@ final class LyricTools {
           return;
         case 2:
           s.form(
-              "표시 이름은 유지됩니다",
+              "검색할 곡 정보",
               Studio.parts("검색할 원제|가수 이름|ISRC 또는 MusicBrainz 녹음 ID"),
               new String[] {t.lyricSearchTitle, t.lyricArtist, t.lyricRecording},
               v -> {
-                if (!LyricData.same(a.library.find(t.id), before)) return;
                 if (v[0].length() > 250
                     || v[1].length() > 250
                     || !v[2].matches(
                         "(?i)(?:[a-z]{2}[a-z0-9]{3}[0-9]{7}|[a-f0-9-]{36})?")) {
                   a.toast("원제·가수 또는 녹음 ID 형식을 확인하세요");
-                  return;
+                  return false;
                 }
+                return true;
+              },
+              v -> {
+                if (!LyricData.same(a.library.find(t.id), before)) { a.toast("곡이 변경되었습니다"); return; }
                 t.lyricSearchTitle = v[0];
                 t.lyricArtist = v[1];
                 t.lyricRecording = v[2];
@@ -713,20 +723,20 @@ final class LyricTools {
       row.accept(box, 1);
       row.accept(box, 6);
     }
-    LinearLayout search = a.fold(box, "검색 이름과 제외 목록", optionsOnly);
+    LinearLayout search = a.fold(box, "검색 설정", optionsOnly);
     row.accept(search, 2);
     if (!t.lyricSearchTitle.isEmpty() || !t.lyricArtist.isEmpty() || !t.lyricRecording.isEmpty() || !t.lyricSource.isEmpty())
       row.accept(search, 3);
     if (!t.lyricRejected.isEmpty()) row.accept(search, 7);
     if (optionsOnly) row.accept(search, 6);
-    LinearLayout editing = a.fold(box, "가사 수정과 시간 맞추기", false);
+    LinearLayout editing = a.fold(box, "가사 편집", false);
     a.settingRow(editing, "edit", "가사 편집", "", () -> { dialog.dismiss(); a.editLyrics(t); });
     row.accept(editing, 9);
     row.accept(editing, 10);
-    LinearLayout protect = a.fold(box, "가사 잠금과 복원", false);
+    LinearLayout protect = a.fold(box, "저장된 가사", false);
     for (int i : new int[]{4, 5, 8}) row.accept(protect, i);
     if (!optionsOnly) {
-      LinearLayout settings = a.fold(box, "보관함과 설정", false);
+      LinearLayout settings = a.fold(box, "가사 관리", false);
       row.accept(settings, 11);
       if (!a.pages.inLyrics) row.accept(settings, 12);
     }

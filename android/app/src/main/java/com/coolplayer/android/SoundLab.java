@@ -159,16 +159,16 @@ final class SoundLab {
   void show() {
     Track t = a.current();
     s.menu(
-        "속도와 음향 효과",
+        "음향 효과",
         Studio.parts(
-            "속도 · 음높이|채널 · 공간감 · 야간 압축|이퀄라이저|레벨 · 위상 · 순간 음량|현재 설정을 곡에 저장|현재 설정을 장르에 저장|곡"
+            "재생 속도와 음높이|채널 설정|이퀄라이저|실시간 음량 분석|이 곡에 적용|이 장르에 적용|곡"
                 + " · 장르 설정 해제|"
-                + (s.on("sound.off") ? "효과 다시 켜기" : "추가 효과 우회")
-                + "|추가 음향 초기화|곡 사이 크로스페이드"),
+                + (s.on("sound.off") ? "효과 다시 켜기" : "추가 효과 끄기")
+                + "|추가 음향 초기화|크로스페이드"),
         i -> {
           int[] v = parse(s.get("sound.base"));
           if (i == 0) {
-            if (a.player == null) return;
+            if (a.player == null) { a.toast("재생 서비스를 준비하고 있습니다"); return; }
             PlaybackParameters p = a.player.getPlaybackParameters();
             s.form(
                 "재생 조절",
@@ -180,12 +180,17 @@ final class SoundLab {
                     int pitch = Integer.parseInt(vals[1]);
                     if (!(speed >= .5 && speed <= 2) || Math.abs((long) pitch) > 12)
                       throw new IllegalArgumentException();
-                    if (a.player != null)
-                      a.player.setPlaybackParameters(
-                          new PlaybackParameters(speed, (float) Math.pow(2, pitch / 12.)));
+                    return true;
                   } catch (IllegalArgumentException ex) {
-                    a.toast("범위를 확인하세요");
+                    a.toast("속도는 0.5~2배, 음높이는 -12~12 사이로 입력하세요.");
+                    return false;
                   }
+                },
+                vals -> {
+                  if (a.player == null) { a.toast("재생 서비스를 준비하고 있습니다"); return; }
+                  a.player.setPlaybackParameters(new PlaybackParameters(
+                      Float.parseFloat(vals[0]), (float) Math.pow(2, Integer.parseInt(vals[1]) / 12.)));
+                  a.toast("재생 설정을 적용했습니다");
                 });
           }
           if (i == 1)
@@ -205,7 +210,7 @@ final class SoundLab {
                             throw new IllegalArgumentException();
                           save(v);
                         } catch (IllegalArgumentException e) {
-                          a.toast("범위를 확인하세요");
+                          a.toast("각 항목에 표시된 범위 안에서 숫자를 입력하세요.");
                         }
                       });
                 });

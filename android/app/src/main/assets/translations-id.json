@@ -328,5 +328,6 @@
   "가사 메뉴의 ‘가사 파일 내보내기’에서 원하는 폴더에 LRC 또는 TXT 파일로 보관할 수 있습니다.": "Pilih Ekspor lirik di menu lirik untuk menyimpan file LRC atau TXT ke folder yang Anda pilih.",
   "재생목록·설정·앱에서 저장한 가사와 변경한 앨범아트는 앱 전용 공간에 저장됩니다. 별도로 보관할 가사는 파일로 내보내세요. 사용자가 외부 폴더에 보관한 원본 파일과 앱 전용 데이터는 저장 위치가 다릅니다.": "Daftar putar, pengaturan, lirik yang disimpan, dan karya seni khusus disimpan di penyimpanan khusus aplikasi. Ekspor lirik yang ingin Anda simpan secara terpisah. File asli yang disimpan di folder eksternal disimpan secara terpisah dari data aplikasi.",
   "앨범아트 배경 (테스트)": "Latar sampul album (uji coba)",
-  "전체 화면 가사": "Lirik layar penuh"
+  "전체 화면 가사": "Lirik layar penuh",
+  "재생목록, 위젯": "Daftar putar dan widget"
 }

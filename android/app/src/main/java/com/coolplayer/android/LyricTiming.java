@@ -88,14 +88,15 @@ final class LyricTiming implements AudioExport.Sink {
 
   static void draft(MainActivity a, Track t) {
     if (t.lyrics.trim().isEmpty() || t.duration < 1000 || t.duration > 1800000 || t.missing) {
-      a.toast("가사가 있고 연결된 30분 이내 음원을 선택하세요");
+      a.toast("가사가 있는 30분 이내 곡을 선택하세요. 원본 파일도 필요합니다.");
       return;
     }
     AtomicBoolean stop = new AtomicBoolean();
     SheetDialog progress =
         new SheetDialog.Builder(a)
-            .setTitle("기기에서 시간 추정")
-            .setMessage("음량 변화와 문장 길이로 만든 초안입니다. 간주와 보컬 시작 위치를 확인하세요.")
+            .setTitle("가사 싱크를 맞추는 중…")
+            .setView(new android.widget.ProgressBar(a))
+            .setMessage("음량과 가사 길이로 각 줄의 시작 시간을 계산합니다. 저장하기 전에 노래에 맞는지 확인하세요.")
             .setNegativeButton("취소", (d, w) -> stop.set(true))
             .show();
     progress.setOnDismissListener(d -> stop.set(true));

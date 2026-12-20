@@ -59,7 +59,7 @@ final class LyricsLibraryPage {
     tabs.setPadding(a.dp(3), a.dp(3), a.dp(3), a.dp(3));
     tabs.setBackground(a.shape(a.card, 15));
     for (boolean jobs : new boolean[]{false, true}) {
-      TextView b = a.pages.link(jobs ? "history" : "lyrics", jobs ? "진행 상황과 결과" : "보관함", () -> {
+      TextView b = a.pages.link(jobs ? "history" : "lyrics", jobs ? "검색 현황" : "보관함", () -> {
         if (jobs == progress) return;
         progress = jobs;
         a.render();
@@ -91,7 +91,11 @@ final class LyricsLibraryPage {
     scopeButton.setEllipsize(TextUtils.TruncateAt.END);
     scopeButton.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
     actions.addView(scopeButton, new LinearLayout.LayoutParams(0, -2, 1));
-    actions.addView(a.pages.link("sort", "필터", this::chooseFilter));
+    TextView options = a.pages.link("sort", "필터", this::chooseFilter);
+    options.setEnabled(false);
+    options.setAlpha(.55f);
+    filterOptions = options;
+    actions.addView(options);
     controls.addView(actions);
     filters = a.row();
     controls.addView(filters);
@@ -109,7 +113,8 @@ final class LyricsLibraryPage {
     spinner = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
     spinner.setIndeterminate(true);
     controls.addView(spinner, new LinearLayout.LayoutParams(-1, a.dp(8)));
-    message = a.text("가사와 시간을 확인하고 있습니다", 13, a.muted);
+    message = a.text("가사를 확인하는 중입니다", 13, a.muted);
+    message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
     message.setPadding(a.dp(4), a.dp(8), 0, a.dp(4));
     controls.addView(message);
     clearFilter = a.pages.link("close", "필터 해제", () -> {
@@ -121,11 +126,20 @@ final class LyricsLibraryPage {
     load();
   }
 
+  private TextView filterOptions;
+
   private void load() {
     if (!visible() || progress) return;
     int token = ++generation;
     if (task != null) task.cancel(true);
     spinner.setVisibility(View.VISIBLE);
+    filterOptions.setEnabled(false);
+    filterOptions.setAlpha(.55f);
+    bulk.setEnabled(false);
+    bulk.setAlpha(.55f);
+    message.setOnClickListener(null);
+    message.setVisibility(View.VISIBLE);
+    message.setText(a.tr("가사를 확인하는 중입니다"));
     ArrayList<Track> snapshot = new ArrayList<>();
     for (Track track : a.library.tracks)
       if (selected == null || selected.contains(track.id)) snapshot.add(track.copy());
@@ -136,6 +150,8 @@ final class LyricsLibraryPage {
         a.lyricTools.ui(() -> {
           if (token != generation || !visible()) return;
           audit = next;
+          filterOptions.setEnabled(true);
+          filterOptions.setAlpha(1f);
           spinner.setVisibility(View.GONE);
           message.setOnClickListener(null);
           scopeButton.setText(String.format(Locale.getDefault(), "%s · %d곡", scope, next.all.size()));
@@ -167,7 +183,7 @@ final class LyricsLibraryPage {
     List<String> keys = new ArrayList<>();
     keys.add("");
     keys.addAll(audit.groups.keySet());
-    String[] names = keys.stream().map(k -> (k.isEmpty() ? "전체" : k) + " · " + matches(k).size() + "곡")
+    String[] names = keys.stream().map(k -> (k.isEmpty() ? "전체" : LyricData.display(k)) + " · " + matches(k).size() + "곡")
         .toArray(String[]::new);
     a.studio.menu("가사 상태", names, i -> { filter = keys.get(i); update(true); });
   }
@@ -201,12 +217,12 @@ final class LyricsLibraryPage {
   }
 
   private void update(boolean reset) {
-    if (audit == null || !visible() || progress) return;
+    if (audit == null || !visible() || progress || !filterOptions.isEnabled()) return;
     int first = reset ? 0 : position, top = reset ? 0 : offset;
     filters.removeAllViews();
     counter(LyricData.NONE, "가사 없음", "lyrics", a.accent);
-    counter(LyricData.PLAIN, "시간 없음", "clock", a.darkTheme ? 0xffeeb366 : 0xffa56817);
-    counter(TIME, "시간 오류", "history", a.darkTheme ? 0xffffa4a0 : 0xffba4848);
+    counter(LyricData.PLAIN, "싱크 없음", "clock", a.darkTheme ? 0xffeeb366 : 0xffa56817);
+    counter(TIME, "싱크 오류", "history", a.darkTheme ? 0xffffa4a0 : 0xffba4848);
     String text = Studio.compact(query);
     List<Track> tracks = new ArrayList<>();
     int eligible = 0;
@@ -216,24 +232,24 @@ final class LyricsLibraryPage {
       if (!LyricData.protectedSong(t)) eligible++;
     }
     adapter.set(tracks, audit.notes, Collections.emptySet(), false);
-    String caption = filter.isEmpty() ? "전체" : filter.equals(TIME) ? "시간 오류 · 일부 누락 포함" : filter;
+    String caption = filter.isEmpty() ? "전체" : filter.equals(TIME) ? "시간이 잘못되거나 빠진 가사" : LyricData.display(filter);
     if (tracks.isEmpty()) caption += " · 해당하는 곡이 없습니다";
     else caption += " · " + tracks.size() + "곡";
     message.setText(caption);
     message.setVisibility(filter.isEmpty() && text.isEmpty() && !tracks.isEmpty() ? View.GONE : View.VISIBLE);
     clearFilter.setVisibility(filter.isEmpty() ? View.GONE : View.VISIBLE);
-    bulk.setVisibility(View.VISIBLE);
+    bulk.setVisibility(tracks.isEmpty() ? View.GONE : View.VISIBLE);
     bulk.setEnabled(eligible > 0);
     bulk.setAlpha(eligible > 0 ? 1f : .55f);
     if (eligible == 0 && !tracks.isEmpty()) {
       message.setVisibility(View.VISIBLE);
       message.setText(String.format(Locale.getDefault(), "%s · %s", caption,
-          a.tr("잠금, 연주곡, 연결이 끊긴 곡은 자동 검색에서 제외됩니다")));
+          a.tr("잠근 곡, 연주곡, 원본이 없는 곡은 건너뜁니다")));
     }
-    String action = filter.equals(LyricData.NONE) ? "없는 가사 가져오기" : timing() ? "시간 가사 찾기"
-        : filter.isEmpty() && text.isEmpty() ? "전체 가사 검색" : "목록의 가사 검색";
+    String action = filter.equals(LyricData.NONE) ? "빠진 가사 찾기" : timing() ? "싱크 가사 찾기"
+        : filter.isEmpty() && text.isEmpty() ? "전체 가사 검색" : "검색 결과에서 가사 찾기";
     bulk.setText(eligible == 0 ? a.tr("검색할 곡이 없습니다")
-        : String.format(Locale.getDefault(), "%s · %d곡", action, eligible));
+        : String.format(Locale.getDefault(), "%s · %d%s", a.tr(action), eligible, a.tr("곡")));
     list.setSelectionFromTop(first, top);
     list.setOnScrollListener(new AbsListView.OnScrollListener() {
       public void onScrollStateChanged(AbsListView v, int state) {}
@@ -289,13 +305,13 @@ final class LyricsLibraryPage {
       title.setEllipsize(TextUtils.TruncateAt.END);
       labels.addView(title);
       String note = notes.getOrDefault(t.id, "");
-      String state = results ? note : LyricData.state(t) + (note.isEmpty() ? "" : " · " + note);
+      String state = results ? note : LyricData.display(LyricData.state(t)) + (note.isEmpty() ? "" : " · " + note);
       if (!results && LyricData.locked(t)) state += " · 잠금";
       if (t.missing) state += " · 음원 없음";
       labels.addView(a.text(t.artist + " · " + state, 12, a.darkTheme ? a.muted : 0xff58677c));
       row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
       boolean review = candidates.contains(t.id);
-      row.addView(a.icon(review ? "lyrics" : "search", review ? "교체 후보 확인" : "가사 직접 검색", () -> {
+      row.addView(a.icon(review ? "lyrics" : "search", review ? "가사 비교" : "가사 직접 검색", () -> {
         Track live = a.library.find(t.id);
         if (live == null) { a.toast("곡을 찾을 수 없습니다"); return; }
         if (review) a.lyricTools.review(live);

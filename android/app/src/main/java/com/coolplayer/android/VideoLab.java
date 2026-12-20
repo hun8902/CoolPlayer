@@ -142,8 +142,8 @@ final class VideoLab implements Runnable {
     s.menu(
         "영상 설정 · " + t.title,
         Studio.parts(
-            "대체 음원 지정|싱크 보정|시작 위치 자동 비교|원본 소리로 복원|내장 오디오 선택 · 추출|다른 앵글로 이동|화면 회전|확대 · 여백 제거|프레임"
-                + " 갤러리|작은 화면으로 보기|대체 음원으로 MP4 내보내기"),
+            "다른 음원 선택|소리 싱크 조절|시작 시간 비교|원래 소리로 복원|오디오 트랙 선택|다른 영상으로 전환|화면 회전|화면 크기|장면 모아보기"
+                + "|작은 화면으로 보기|선택한 음원으로 MP4 저장"),
         i -> {
           if (i == 0 || i == 5) {
             List<Track> songs = new ArrayList<>(a.library.tracks);

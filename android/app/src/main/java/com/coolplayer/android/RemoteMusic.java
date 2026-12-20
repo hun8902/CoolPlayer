@@ -282,10 +282,15 @@ final class RemoteMusic {
   void download(Song song, boolean pin) {
     TextView label = a.text("연결 중", 16, a.ink);
     AtomicBoolean stop = new AtomicBoolean();
+    LinearLayout box = a.column();
+    box.addView(label);
+    ProgressBar bar = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
+    bar.setIndeterminate(true);
+    box.addView(bar, new LinearLayout.LayoutParams(-1, a.dp(24)));
     SheetDialog d =
         new SheetDialog.Builder(a)
             .setTitle(song.title)
-            .setView(label)
+            .setView(box)
             .setNegativeButton("중지", (v, w) -> stop.set(true))
             .show();
     d.setOnCancelListener(x -> stop.set(true));
@@ -308,9 +313,18 @@ final class RemoteMusic {
                 while ((n = in.read(buf)) != -1) {
                   if (stop.get() || !allowed() || bytes + n > limit) throw new IOException();
                   out.write(buf, 0, n);
-                  if (bytes / 1048576 != (bytes + n) / 1048576) {
-                    long mb = (bytes + n) / 1048576;
-                    a.organizer.ui(() -> label.setText(mb + " MB"));
+                  long received = bytes + n;
+                  if (bytes == 0 || bytes / 262144 != received / 262144 || received == expected) {
+                    a.organizer.ui(() -> {
+                      if (!d.isShowing()) return;
+                      String size = android.text.format.Formatter.formatShortFileSize(a, received);
+                      if (expected > 0) {
+                        bar.setIndeterminate(false);
+                        bar.setProgress((int) (100d * received / expected));
+                        size += " / " + android.text.format.Formatter.formatShortFileSize(a, expected);
+                      }
+                      label.setText(size);
+                    });
                   }
                   bytes += n;
                 }

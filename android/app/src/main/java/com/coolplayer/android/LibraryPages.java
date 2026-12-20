@@ -57,8 +57,14 @@ final class LibraryPages {
         a.render();
         return;
       }
+      if (!lyrics.query.isEmpty()) { lyrics.query = ""; a.render(); return; }
       inLyrics = false;
-    } else if (!term.isEmpty() || !category.isEmpty()) {
+    } else if (!term.isEmpty()) {
+      term = "";
+      toolScroll = 0;
+      a.render();
+      return;
+    } else if (!category.isEmpty()) {
       term = category = "";
       toolScroll = 0;
       a.render();
@@ -205,8 +211,10 @@ final class LibraryPages {
     field.setSingleLine();
     field.setHint(a.tr(hint));
     field.setText(initial);
+    field.setSelection(initial.length());
+    field.setMinHeight(a.dp(48));
     KeyboardDismiss.done(field);
-    box.addView(field, new LinearLayout.LayoutParams(0, a.dp(48), 1));
+    box.addView(field, new LinearLayout.LayoutParams(0, -2, 1));
     TextView clear = a.icon("close", a.tr("검색어 지우기"), () -> field.setText(""));
     clear.setVisibility(initial.isEmpty() ? View.GONE : View.VISIBLE);
     box.addView(clear);

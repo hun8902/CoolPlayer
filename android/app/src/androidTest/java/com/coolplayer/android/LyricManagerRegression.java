@@ -71,6 +71,35 @@ public final class LyricManagerRegression extends Instrumentation {
     } catch (Lyrics.HttpFailure offline) {
       check(offline.status == 503 && offline.waiting().contains("벅스 일시 장애"), "Bugs 503 is retained");
     }
+    Lyrics.HttpFailure blockedBugs = new Lyrics.HttpFailure(429, "music.bugs.co.kr", until);
+    org.json.JSONObject match = new org.json.JSONObject().put("trackName", ben.title)
+        .put("artistName", ben.artist).put("id", "123").put("duration", 234.44)
+        .put("syncedLyrics", upgraded);
+    int[] calls = {0, 0};
+    LyricsAuto.Fetcher bugsLimited = url -> {
+      if (url.contains("bugs.co.kr")) { calls[0]++; throw blockedBugs; }
+      calls[1]++;
+      if (url.contains("/api/get/")) return match.toString();
+      return new org.json.JSONArray().put(match).toString();
+    };
+    Track alternate = ben.copy();
+    alternate.lyricSource = "";
+    check(upgraded.equals(LyricResolver.resolve(alternate, bugsLimited))
+        && alternate.match.source.equals("LRCLIB") && calls[0] == 1 && calls[1] >= 2,
+        "Bugs 429 still searches LRCLIB and resolves timed text");
+    Lyrics.Page manual = Lyrics.search(ben.title, ben.artist, 0, bugsLimited);
+    check(manual.results.size() == 1 && manual.summary().contains("LRCLIB")
+        && manual.summary().contains("벅스 요청 제한"), "manual partial success");
+    match.remove("syncedLyrics");
+    match.put("plainLyrics", "시간이 없는 가상 테스트 문장입니다. 다른 출처에서 제공한 일반 가사를 검토합니다. 기존 가사는 보존합니다.");
+    try {
+      LyricResolver.resolve(alternate, bugsLimited);
+      throw new AssertionError("must defer automatic replacement");
+    } catch (Lyrics.HttpFailure wait) {
+      check(wait.candidate != null && wait.candidate.source.equals("LRCLIB")
+          && blockedBugs.candidate == null && alternate.lyrics.equals(ben.lyrics),
+          "plain candidate offered separately without overwriting");
+    }
     Track show = song("밤을 달리다", "요아소비", 249000);
     show.album = "夜に駆ける - From THE FIRST TAKE";
     check(LyricData.query(show).title.equals(show.album), "version from album");

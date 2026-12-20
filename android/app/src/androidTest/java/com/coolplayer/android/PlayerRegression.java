@@ -54,6 +54,70 @@ public final class PlayerRegression extends Instrumentation {
     }
   }
 
+  <T extends View> T find(View v, Class<T> type) {
+    if (type.isInstance(v)) return type.cast(v);
+    if (v instanceof android.view.ViewGroup) {
+      android.view.ViewGroup g = (android.view.ViewGroup) v;
+      for (int i = 0; i < g.getChildCount(); i++) {
+        T hit = find(g.getChildAt(i), type);
+        if (hit != null) return hit;
+      }
+    }
+    return null;
+  }
+
+  void checkNavigation(MainActivity a) {
+    check(MainActivity.matchesSetting("EQ 저음 고음", "고음 eq"), "setting aliases");
+    ToolDirectory tools = new ToolDirectory(a.studio);
+    for (String key : new String[]{"앨범 삭제", "기기 전체", "저장공간", "중복 파일"})
+      check(tools.items.stream().anyMatch(item -> item.matches(key)), "tool " + key);
+    a.tab = "곡";
+    a.query = "ZZZ-no-match-327";
+    a.render();
+    check(a.visible.isEmpty(), "empty filtered list");
+    a.navigateBack();
+    check(a.query.isEmpty() && !a.visible.isEmpty() && !a.isFinishing(), "clear search on back");
+    a.tab = "앨범";
+    a.render();
+    android.widget.GridView grid = find(a.body, android.widget.GridView.class);
+    check(grid != null && grid.getCount() > 0, "album grid");
+    find(a.body, android.widget.EditText.class).setText("ZZZ-no-match-327");
+    check(grid.getCount() == 0, "empty album search");
+    a.navigateBack();
+    check(a.albumQuery.isEmpty() && !a.isFinishing(), "album search back");
+    a.tab = "설정";
+    a.render();
+    find(a.body, android.widget.EditText.class).setText("EQ");
+    check("EQ".equals(a.settingsQuery), "settings search");
+    android.widget.TextView header = a.body.findViewWithTag("settings-section");
+    check(header != null && header.getVisibility() == View.VISIBLE && a.tr("바로가기").contentEquals(header.getText()),
+        "EQ belongs to shortcuts");
+    find(a.body, android.widget.EditText.class).setText("31밴드");
+    check(header.getVisibility() == View.VISIBLE, "EQ alias retains section");
+    find(a.body, android.widget.EditText.class).setText("ZZZ-no-setting");
+    check(header.getVisibility() == View.GONE, "no orphan shortcut heading");
+    a.navigateBack();
+    check(a.settingsQuery.isEmpty() && !a.isFinishing(), "settings back");
+    a.tab = "곡";
+    a.render();
+    String[] labels = new String[60];
+    for (int i = 0; i < labels.length; i++) labels[i] = "item " + i;
+    labels[31] = labels[48] = "same name";
+    int[] selected = {-1};
+    SheetDialog picker = new SheetDialog.Builder(a).setTitle("picker")
+        .setItems(labels, (d, i) -> selected[0] = i).show();
+    View root = picker.getWindow().getDecorView();
+    android.widget.EditText input = find(root, android.widget.EditText.class);
+    android.widget.ListView rows = find(root, android.widget.ListView.class);
+    input.setText("no match");
+    check(rows.getCount() == 0 && rows.getEmptyView().getVisibility() == View.VISIBLE, "picker empty");
+    input.setText("SAME name");
+    check(rows.getCount() == 2, "keep duplicates");
+    rows.getAdapter().getView(1, null, rows).performClick();
+    check(selected[0] == 48 && !picker.isShowing(), "original picker index");
+    check(SheetDialog.menuIcon("재생목록만 삭제").equals("trash"), "delete icon");
+  }
+
   @Override
   public void onStart() {
     Bundle report = new Bundle();
@@ -93,8 +157,12 @@ public final class PlayerRegression extends Instrumentation {
             check(menu.icons.keySet().containsAll(actions), "player menu icons");
             for (String group : new HashSet<>(menu.sections.values()))
               check(Collections.frequency(menu.sections.values(), group) <= 4, "compact group " + group);
-            check(a.tr("더보기").contentEquals(((android.widget.TextView) tools.getChildAt(1)).getText()),
-                "visible more label");
+            for (int i = 0; i < tools.getChildCount(); i++) {
+              View key = tools.getChildAt(i);
+              check(key instanceof MainActivity.IconControl && ((android.widget.TextView) key).length() == 0
+                  && key.isClickable() && key.getContentDescription() != null, "icon-only footer " + i);
+            }
+            check(tools.getChildAt(0).isLongClickable(), "keep lyric shortcut");
             check(actions.containsAll(Arrays.asList("가사 직접 검색", "가사 편집", "이퀄라이저",
                 "A–B 구간 반복", "재생목록에 추가", "곡 정보", "보관함 가사 관리")), "player actions");
             check(actions.stream().filter(k -> !menu.collapsed.contains(menu.sections.get(k))).count() <= 10,
@@ -233,6 +301,7 @@ public final class PlayerRegression extends Instrumentation {
       runOnMainSync(
           () -> {
             a.player.pause();
+            checkNavigation(a);
             a.finish();
           });
       report.putString(

@@ -36,6 +36,8 @@ final class LyricsPanel {
 
   void loadLyrics(Library.Track t) {
 
+    lyricTouchUntil = 0;
+    lyricScroll.scrollTo(0, 0);
     lyricContent.removeAllViews();
     lyricViews.clear();
     lines = Lyrics.parse(t == null ? "" : t.lyrics);
@@ -45,7 +47,7 @@ final class LyricsPanel {
     if (t == null || t.lyrics.trim().isEmpty()) {
 
       lyricContent.setGravity(Gravity.CENTER);
-      TextView empty = host.text(host.tr("가사와 함께 들어보세요"), 18, host.muted);
+      TextView empty = host.text(host.tr("저장된 가사가 없습니다"), 18, host.muted);
       empty.setGravity(Gravity.CENTER);
       lyricContent.addView(empty);
       host.space(lyricContent, 20);
@@ -59,13 +61,19 @@ final class LyricsPanel {
         LinearLayout.LayoutParams placement = new LinearLayout.LayoutParams(-2, -2);
         placement.gravity = Gravity.CENTER_HORIZONTAL;
         lyricContent.addView(fetch, placement);
+        host.space(lyricContent, 8);
+        lyricContent.addView(host.pages.link("search", "가사 직접 검색", () -> host.searchLyrics(t)));
       }
       return;
     }
     if (lines.isEmpty()) {
-      lyricContent.addView(host.button("시간 가사 찾기", () -> host.autoLyrics(t)));
+      TextView note = host.text("이 가사는 재생에 맞춰 움직이지 않습니다.", 13, host.muted);
+      note.setGravity(Gravity.CENTER);
+      lyricContent.addView(note);
+      lyricContent.addView(host.pages.link("clock", "싱크 가사 찾기", () -> host.autoLyrics(t)));
       host.space(lyricContent, 12);
-      TextView plain = host.text(t.lyrics, host.lyricFontSize(), host.ink);
+      TextView plain = host.text(t.lyrics,
+          host.fullLyrics ? Math.max(24, host.lyricFontSize()) : host.lyricFontSize(), host.ink);
       plain.setLineSpacing(host.dp(8), 1.1f);
       lyricContent.addView(plain);
 

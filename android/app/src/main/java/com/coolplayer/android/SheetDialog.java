@@ -67,74 +67,30 @@ final class SheetDialog extends Dialog {
     header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
     View close = a.icon("close", "닫기", this::cancel);
     close.setBackground(a.shape(a.darkTheme ? 0xff363638 : 0xffe5e5ea, 22));
-    header.addView(close, new LinearLayout.LayoutParams(a.dp(36), a.dp(36)));
+    header.addView(close, new LinearLayout.LayoutParams(a.dp(48), a.dp(48)));
     surface.addView(header);
-    a.space(surface, 16);
-    ScrollView scroll =
-        new ScrollView(a) {
-          @Override
-          protected void onMeasure(int w, int h) {
-            int limit =
-                Math.max(
-                    a.dp(100),
-                    (int) (a.dp(a.getResources().getConfiguration().screenHeightDp) * .86)
-                        - a.dp(120 + spec.actions.size() * 58));
-            super.onMeasure(w, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST));
-          }
-        };
+    a.space(surface, 8);
+    ScrollView scroll = new ScrollView(a);
     scroll.setFillViewport(false);
-    scroll.setVerticalScrollBarEnabled(false);
+    // Let the sheet measure the real header and controls, including scaled text.
     LinearLayout content = a.column();
     scroll.addView(content);
-    if (!spec.flexible) surface.addView(scroll, new LinearLayout.LayoutParams(-1, -2));
+    if (!spec.flexible) surface.addView(scroll, new LinearLayout.LayoutParams(-1, -2, 1));
     if (spec.message != null) {
       TextView message = a.text(spec.message, 15, a.muted);
       message.setLineSpacing(a.dp(3), 1.05f);
       message.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(18));
-      content.addView(message);
+      (spec.flexible ? surface : content).addView(message);
     }
-    if (spec.items != null) {
+    if (spec.searchable()) {
+      buildPicker(surface);
+    } else if (spec.items != null) {
       LinearLayout group = a.column();
       group.setBackground(a.shape(a.darkTheme ? 0xff2c2c2e : Color.WHITE, 18));
       group.setClipToOutline(true);
       for (int i = 0; i < spec.items.length; i++) {
         final int index = i;
-        LinearLayout row = a.row();
-        row.setPadding(a.dp(16), a.dp(8), a.dp(12), a.dp(8));
-        row.setMinimumHeight(a.dp(48));
-        android.widget.ImageView glyph = new android.widget.ImageView(a);
-        glyph.setImageDrawable(new PlayerGlyph(menuIcon(spec.originalItems[i]), a.accent, a.dp(21)));
-        glyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(a.dp(22), a.dp(22));
-        iconParams.rightMargin = a.dp(12);
-        if (!spec.single) row.addView(glyph, iconParams);
-        if (spec.single) row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        TextView text = a.text(spec.items[i], 15, a.ink);
-        text.setIncludeFontPadding(true);
-        if (spec.single) {
-          text.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-          text.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
-          text.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY);
-        }
-        row.addView(text, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView mark =
-            a.text(
-                spec.selected == i ? "✓" : spec.navigation ? "›" : "",
-                16,
-                spec.selected == i ? a.accent : a.muted);
-        row.addView(mark);
-        row.setBackground(
-            new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(0x227788aa),
-                null,
-                a.shape(Color.WHITE, 12)));
-        row.setClickable(true);
-        row.setFocusable(true);
-        row.setOnClickListener(
-            v -> {
-              if (!spec.single) dismiss();
-              if (spec.select != null) spec.select.onClick(this, index);
-            });
+        LinearLayout row = itemRow(index);
         group.addView(row);
         if (i < spec.items.length - 1) {
           View divider = new View(a);
@@ -153,31 +109,37 @@ final class SheetDialog extends Dialog {
       if (spec.flexible) surface.addView(spec.view, new LinearLayout.LayoutParams(-1, 0, 1));
       else content.addView(spec.view, 0, new LinearLayout.LayoutParams(
           ViewGroup.LayoutParams.MATCH_PARENT,
-          spec.view instanceof EditText ? a.dp(56) : ViewGroup.LayoutParams.WRAP_CONTENT));
+          ViewGroup.LayoutParams.WRAP_CONTENT));
     }
     LinearLayout buttons = a.column();
     for (Action action : spec.actions) {
       if (action.listener == null
           && (action.label.equals(a.tr("닫기")) || action.label.equals(a.tr("확인")))) continue;
+      if (action.listener == null && spec.view == null && spec.items != null
+          && spec.actions.size() == 1 && action.label.equals(a.tr("취소"))) continue;
       a.space(buttons, 8);
       TextView b =
           a.button(
               action.label,
               () -> {
+                if (action.which == DialogInterface.BUTTON_POSITIVE && !spec.valid.getAsBoolean()) return;
                 dismiss();
                 if (action.listener != null) action.listener.onClick(this, action.which);
               });
       if (action.which == DialogInterface.BUTTON_POSITIVE) {
-        b.setBackground(a.shape(a.accent, 24));
+        b.setBackground(a.shape(action.destructive ? danger() : a.accent, 24));
         b.setTextColor(a.darkTheme ? 0xff172031 : Color.WHITE);
       } else {
         b.setBackgroundColor(Color.TRANSPARENT);
         b.setTextColor(
             action.label.contains("비우기") || action.label.contains("삭제") ? 0xffff453a : a.accent);
       }
-      buttons.addView(b, new LinearLayout.LayoutParams(-1, a.dp(50)));
+      b.setMinHeight(a.dp(50));
+      b.setSingleLine(false);
+      buttons.addView(b, new LinearLayout.LayoutParams(-1, -2));
     }
-    surface.addView(buttons);
+    if (!spec.flexible) content.addView(buttons);
+    else surface.addView(buttons);
     SwipeDismissLayout dragHost = new SwipeDismissLayout(a);
     dragHost.setOrientation(LinearLayout.VERTICAL);
     dragHost.close = this::cancel;
@@ -206,6 +168,96 @@ final class SheetDialog extends Dialog {
   @Override public boolean dispatchTouchEvent(MotionEvent event) {
     KeyboardDismiss.outside(getWindow(), event);
     return super.dispatchTouchEvent(event);
+  }
+
+  private int danger() { return a.darkTheme ? 0xffff9089 : 0xffb62427; }
+
+  private static boolean destructive(String label) {
+    return label.endsWith("삭제") || label.endsWith("비우기") || label.endsWith("제거");
+  }
+
+  private LinearLayout itemRow(int index) {
+    LinearLayout row = a.row();
+    row.setPadding(a.dp(16), a.dp(8), a.dp(12), a.dp(8));
+    row.setMinimumHeight(a.dp(48));
+    String label = spec.originalItems[index];
+    int color = !spec.single && destructive(label) ? danger() : a.accent;
+    android.widget.ImageView glyph = new android.widget.ImageView(a);
+    glyph.setImageDrawable(new PlayerGlyph(menuIcon(label), color, a.dp(21)));
+    glyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(a.dp(22), a.dp(22));
+    iconParams.rightMargin = a.dp(12);
+    if (!spec.single) row.addView(glyph, iconParams);
+    if (spec.single) row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+    TextView text = a.text(spec.items[index], 15, color == a.accent ? a.ink : color);
+    text.setIncludeFontPadding(true);
+    if (spec.single) {
+      text.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+      text.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+      text.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY);
+    }
+    row.addView(text, new LinearLayout.LayoutParams(0, -2, 1));
+    TextView mark =
+        a.text(
+            spec.selected == index ? "✓" : spec.navigation ? "›" : "",
+            16,
+            spec.selected == index ? a.accent : a.muted);
+    row.addView(mark);
+    row.setBackground(
+        new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x227788aa),
+            null,
+            a.shape(Color.WHITE, 12)));
+    row.setSelected(spec.selected == index);
+    row.setClickable(true);
+    row.setFocusable(true);
+    row.setOnClickListener(
+        v -> {
+          if (!spec.single) dismiss();
+          if (spec.select != null) spec.select.onClick(this, index);
+        });
+    return row;
+  }
+
+  // Filter by original index. Duplicate names and translated labels must never change the target.
+  private void buildPicker(LinearLayout parent) {
+    ListView list = new ListView(a);
+    list.setBackground(a.shape(a.darkTheme ? 0xff2c2c2e : Color.WHITE, 18));
+    list.setClipToOutline(true);
+    ArrayList<Integer> indices = new ArrayList<>();
+    String[] keys = new String[spec.items.length];
+    for (int i = 0; i < keys.length; i++) {
+      indices.add(i);
+      keys[i] = Studio.compact(spec.items[i] + " " + spec.originalItems[i]);
+    }
+    BaseAdapter adapter = new BaseAdapter() {
+      public int getCount() { return indices.size(); }
+      public Integer getItem(int position) { return indices.get(position); }
+      public long getItemId(int position) { return getItem(position); }
+      public View getView(int position, View old, ViewGroup container) {
+        return itemRow(getItem(position));
+      }
+    };
+    list.setItemsCanFocus(true);
+    list.setAdapter(adapter);
+    TextView empty = a.text("검색 결과 없음", 15, a.muted);
+    empty.setGravity(Gravity.CENTER);
+    empty.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    parent.setFocusableInTouchMode(true);
+    parent.requestFocus();
+    a.pages.search(parent, "목록에서 검색", "", value -> {
+      String term = Studio.compact(value);
+      indices.clear();
+      for (int i = 0; i < keys.length; i++) if (keys[i].contains(term)) indices.add(i);
+      adapter.notifyDataSetChanged();
+      list.setSelection(term.isEmpty() ? Math.max(0, spec.selected) : 0);
+    });
+    a.space(parent, 8);
+    parent.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
+    parent.addView(empty, new LinearLayout.LayoutParams(-1, 0, 1));
+    list.setEmptyView(empty);
+    list.setSelection(Math.max(0, spec.selected));
+    style(list);
   }
 
   void style(View v) {
@@ -277,6 +329,7 @@ final class SheetDialog extends Dialog {
 
   static class Action {
     String label;
+    boolean destructive;
     int which;
     DialogInterface.OnClickListener listener;
 
@@ -298,6 +351,22 @@ final class SheetDialog extends Dialog {
   }
 
   static String menuIcon(String label) {
+    if (destructive(label)) return label.endsWith("제거") ? "remove" : "trash";
+    if (label.contains("위상") || label.contains("레벨")) return "wave";
+    if (label.startsWith("＋") || label.startsWith("새 ") || label.endsWith("추가")) return "add";
+    if (label.contains("위로")) return "up";
+    if (label.contains("아래로")) return "down";
+    if (label.contains("셔플") || label.contains("섞기")) return "shuffle";
+    if (label.contains("북마크") || label.contains("책갈피")) return "bookmark";
+    if (label.contains("속도") || label.contains("배속")) return "speed";
+    if (label.contains("기록") || label.contains("통계") || label.contains("최근")) return "history";
+    if (label.contains("잠금") || label.contains("비공개")) return "lock";
+    if (label.contains("서버") || label.contains("연결") || label.contains("공유")) return "link";
+    if (label.contains("백업") || label.contains("보내기")) return "export";
+    if (label.contains("시각") || label.contains("알람") || label.endsWith("분")) return "clock";
+    if (label.contains("음량") || label.contains("효과") || label.contains("음높이")) return "wave";
+    if (label.endsWith("순") || label.contains("순서")) return "sort";
+    if (label.endsWith("재생")) return "play";
     if (label.contains("기기에서") || label.contains("끊긴 파일")) return "search";
     if (label.contains("보관함 정리")) return "tools";
     if (label.contains("폴더") || label.contains("저장공간 / ")) return "folder";
@@ -336,6 +405,17 @@ final class SheetDialog extends Dialog {
     int selected = -1;
     DialogInterface.OnClickListener select;
     final ArrayList<Action> actions = new ArrayList<>();
+
+    java.util.function.BooleanSupplier valid = () -> true;
+
+    Builder validate(java.util.function.BooleanSupplier check) {
+      valid = check;
+      return this;
+    }
+
+    boolean searchable() {
+      return items != null && items.length > 8 && view == null && (message == null || message.length() <= 100);
+    }
 
     Builder(MainActivity a) {
       this.a = a;
@@ -386,7 +466,9 @@ final class SheetDialog extends Dialog {
     }
 
     Builder setPositiveButton(String s, DialogInterface.OnClickListener listener) {
-      actions.add(new Action(a.tr(s), DialogInterface.BUTTON_POSITIVE, listener));
+      Action action = new Action(a.tr(s), DialogInterface.BUTTON_POSITIVE, listener);
+      action.destructive = destructive(s);
+      actions.add(action);
       return this;
     }
 
@@ -401,6 +483,7 @@ final class SheetDialog extends Dialog {
     }
 
     SheetDialog create() {
+      if (searchable()) flexible = true;
       return new SheetDialog(this);
     }
 

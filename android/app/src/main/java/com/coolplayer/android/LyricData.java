@@ -19,6 +19,14 @@ final class LyricData {
       SYNC = "시간 가사",
       INST = "연주곡";
 
+  static String display(String type) {
+    if (PLAIN.equals(type)) return "싱크 없음";
+    if (PART.equals(type)) return "일부 줄에 시간 없음";
+    if (BAD.equals(type)) return "싱크 오류";
+    if (SYNC.equals(type)) return "싱크 가사";
+    return type;
+  }
+
   static final class Quality {
     String type, reason = "";
     int timed, plain;
@@ -28,7 +36,7 @@ final class LyricData {
     }
 
     String label() {
-      return type
+      return display(type)
           + (timed > 0 ? " · " + timed + "줄" : "")
           + (reason.isEmpty() ? "" : " · " + reason);
     }

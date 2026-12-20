@@ -21,8 +21,8 @@ final class DeviceMedia {
   DeviceMedia(MainActivity a) { this.a = a; }
 
   void choose() {
-    new SheetDialog.Builder(a).setTitle("기기에서 한 번에 찾기")
-        .setMessage("접근을 허용한 파일을 이 기기에서 찾습니다. 이미 등록한 파일은 건너뛰고 추가 전에 개수를 보여 드립니다. 영상에는 카메라로 찍은 동영상도 포함될 수 있습니다.")
+    new SheetDialog.Builder(a).setTitle("기기 전체 검색")
+        .setMessage("읽기 권한이 있는 파일에서 새 음악을 찾습니다. 검색 결과를 확인한 뒤 보관함에 추가할 수 있습니다. 동영상을 선택하면 직접 촬영한 영상도 포함될 수 있습니다.")
         .setItems(new String[]{"음악만 찾기", "음악과 동영상 찾기"}, (d, w) -> request(w == 1))
         .show();
   }
@@ -55,8 +55,8 @@ final class DeviceMedia {
         && allowed(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED));
     if (!audio && !video) {
       new SheetDialog.Builder(a).setTitle("파일을 읽을 권한이 없습니다")
-          .setMessage("폴더를 직접 선택해서 하위 폴더까지 가져올 수 있습니다.")
-          .setPositiveButton("폴더 선택", (d,w) -> a.pickMusic(1, "")).show();
+          .setMessage("폴더를 선택하면 그 안의 파일을 가져올 수 있습니다. 하위 폴더도 포함됩니다.")
+          .setPositiveButton("폴더 선택", (d,w) -> a.pickMusic(code == BOTH ? 3 : 1, "")).show();
       return;
     }
     if (a.importing || a.library == null) { a.toast("보관함을 준비하고 있습니다"); return; }
@@ -78,7 +78,7 @@ final class DeviceMedia {
         a.importing = false;
         if (a.destroyed || !busy.isShowing()) return;
         busy.dismiss();
-        SheetDialog.Builder confirm = new SheetDialog.Builder(a).setTitle("기기 검색 결과")
+        SheetDialog.Builder confirm = new SheetDialog.Builder(a).setTitle("검색 결과")
             .setMessage(scope + "새 음악 " + result.audio + "개 · 새 동영상 " + result.video + "개\n"
                 + "이미 등록됨 " + result.existing + "개"
                 + (result.error ? "\n일부 저장소를 읽지 못했습니다. 권한을 확인해 주세요." : ""));

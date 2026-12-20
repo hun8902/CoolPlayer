@@ -59,7 +59,7 @@ final class StudioResult {
             }
             for (Lyrics.Line l : lines) l.time += start;
             Practice p = new Practice(s);
-            p.editor("기존 가사와 교환 · 저장 전 확인", Practice.format(lines), v -> p.commit(t, v));
+            p.editor("가사 초안 편집", Practice.format(lines), v -> p.commit(t, v));
           }
           if (i == 2) karaoke();
           if (i == 3) spectrum();

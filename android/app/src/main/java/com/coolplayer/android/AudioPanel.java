@@ -138,7 +138,7 @@ final class AudioPanel {
               a.muted));
     a.settingSwitch(
         box,
-        "전체 분석은 충전 중에만",
+        "충전 중에만 전체 곡 분석",
         s.getBoolean("chargeOnly", false),
         v -> {
           s.edit().putBoolean("chargeOnly", v).apply();
@@ -153,7 +153,7 @@ final class AudioPanel {
                 "재생한 곡을 기기에서 분석해 다음 재생에도 적용합니다. 전체 분석은 오래 걸릴 수 있습니다. 앨범 모드는 같은 아티스트와 앨범의 분석된 곡을"
                     + " 기준으로 합니다.")
             .setPositiveButton(
-                AnalysisJob.pending(a) ? "분석 일시 정지" : "전체 분석 시작 · 이어서 분석", (dialog, w) -> analyze())
+                AnalysisJob.pending(a) ? "분석 일시 정지" : "전체 곡 분석", (dialog, w) -> analyze())
             .setNegativeButton("닫기", null)
             .create();
     d.setOnDismissListener(
@@ -166,7 +166,7 @@ final class AudioPanel {
   void analyze() {
     if (AnalysisJob.pending(a)) {
       AnalysisJob.pause(a);
-      a.toast("분석을 멈췄습니다. 완료한 곡은 유지됩니다.");
+      a.toast("분석을 멈췄습니다. 끝난 곡은 다시 분석하지 않습니다.");
     } else {
       AnalysisJob.launch(a);
       a.toast("전체 분석을 예약했습니다. 음량 평준화에서 진행률을 확인하세요.");
@@ -192,8 +192,8 @@ final class AudioPanel {
     int[] profile = SoundLab.parse(prefs().getString(route, SoundLab.profile(prefs(), t)));
     boolean adjusted = false;
     for (int i = 4; i < profile.length; i++) if (profile[i] != 0) adjusted = true;
-    String extra = a.studio.on("sound.off") ? "우회 중" : adjusted ? source + " · 켜짐" : "평탄";
-    return label + "\n기본 음색  ·  " + base + "\n31밴드 추가 보정  ·  " + extra;
+    String extra = a.studio.on("sound.off") ? "사용 안 함" : adjusted ? source + " · 켜짐" : "기본값";
+    return label + "\n" + a.tr("현재 음색") + "  ·  " + base + "\n31밴드  ·  " + extra;
   }
 
   void equalizer() {
@@ -203,15 +203,14 @@ final class AudioPanel {
     String label = tools == null ? a.tr("기본 출력") : tools.label;
     LinearLayout box = a.column();
     TextView status = a.text(eqStatus(device, label), 14, a.ink);
+    status.setBackground(a.dockSurface(16));
+    status.setPadding(a.dp(14), a.dp(12), a.dp(14), a.dp(12));
+    status.setLineSpacing(a.dp(3), 1);
+    status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
     box.addView(status);
-    a.settingSwitch(
-        box,
-        "기본 음색 대신 10밴드 사용",
-        s.getBoolean("advancedEq", false),
-        v -> {
-          s.edit().putBoolean("advancedEq", v).apply();
-          status.setText(eqStatus(device, label));
-        });
+    a.sectionTitle(box, "기본 음색");
+    LinearLayout base = a.pages.card();
+    box.addView(base);
     ToneProcessor processor = tools == null ? null : tools.tone;
     if (processor != null) {
       View meter =
@@ -238,44 +237,85 @@ final class AudioPanel {
                     6,
                     brush);
               }
-              postInvalidateDelayed(66);
+              if (a.player != null && a.player.isPlaying() && isShown()) postInvalidateDelayed(66);
+            }
+
+            final androidx.media3.common.Player.Listener playback = new androidx.media3.common.Player.Listener() {
+              @Override public void onIsPlayingChanged(boolean playing) { display(playing); }
+            };
+            androidx.media3.common.Player observed;
+
+            void display(boolean playing) {
+              processor.spectrum = playing;
+              setVisibility(playing ? VISIBLE : GONE);
+              if (playing) invalidate();
             }
 
             protected void onAttachedToWindow() {
               super.onAttachedToWindow();
-              processor.spectrum = true;
+              observed = a.player;
+              if (observed != null) observed.addListener(playback);
+              display(observed != null && observed.isPlaying());
             }
 
             protected void onDetachedFromWindow() {
               processor.spectrum = false;
+              if (observed != null) observed.removeListener(playback);
+              observed = null;
               super.onDetachedFromWindow();
             }
           };
       meter.setContentDescription("실시간 주파수 스펙트럼");
-      box.addView(meter, new LinearLayout.LayoutParams(-1, a.dp(76)));
+      box.addView(meter, 1, new LinearLayout.LayoutParams(-1, a.dp(52)));
     }
-    MainActivity.Actions actions = a.new Actions();
-    actions.add("기본 음색 선택", a::showAppEqualizer);
-    actions.add("10밴드 · 공통", () -> edit(ToneProcessor.GLOBAL, ToneProcessor.profile(s, ToneProcessor.GLOBAL)));
+    SheetDialog dialog = new SheetDialog.Builder(a).setTitle("이퀄라이저").setView(box).create();
+    a.settingRow(base, "eq", "기본 음색 선택", "", () -> {
+      dialog.dismiss();
+      a.showAppEqualizer();
+    });
+    a.sectionTitle(box, "10밴드 이퀄라이저");
+    LinearLayout bands = a.pages.card();
+    box.addView(bands);
+    a.settingSwitch(
+        bands,
+        "10밴드 직접 조절",
+        s.getBoolean("advancedEq", false),
+        v -> {
+          s.edit().putBoolean("advancedEq", v).apply();
+          status.setText(eqStatus(device, label));
+        });
+    a.settingRow(bands, "eq", "공통 음색 조절", "", () -> {
+      dialog.dismiss();
+      edit(ToneProcessor.GLOBAL, ToneProcessor.profile(s, ToneProcessor.GLOBAL));
+    });
     if (!device.equals(ToneProcessor.GLOBAL)) {
-      actions.add("10밴드 · 현재 기기", () -> edit(device, ToneProcessor.profile(s, device)));
-      if (s.contains("tone." + device)) actions.add("기기 전용 설정 해제", () -> {
-        s.edit().remove("tone." + device).apply();
-        equalizer();
+      a.settingRow(bands, "link", "이 기기의 음색 조절", "", () -> {
+        dialog.dismiss();
+        edit(device, ToneProcessor.profile(s, device));
       });
+      if (s.contains("tone." + device)) a.settingRow(bands, "remove", "기기 전용 설정 해제", "", () ->
+          new SheetDialog.Builder(a).setTitle("기기 전용 설정 해제").setMessage(label)
+              .setPositiveButton("해제", (d, w) -> {
+                dialog.dismiss();
+                s.edit().remove("tone." + device).apply();
+                equalizer();
+              }).setNegativeButton("취소", null).show());
     }
-    actions.add("저장한 10밴드 프리셋", () -> presets(device));
-    actions.add("31밴드 · 좌우 별도 보정", () -> new SoundLab(a.studio).editBands());
-    actions.add("기기별 시간대 설정", () -> new Discovery(a.studio).route());
-    String[] items = actions.entries.keySet().toArray(new String[0]);
-    SheetDialog dialog =
-        new SheetDialog.Builder(a)
-            .setTitle("이퀄라이저")
-            .setView(box)
-            .setMessage("기본 음색과 10밴드 중 하나를 사용합니다. 31밴드 보정은 그 위에 추가됩니다.")
-            .setItems(items, (d, w) -> actions.entries.get(items[w]).run())
-            .setNegativeButton("닫기", null)
-            .create();
+    a.settingRow(bands, "bookmark", "저장한 프리셋", "", () -> {
+      dialog.dismiss();
+      presets(device);
+    });
+    a.sectionTitle(box, "고급 설정");
+    LinearLayout extra = a.pages.card();
+    box.addView(extra);
+    a.settingRow(extra, "wave", "좌우 채널별 조절 (31밴드)", "", () -> {
+      dialog.dismiss();
+      new SoundLab(a.studio).editBands();
+    });
+    a.settingRow(extra, "clock", "시간대별 자동 변경", "", () -> {
+      dialog.dismiss();
+      new Discovery(a.studio).route();
+    });
     dialog.setOnDismissListener(
         d -> {
           if (!a.destroyed && !a.now) a.render();
@@ -288,7 +328,10 @@ final class AudioPanel {
     ArrayList<String> names = new ArrayList<>();
     for (String k : s.getAll().keySet()) if (k.startsWith("preset.")) names.add(k.substring(7));
     if (names.isEmpty()) {
-      a.toast("EQ 편집에서 이름을 지정해 저장하세요.");
+      new SheetDialog.Builder(a).setTitle("저장한 프리셋")
+          .setMessage("저장한 프리셋이 없습니다. 10밴드를 조절한 뒤 이름을 붙여 저장하세요.")
+          .setPositiveButton("10밴드 편집", (d, w) -> edit(device, ToneProcessor.profile(s, device)))
+          .setNegativeButton("취소", null).show();
       return;
     }
     Collections.sort(names);

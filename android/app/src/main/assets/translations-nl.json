@@ -328,5 +328,6 @@
   "가사 메뉴의 ‘가사 파일 내보내기’에서 원하는 폴더에 LRC 또는 TXT 파일로 보관할 수 있습니다.": "Kies Songteksten exporteren in het songtekstmenu om een LRC- of TXT-bestand op te slaan in een map die u selecteert.",
   "재생목록·설정·앱에서 저장한 가사와 변경한 앨범아트는 앱 전용 공간에 저장됩니다. 별도로 보관할 가사는 파일로 내보내세요. 사용자가 외부 폴더에 보관한 원본 파일과 앱 전용 데이터는 저장 위치가 다릅니다.": "Afspeellijsten, instellingen, opgeslagen songteksten en aangepaste illustraties worden opgeslagen in app-specifieke opslag. Exporteer songteksten die u apart wilt bewaren. Originele bestanden die in externe mappen worden bewaard, worden afzonderlijk van app-gegevens opgeslagen.",
   "앨범아트 배경 (테스트)": "Albumhoes als achtergrond (test)",
-  "전체 화면 가사": "Songtekst op volledig scherm"
+  "전체 화면 가사": "Songtekst op volledig scherm",
+  "재생목록, 위젯": "Afspeellijsten en widgets"
 }

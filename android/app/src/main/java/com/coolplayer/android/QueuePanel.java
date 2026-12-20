@@ -34,8 +34,11 @@ final class QueuePanel {
   }
 
   void toggle() {
-    if (host.player != null)
-      PlaybackCommands.toggle(host.player, () -> play(host.library.tracks, 0));
+    if (host.player == null) { host.toast("재생 서비스를 준비하고 있습니다"); return; }
+    PlaybackCommands.toggle(host.player, () -> {
+      if (host.library.tracks.isEmpty()) host.importMenu();
+      else play(host.library.tracks, 0);
+    });
   }
 
   void buildInlineQueue(LinearLayout parent) {
@@ -116,10 +119,11 @@ final class QueuePanel {
   }
 
   void showQueue() {
-    if (host.player == null) return;
+    if (host.player == null) { host.toast("재생 서비스를 준비하고 있습니다"); return; }
     LinearLayout panel = host.column();
     TextView summary = host.text(host.tr("다음 재생"), 13, host.muted);
     summary.setPadding(0, 0, 0, host.dp(12));
+    summary.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
     panel.addView(summary);
     ListView queue = new ListView(host);
     queue.setDivider(null);
@@ -183,50 +187,79 @@ final class QueuePanel {
             row.addView(
                 host.icon(
                     "more",
-                    "대기열 곡 메뉴",
-                    () ->
-                        new SheetDialog.Builder(host)
-                            .setTitle(String.valueOf(item.mediaMetadata.title))
-                            .setItems(
-                                new String[] {"위로 이동", "아래로 이동", "대기열에서 제거"},
-                                (d, w) -> {
-                                  if (position >= host.player.getMediaItemCount()
-                                      || !host.player
-                                          .getMediaItemAt(position)
-                                          .mediaId
-                                          .equals(item.mediaId)) return;
-                                  if (w == 0 && position > 0)
-                                    host.player.moveMediaItem(position, position - 1);
-                                  else if (w == 1 && position + 1 < host.player.getMediaItemCount())
-                                    host.player.moveMediaItem(position, position + 1);
-                                  else if (w == 2) host.player.removeMediaItem(position);
-                                })
-                            .show()));
+                    item.mediaMetadata.title + " · " + host.tr("대기열 곡 메뉴"),
+                    () -> {
+                      ArrayList<String> options = new ArrayList<>();
+                      if (position > 0) options.add("위로 이동");
+                      if (position + 1 < host.player.getMediaItemCount()) options.add("아래로 이동");
+                      options.add("대기열에서 제거");
+                      new SheetDialog.Builder(host)
+                          .setTitle(String.valueOf(item.mediaMetadata.title))
+                          .setItems(options.toArray(new String[0]), (d, w) -> {
+                            if (host.player == null || position >= host.player.getMediaItemCount()
+                                || !host.player.getMediaItemAt(position).mediaId.equals(item.mediaId)) {
+                              host.toast("대기열이 변경되었습니다");
+                              return;
+                            }
+                            String action = options.get(w);
+                            if (action.equals("대기열에서 제거")) host.player.removeMediaItem(position);
+                            else {
+                              int to = position + (action.equals("위로 이동") ? -1 : 1);
+                              if (to >= host.player.getMediaItemCount()) { host.toast("대기열이 변경되었습니다"); return; }
+                              host.player.moveMediaItem(position, to);
+                              queue.smoothScrollToPosition(to);
+                            }
+                          }).show();
+                    }));
             return row;
           }
         };
     queue.setAdapter(queueAdapter);
     TextView empty = host.text(host.tr("대기열이 비어 있습니다"), 16, host.muted);
-    panel.addView(empty);
+    empty.setGravity(Gravity.CENTER);
+    panel.addView(empty, new LinearLayout.LayoutParams(-1, 0, 1));
     queue.setEmptyView(empty);
-    SheetDialog dialog =
+    SheetDialog dialog = new SheetDialog.Builder(host).setTitle("재생 대기열").setFlexibleView(panel).create();
+    LinearLayout actions = host.row();
+    TextView save = host.pages.link("playlist", "대기열 저장", () -> {
+      dialog.dismiss();
+      host.studio.queue();
+    });
+    TextView clear = host.pages.link("trash", "대기열 비우기", () ->
         new SheetDialog.Builder(host)
-            .setTitle("재생 대기열")
-            .setFlexibleView(panel)
-            .setNeutralButton(
-                "대기열 비우기",
-                (d, w) ->
-                    new SheetDialog.Builder(host)
-                        .setTitle("대기열을 비울까요?")
-                        .setMessage("현재 재생도 멈춥니다. 보관함의 음원은 유지됩니다.")
-                        .setPositiveButton("비우기", (dd, ww) -> host.player.clearMediaItems())
-                        .setNegativeButton("취소", null)
-                        .show())
-            .create();
+            .setTitle("대기열을 비울까요?")
+            .setMessage("현재 재생도 멈춥니다. 보관함의 음원은 유지됩니다.")
+            .setPositiveButton("비우기", (dd, ww) -> {
+              if (host.player != null) host.player.clearMediaItems();
+              dialog.dismiss();
+            })
+            .setNegativeButton("취소", null).show());
+    actions.addView(save, new LinearLayout.LayoutParams(0, -2, 1));
+    actions.addView(clear, new LinearLayout.LayoutParams(0, -2, 1));
+    panel.addView(actions);
+    TextView browse = host.pages.link("music", "나의 음악", () -> {
+      dialog.dismiss();
+      host.now = host.fullLyrics = host.pages.inTools = host.pages.inLyrics = false;
+      host.tab = "곡";
+      host.query = host.albumFilter = host.playlistFilter = "";
+      host.render();
+    });
+    panel.addView(browse);
+    Runnable refresh = () -> {
+      int count = host.player.getMediaItemCount();
+      actions.setVisibility(count == 0 ? View.GONE : View.VISIBLE);
+      browse.setVisibility(count == 0 ? View.VISIBLE : View.GONE);
+      summary.setVisibility(count == 0 ? View.GONE : View.VISIBLE);
+      summary.setText(String.format(Locale.getDefault(), host.tr("현재 곡  %1$d / %2$d곡"),
+          host.player.getCurrentMediaItemIndex() + 1, count));
+    };
+    refresh.run();
     Player.Listener listener =
         new Player.Listener() {
           @Override
           public void onEvents(Player p, Player.Events events) {
+            if (host.player == null) return;
+            refresh.run();
             queueAdapter.notifyDataSetChanged();
           }
         };

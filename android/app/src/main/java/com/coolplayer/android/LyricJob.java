@@ -195,13 +195,29 @@ public final class LyricJob extends JobService {
         new Object[] {limited.waiting(), item.id, item.run});
   }
 
+  static Lyrics.HttpFailure cooldown(Context c, String host) {
+    SharedPreferences p = prefs(c);
+    String key = "cooldown:" + host;
+    long until = p.getLong(key, 0);
+    if (until <= System.currentTimeMillis()) return null;
+    return new Lyrics.HttpFailure(p.getInt(key + ":code", 429), host, until);
+  }
+
+  static String providerStatus(Context c) {
+    Lyrics.HttpFailure bugs = cooldown(c, "music.bugs.co.kr"), lrc = cooldown(c, "lrclib.net");
+    if (bugs != null && lrc != null) return bugs.availableAfter() + "\n" + lrc.availableAfter();
+    if (bugs != null) return bugs.availableAfter() + "\nLRCLIB 검색 가능";
+    if (lrc != null) return lrc.availableAfter() + "\n벅스 검색 가능";
+    return "";
+  }
+
   static String fetch(Context c, String url, LyricsAuto.Fetcher network) throws Exception {
+    if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException();
     SharedPreferences p = prefs(c);
     String host = new java.net.URL(url).getHost();
     String key = "cooldown:" + host;
-    long until = p.getLong(key, 0);
-    if (until > System.currentTimeMillis())
-      throw new Lyrics.HttpFailure(p.getInt(key + ":code", 429), host, until);
+    Lyrics.HttpFailure restricted = cooldown(c, host);
+    if (restricted != null) throw restricted;
     try {
       return network.get(url);
     } catch (Lyrics.HttpFailure e) {
@@ -263,7 +279,7 @@ public final class LyricJob extends JobService {
               retry = process(getApplicationContext(), h.getWritableDatabase(), stop);
           } catch (Exception e) {
             prefs(this).edit().putBoolean("paused", true).apply();
-            notice(this, "보관함이나 저장 공간을 확인한 뒤 이어가세요", 0, 0);
+            notice(this, "저장공간을 확인하고 이어서 실행을 누르세요", 0, 0);
           } finally {
             if (!stop.get()) jobFinished(p, retry);
           }
@@ -284,16 +300,18 @@ public final class LyricJob extends JobService {
     LyricsAuto.Index index = new LyricsAuto.Index(store.catalog());
     int total = pending(db), done = 0, saved = 0, reviews = 0, failures = 0;
     Lyrics.HttpFailure limited = null;
+    int checked = 0, deferred = 0;
     for (Item item : waiting(db)) {
       if (stop.get() || prefs(c).getBoolean("paused", false)) return true;
       if (prefs(c).getBoolean("wifi", false) && !wifi(c)) {
         notice(c, "Wi-Fi 대기 중 · 남은 곡 " + pending(db), done, total);
         return true;
       }
-      notice(c, "처리 " + done + " / " + total + " · 저장 " + saved + " · 검토 " + reviews, done, total);
+      notice(c, "확인 중 " + (++checked) + " / " + total + " · 저장 " + saved + " · 검토 " + reviews
+          + (deferred == 0 ? "" : " · 재시도 대기 " + deferred), done, total);
       Track t = store.catalog().find(item.id);
       if (t == null || !item.sig.equals(LyricData.signature(t)) || LyricData.protectedSong(t)) {
-        mark(db, item, "skipped", "변경됨 · 보호됨 또는 연결 끊김");
+        mark(db, item, "skipped", "곡이 바뀌었거나 검색에서 제외된 곡입니다");
         done++;
         continue;
       }
@@ -304,7 +322,7 @@ public final class LyricJob extends JobService {
         if (item.op == UNDO) ok = LyricFiles.undoBatch(c, copy, item.run, stop::get);
         else {
           if (item.op == FILL && !LyricData.missing(t)) {
-            mark(db, item, "skipped", "기존 가사 보호");
+            mark(db, item, "skipped", "가사가 이미 있습니다");
             done++;
             continue;
           }
@@ -324,7 +342,7 @@ public final class LyricJob extends JobService {
           if (stop.get()) return true;
           Result r = LyricFiles.result(copy, raw);
           LyricData.Quality q = LyricData.inspect(raw, t.duration);
-          if (item.op == UPGRADE && !q.valid()) throw new IOException("정상 시간 가사 미발견 · 기존 가사 유지");
+          if (item.op == UPGRADE && !q.valid()) throw new IOException("싱크 가사를 찾지 못해 기존 가사를 유지했습니다");
           if (t.lyrics.equals(raw)) {
             mark(db, item, "skipped", "기존 가사와 동일");
             done++;
@@ -363,8 +381,8 @@ public final class LyricJob extends JobService {
             ok
                 ? (item.op == UNDO
                     ? "복원 완료"
-                    : "저장 · " + LyricData.state(store.catalog().find(item.id)))
-                : "변경됨 · 저장 생략");
+                    : "저장 · " + LyricData.display(LyricData.state(store.catalog().find(item.id))))
+                : "곡 정보가 바뀌어 저장하지 않았습니다");
       } catch (Exception e) {
         if (stop.get()) return true;
         if (store.failure != null) throw new IOException();
@@ -377,6 +395,7 @@ public final class LyricJob extends JobService {
         if (cause instanceof Lyrics.HttpFailure && ((Lyrics.HttpFailure) cause).cooling()) {
           limited = (Lyrics.HttpFailure) cause;
           defer(db, item, limited);
+          deferred++;
           continue;
         }
         boolean transientError = cause instanceof Lyrics.HttpFailure
@@ -396,7 +415,8 @@ public final class LyricJob extends JobService {
     if (stop.get() || prefs(c).getBoolean("paused", false)) return true;
     int left = pending(db);
     if (left > 0) {
-      String status = limited == null ? "연결 오류 · 자동 재시도 대기" : limited.waiting();
+      String status = limited == null ? "연결되면 다시 검색합니다"
+          : "남은 곡은 잠시 후 다시 검색합니다";
       notice(c, status + " · 남은 곡 " + left, done, total);
       return true;
     }

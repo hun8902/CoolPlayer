@@ -66,6 +66,19 @@ final class Lyrics {
     ArrayList<Result> results = new ArrayList<>();
     boolean more;
     String notice = "";
+    final Set<String> providers = new LinkedHashSet<>();
+    final Set<String> warnings = new LinkedHashSet<>();
+
+    void warn(String provider, Exception e) {
+      warnings.add(e instanceof HttpFailure && ((HttpFailure) e).cooling()
+          ? ((HttpFailure) e).availableAfter() : provider + " 연결 오류");
+      notice = String.join(" · ", warnings);
+    }
+
+    String summary() {
+      String checked = providers.isEmpty() ? "" : String.join(", ", providers) + " 검색";
+      return notice.isEmpty() ? checked : checked.isEmpty() ? notice : checked + "\n" + notice;
+    }
   }
 
   static ArrayList<Line> parse(String raw) {
@@ -132,12 +145,18 @@ final class Lyrics {
 
     final String host;
     final long until;
+    final Result candidate;
 
     HttpFailure(int status, String host, long until) {
+      this(status, host, until, null);
+    }
+
+    HttpFailure(int status, String host, long until, Result candidate) {
       super(provider(host) + (status == 429 ? " 요청 제한" : status == 503 ? " 일시 장애" : " 응답 " + status));
       this.status = status;
       this.host = host;
       this.until = until;
+      this.candidate = candidate;
     }
 
     boolean cooling() { return status == 429 || status == 503; }
@@ -149,16 +168,29 @@ final class Lyrics {
       return "가사 서비스";
     }
 
-    String waiting() {
+    String availableAfter() {
       String time = new java.text.SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(new Date(until));
-      return getMessage() + " · " + time + " 이후 자동 재시도";
+      return getMessage() + " · " + time + " 이후 검색 가능";
+    }
+
+    String waiting() {
+      return availableAfter() + " · 자동 재시도 대기";
     }
   }
 
-  private static final Map<String, Long> nextRequest = new HashMap<>();
-  private static final Map<String, HttpFailure> blockedUntil = new HashMap<>();
+  // A slow response from one provider must not block all of the other hosts.
+  private static final Map<String, Object> gates = new java.util.concurrent.ConcurrentHashMap<>();
+  private static final Map<String, Long> nextRequest = new java.util.concurrent.ConcurrentHashMap<>();
+  private static final Map<String, HttpFailure> blockedUntil = new java.util.concurrent.ConcurrentHashMap<>();
 
-  static synchronized String request(String address) throws Exception {
+  static String request(String address) throws Exception {
+    String provider = new URL(address).getHost();
+    synchronized (gates.computeIfAbsent(provider, key -> new Object())) {
+      return requestLocked(address);
+    }
+  }
+
+  private static String requestLocked(String address) throws Exception {
     URL url = new URL(address);
     String host = url.getHost();
     long now = System.currentTimeMillis();
@@ -224,13 +256,13 @@ final class Lyrics {
     return m.find() ? html(m.group(1)) : "";
   }
 
-  static Page search(String title, String artist, int page) {
+  static Page search(String title, String artist, int page, LyricsAuto.Fetcher fetch) {
     Page out = new Page();
     String query = (title + " " + artist).trim();
     if (query.isEmpty()) return out;
     try {
       String raw =
-          request(
+          fetch.get(
               "https://music.bugs.co.kr/search/track?q="
                   + enc(query)
                   + "&target=ARTIST_TRACK_ALBUM&page="
@@ -250,10 +282,11 @@ final class Lyrics {
         r.album = match("class=\"album\"[^>]*title=\"([^\"]*)\"", body);
         if (!r.title.trim().isEmpty()) out.results.add(r);
       }
+      out.providers.add("벅스");
       Matcher pages = Pattern.compile("retriveTrackPage\\(([0-9]+)\\)").matcher(raw);
       while (pages.find()) if (Integer.parseInt(pages.group(1)) > page + 1) out.more = true;
     } catch (Exception e) {
-      out.notice = "Bugs 연결이 원활하지 않습니다. ";
+      out.warn("벅스", e);
     }
     if (page == 0) {
       LinkedHashSet<String> titles = new LinkedHashSet<>(), names = new LinkedHashSet<>();
@@ -280,13 +313,15 @@ final class Lyrics {
       for (String term : queries) {
         if (++attempts > 7 || Thread.currentThread().isInterrupted()) break;
         try {
-          JSONArray array = new JSONArray(request("https://lrclib.net/api/search?" + term));
+          JSONArray array = new JSONArray(fetch.get("https://lrclib.net/api/search?" + term));
+          out.providers.add("LRCLIB");
           for (int i = 0; i < array.length(); i++) {
             Result r = LyricResolver.from(array.getJSONObject(i));
             if (!r.text.trim().isEmpty() && ids.add(r.id)) out.results.add(r);
           }
         } catch (Exception e) {
-          out.notice = "LRCLIB 연결을 확인해 주세요. ";
+          out.warn("LRCLIB", e);
+          if (e instanceof HttpFailure && ((HttpFailure) e).cooling()) break;
         }
       }
     }
@@ -313,14 +348,16 @@ final class Lyrics {
     return true;
   }
 
-  static String resolve(Result r) throws Exception {
+  static String resolve(Result r, LyricsAuto.Fetcher fetch) throws Exception {
     if (!r.text.isEmpty()) return r.text;
     if (r.source.equals("Bugs")) {
       try {
-        r.seconds = LyricsAuto.bugsDuration(r.id, Lyrics::request);
+        r.seconds = LyricsAuto.bugsDuration(r.id, fetch);
+      } catch (HttpFailure e) {
+        if (e.cooling()) throw e;
       } catch (Exception ignored) {
       }
-      return LyricsAuto.bugsLyrics(r.id, Lyrics::request);
+      return LyricsAuto.bugsLyrics(r.id, fetch);
     }
     throw new IOException("이 곡에 제공되는 가사가 없습니다");
   }
@@ -405,10 +442,10 @@ final class Lyrics {
 
   static String automatic(android.content.Context context, Library.Track track, boolean refresh)
       throws Exception {
-    return LyricsAuto.automatic(context, track, refresh, Lyrics::request);
+    return LyricsAuto.automatic(context, track, refresh, url -> LyricJob.fetch(context, url, Lyrics::request));
   }
 
   static String automatic(android.content.Context context, Library.Track track) throws Exception {
-    return LyricsAuto.automatic(context, track);
+    return automatic(context, track, false);
   }
 }

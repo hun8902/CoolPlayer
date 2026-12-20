@@ -74,7 +74,7 @@ final class LibraryCleanup {
         .map(n -> n.replaceFirst("^primary:", "내장 저장공간 / ") + " · " + groups.get(n).size() + "개")
         .toArray(String[]::new);
     new SheetDialog.Builder(a).setTitle("폴더별로 제거")
-        .setMessage("하위 폴더를 포함한 개수입니다. 기기의 파일과 폴더는 그대로 둡니다.")
+        .setMessage("하위 폴더의 곡도 포함됩니다. 보관함에서만 빠지고 원본은 남습니다.")
         .setNavigationItems(options, (d,w) -> {
           String name = names.get(w);
           confirm("폴더에서 가져온 곡 제거", name.replaceFirst("^primary:", "내장 저장공간 / "), groups.get(name));
@@ -88,7 +88,7 @@ final class LibraryCleanup {
     int playlists = 0;
     for (List<String> ids : a.library.playlists.values())
       if (!Collections.disjoint(ids, keys.keySet())) playlists++;
-    String message = name + "\n\n보관함과 재생 대기열에서 " + keys.size() + "개를 제거합니다."
+    String message = name + "\n\n보관함과 대기열에서 " + keys.size() + "개를 제거합니다."
         + (playlists == 0 ? "" : " 재생목록 " + playlists + "개에서도 빠집니다.")
         + "\n원본 파일과 폴더는 삭제하지 않습니다.";
     new SheetDialog.Builder(a).setTitle(title).setMessage(message)

@@ -122,7 +122,7 @@ final class Studio {
   }
 
   void home() {
-    new ToolDirectory(this).show();
+    a.pages.tools();
   }
 
   void humMenu() {

@@ -84,79 +84,23 @@ final class LyricTools {
   }
 
   void audit(String scope, List<Track> source) {
-    SheetDialog loading = SheetDialog.loading(a, "가사 관리", source.size() + "곡의 가사와 시간을 확인하고 있습니다");
-    LinkedHashMap<String, Track> unique = new LinkedHashMap<>();
-    for (Track t : source) if (t != null) unique.put(t.id, t.copy());
-    a.batchIo.execute(
-        () -> {
-          try {
-            Audit scan = new Audit();
-            scan.scan(new ArrayList<>(unique.values()));
-            for (Track t : scan.missing)
-              if (!t.lyricUri.isEmpty()) {
-                try (InputStream in = a.getContentResolver().openInputStream(Uri.parse(t.lyricUri))) {
-                  if (in == null) throw new IOException();
-                  scan.group("연결된 가사 파일", t);
-                } catch (Exception e) {
-                  scan.group("가사 파일 연결 끊김", t);
-                }
-              }
-            ui(() -> {
-              if (!loading.isShowing()) return;
-              loading.dismiss();
-              dashboard(scope, scan);
-            });
-          } catch (RuntimeException error) {
-            ui(() -> {
-              if (!loading.isShowing()) return;
-              loading.dismiss();
-              new SheetDialog.Builder(a).setTitle("가사를 확인하지 못했습니다")
-                  .setMessage("보관함을 다시 확인해 주세요.")
-                  .setPositiveButton("다시 확인", (d, i) -> audit(scope, source)).show();
-            });
-          }
-        });
+    a.pages.manage(scope, source, false);
   }
 
-  private SheetDialog dashboard;
-
-  void dashboard(String scope, Audit scan) {
-    LinearLayout box = a.column();
-    SheetDialog dialog = new SheetDialog.Builder(a).setTitle("가사 관리 · " + scan.all.size() + "곡")
-        .setView(box).create();
-    if (dashboard != null) dashboard.dismiss();
-    dashboard = dialog;
-    dialog.setOnDismissListener(d -> { if (dashboard == d) dashboard = null; });
-    a.settingRow(box, "folder", "검색 범위", scope, () -> { dialog.dismiss(); scope(); });
-    if (!scan.missing.isEmpty())
-      a.settingRow(box, "download", "없는 가사 가져오기", scan.missing.size() + "곡",
-          () -> offer(scan.missing, LyricJob.FILL));
-    if (!scan.upgrade.isEmpty())
-      a.settingRow(box, "clock", "시간이 맞는 가사 찾기", scan.upgrade.size() + "곡",
-          () -> offer(scan.upgrade, LyricJob.UPGRADE));
-    if (!scan.check.isEmpty())
-      a.settingRow(box, "list", "확인이 필요한 곡", scan.check.size() + "곡",
-          () -> tracks("확인 필요", scan.check, scan.notes));
-    if (scan.missing.isEmpty() && scan.upgrade.isEmpty() && scan.check.isEmpty())
-      box.addView(a.text(scan.all.isEmpty() ? "이 범위에 곡이 없습니다" : "추가로 검색할 가사가 없습니다", 14, a.muted));
-    if (LyricJob.prefs(a).contains("status") || LyricJob.preparing.get() > 0)
-      a.settingRow(box, "queue", "진행 상황과 결과", "", () -> { dialog.dismiss(); progress(); });
-    if (scan.groups.keySet().stream().anyMatch(key -> !key.equals("확인 필요"))) {
-      LinearLayout byState = a.fold(box, "가사 상태별로 보기", false);
-      for (Map.Entry<String, List<Track>> e : scan.groups.entrySet()) {
-        if (e.getKey().equals("확인 필요")) continue;
-        a.settingRow(byState, e.getKey().contains("시간") ? "clock" : "lyrics",
-            e.getKey(), e.getValue().size() + "곡", () -> tracks(e.getKey(), e.getValue(), scan.notes));
+  Audit inspect(List<Track> snapshot) {
+    Audit scan = new Audit();
+    scan.scan(snapshot);
+    for (Track t : scan.missing) {
+      if (Thread.currentThread().isInterrupted()) break;
+      if (t.lyricUri.isEmpty()) continue;
+      try (InputStream in = a.getContentResolver().openInputStream(Uri.parse(t.lyricUri))) {
+        if (in == null) throw new IOException();
+        scan.group("연결된 가사 파일", t);
+      } catch (Exception e) {
+        scan.group("가사 파일 연결 끊김", t);
       }
     }
-    LinearLayout extra = a.fold(box, "전체 검색과 설정", false);
-    if (scan.all.stream().anyMatch(t -> !LyricData.protectedSong(t)))
-      a.settingRow(extra, "search", "전체 다시 검색", "교체 전 확인", () -> offer(scan.all, LyricJob.CHECK));
-    a.settingRow(extra, "settings", "가사 검색 설정", "", this::options);
-    String lastRun = LyricJob.prefs(a).getString("last", "");
-    if (!lastRun.isEmpty() && scan.all.stream().anyMatch(t -> lastRun.equals(t.lyricBatch) && !LyricData.locked(t)))
-      a.settingRow(extra, "repeat", "최근 가사 변경 되돌리기", "", this::undo);
-    dialog.show();
+    return scan;
   }
 
   void scope() {
@@ -183,36 +127,6 @@ final class LyricTools {
                 .add(t);
           String[] names = groups.keySet().toArray(new String[0]);
           s.menu(i == 1 ? "폴더" : "앨범", names, n -> audit(names[n], groups.get(names[n])));
-        });
-  }
-
-  void tracks(String title, List<Track> list, Map<String, String> notes) {
-    if (list.isEmpty()) {
-      a.toast("대상 곡이 없습니다");
-      return;
-    }
-    String[] labels =
-        list.stream()
-            .map(t -> Studio.label(t) + (notes.containsKey(t.id) ? "\n" + notes.get(t.id) : ""))
-            .toArray(String[]::new);
-    if (title.equals(LyricData.BAD) || title.equals(LyricData.PART) || title.equals("확인 필요")) {
-      new SheetDialog.Builder(a)
-          .setTitle(title + " · " + list.size() + "곡")
-          .setMessage("곡 아래에 확인할 이유가 표시됩니다. 곡을 누르면 가사를 다시 찾거나 직접 수정할 수 있습니다.")
-          .setItems(labels, (dialog, i) -> {
-            Track t = a.library.find(list.get(i).id);
-            if (t != null) track(t);
-          })
-          .setNegativeButton("가사 관리로 돌아가기", null)
-          .show();
-      return;
-    }
-    s.menu(
-        title + " · " + list.size(),
-        labels,
-        i -> {
-          Track t = a.library.find(list.get(i).id);
-          if (t != null) track(t);
         });
   }
 
@@ -247,7 +161,12 @@ final class LyricTools {
           LyricFiles.settings(a).edit().putBoolean("lyricTimes", b).apply();
           if (a.now && a.current() != null) a.loadLyrics(a.current());
         });
-    new SheetDialog.Builder(a).setTitle("가사 설정").setView(box).show();
+    String last = p.getString("last", "");
+    if (!last.isEmpty() && a.library.tracks.stream().anyMatch(t -> last.equals(t.lyricBatch) && !LyricData.locked(t))) {
+      SheetDialog d = new SheetDialog.Builder(a).setTitle("가사 설정").setView(box).create();
+      a.settingRow(box, "history", "최근 가사 변경 되돌리기", "", () -> { d.dismiss(); undo(); });
+      d.show();
+    } else new SheetDialog.Builder(a).setTitle("가사 설정").setView(box).show();
   }
 
   void offer(List<Track> list, int op) {
@@ -309,23 +228,28 @@ final class LyricTools {
   }
 
   void progress() {
-    if (dashboard != null) dashboard.dismiss();
+    a.pages.manage("보관함 전체", null, true);
+  }
+
+  void renderProgress(LinearLayout box, LyricsLibraryPage.TrackList results) {
     SharedPreferences prefs = LyricJob.prefs(a);
-    LinearLayout box = a.column();
+    LinearLayout host = a.body;
+    a.space(box, 8);
     TextView text = a.text("작업을 확인하고 있습니다", 15, a.ink);
     text.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
     box.addView(text);
     ProgressBar bar = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
     bar.setIndeterminate(true);
     box.addView(bar, new LinearLayout.LayoutParams(-1, a.dp(24)));
-    SheetDialog d = new SheetDialog.Builder(a).setTitle("가사 가져오기").setView(box).create();
+    LinearLayout actions = a.row();
+    box.addView(actions);
     class Monitor implements Runnable {
       String last;
       TextView action(String label, Runnable run) {
-        TextView b = a.button(label, run);
-        LinearLayout.LayoutParams layout = new LinearLayout.LayoutParams(-1, -2);
-        layout.topMargin = a.dp(6);
-        box.addView(b, layout);
+        TextView b = a.pages.link(label.startsWith("남은") ? "close" : label.startsWith("일시") ? "pause" :
+            label.startsWith("실패") ? "history" : "play", label, run);
+        b.setVisibility(View.GONE);
+        actions.addView(b, new LinearLayout.LayoutParams(0, -2, 1));
         return b;
       }
       final TextView pause = action("일시 정지", () -> LyricJob.pause(a));
@@ -342,13 +266,52 @@ final class LyricTools {
         visible(resume, false);
         text.setText("남은 작업을 취소하고 있습니다");
       }
-      final TextView review = action("교체 후보 확인", () -> results(true));
-      final TextView history = action("곡별 결과 보기", () -> results(false));
       final TextView retry = action("실패한 곡만 재시도", () -> {
         LyricJob.retry(a);
         retryStarted();
       });
-      final TextView back = action("가사 관리로 돌아가기", () -> { d.dismiss(); home(); });
+      String filter = "";
+      final LinearLayout choices = a.row();
+      Map<String,String> notes = new LinkedHashMap<>(), states = new HashMap<>();
+
+      void select(String key, String label, int count) {
+        TextView v = a.button(label + " " + count, () -> { filter = key; rows(); });
+        v.setTextSize(13);
+        v.setPadding(a.dp(3), 0, a.dp(3), 0);
+        if (key.equals(filter)) {
+          v.setTextColor(a.bg);
+          v.setBackground(a.shape(a.accent, 17));
+        }
+        choices.addView(v, new LinearLayout.LayoutParams(0, -2, 1));
+      }
+
+      void rows() {
+        choices.removeAllViews();
+        if (notes.isEmpty()) {
+          choices.addView(a.text("아직 검색한 곡이 없습니다", 14, a.muted));
+        } else if (!states.containsValue("review") && !states.containsValue("failed")) {
+          filter = "";
+          TextView caption = a.text("곡별 결과 · " + notes.size() + "곡", 14, a.muted);
+          caption.setPadding(a.dp(4), a.dp(10), 0, a.dp(6));
+          choices.addView(caption);
+        } else {
+          if (!states.containsValue(filter)) filter = "";
+          select("", "전체", notes.size());
+          for (String key : new String[]{"review", "failed"}) {
+            int count = Collections.frequency(states.values(), key);
+            if (count > 0) select(key, key.equals("review") ? "교체 검토" : "실패", count);
+          }
+        }
+        List<Track> tracks = new ArrayList<>();
+        Set<String> candidates = new HashSet<>();
+        for (String id : notes.keySet()) {
+          if (!filter.isEmpty() && !filter.equals(states.get(id))) continue;
+          Track t = a.library.find(id);
+          if (t != null) tracks.add(t);
+          if ("review".equals(states.get(id))) candidates.add(id);
+        }
+        results.set(tracks, notes, candidates, true);
+      }
 
       void retryStarted() {
         retry.setVisibility(View.GONE);
@@ -362,8 +325,13 @@ final class LyricTools {
         key.setVisibility(show ? View.VISIBLE : View.GONE);
       }
 
-      void display(int waiting, int failed, int reviews, int totalRows) {
-        if (!d.isShowing()) return;
+      void display(int waiting, int failed, Map<String,String> details, Map<String,String> statuses) {
+        if (host != a.body || !a.pages.lyrics.visible() || !a.pages.lyrics.progress) return;
+        if (last == null || choices.getChildCount() == 0 || !notes.equals(details) || !states.equals(statuses)) {
+          notes = details;
+          states = statuses;
+          rows();
+        }
         boolean preparing = LyricJob.preparing.get() > 0;
         boolean active = waiting > 0;
         boolean paused = prefs.getBoolean("paused", false);
@@ -379,8 +347,6 @@ final class LyricTools {
         visible(pause, active && !paused);
         visible(resume, active && paused);
         visible(cancel, active);
-        visible(review, reviews > 0 && !preparing);
-        visible(history, totalRows > 0 && !preparing);
         visible(retry, !active && failed > 0 && !preparing);
         if (!active && !preparing && waiting >= 0 && prefs.getBoolean("showProgress", false)
             && state().equals(last))
@@ -388,121 +354,65 @@ final class LyricTools {
         a.handler.postDelayed(this, 850);
       }
 
-      int idleChecks;
-      boolean refreshDue() {
-        // Review and skip can change journal rows without a new status notification.
-        return ++idleChecks % 6 == 0;
-      }
-
       String state() {
-        return LyricJob.status(a) + "/" + LyricJob.preparing.get() + "/" + prefs.getBoolean("paused", false);
+        return LyricJob.status(a) + "/" + LyricJob.preparing.get() + "/" + prefs.getBoolean("paused", false)
+            + "/" + prefs.getLong("reviewChanged", 0);
       }
 
       public void run() {
-        if (a.destroyed || !d.isShowing()) return;
+        if (a.destroyed || a.body != host || !a.pages.lyrics.visible() || !a.pages.lyrics.progress) return;
         String state = state();
-        if ((!d.getWindow().getDecorView().isShown()) || (state.equals(last) && !refreshDue())) {
+        if (!a.visibleScreen || state.equals(last)) {
           a.handler.postDelayed(this, 850);
           return;
         }
         last = state;
         LyricFiles.io.execute(() -> {
-          int waiting = 0, failed = 0, reviews = 0, total = 0;
+          Map<String,String> details = new LinkedHashMap<>(), statuses = new HashMap<>();
+          int waiting = 0, failed = 0;
           try (LyricJob.Journal h = new LyricJob.Journal(a);
-              Cursor rows = h.getReadableDatabase().rawQuery("SELECT status,count(*) FROM work GROUP BY status", null)) {
+              Cursor rows = h.getReadableDatabase().rawQuery("SELECT id,note,status FROM work ORDER BY rowid DESC", null)) {
             while (rows.moveToNext()) {
-              int count = rows.getInt(1);
-              total += count;
-              switch (rows.getString(0)) {
-                case "waiting": waiting = count; break;
-                case "failed": failed = count; break;
-                case "review": reviews = count; break;
-              }
+              String id = rows.getString(0), key = rows.getString(2);
+              if ("waiting".equals(key)) waiting++;
+              if ("failed".equals(key)) failed++;
+              details.put(id, rows.getString(1));
+              statuses.put(id, key);
             }
           } catch (RuntimeException error) {
             waiting = -1;
           }
-          int w = waiting, f = failed, r = reviews, n = total;
-          ui(() -> display(w, f, r, n));
+          int w = waiting, f = failed;
+          ui(() -> display(w, f, details, statuses));
         });
       }
     }
     Monitor monitor = new Monitor();
-    for (int i = 2; i < box.getChildCount() - 1; i++) box.getChildAt(i).setVisibility(View.GONE);
-    d.setOnDismissListener(v -> a.handler.removeCallbacks(monitor));
-    d.show();
+    a.space(box, 8);
+    box.addView(monitor.choices);
     monitor.run();
   }
 
-  void results(boolean reviews) {
-    SheetDialog loading = SheetDialog.loading(a, "가사 가져오기", "곡별 결과를 확인하고 있습니다");
-    LyricFiles.io.execute(
-        () -> {
-          Map<String, String> notes = new LinkedHashMap<>();
-          Set<String> candidates = new HashSet<>();
-          try (LyricJob.Journal db = new LyricJob.Journal(a.getApplicationContext());
-              Cursor rows =
-                  db.getReadableDatabase()
-                      .rawQuery(
-                          "SELECT id,note,status FROM work "
-                              + (reviews ? "WHERE status='review' " : "")
-                              + "ORDER BY rowid DESC",
-                          null)) {
-            while (rows.moveToNext()) {
-              notes.put(rows.getString(0), rows.getString(1));
-              if (rows.getString(2).equals("review")) candidates.add(rows.getString(0));
-            }
-          } catch (Exception e) {
-            ui(() -> {
-              if (!loading.isShowing()) return;
-              loading.dismiss();
-              new SheetDialog.Builder(a).setTitle("결과를 읽을 수 없습니다")
-                  .setPositiveButton("다시 확인", (d, i) -> results(reviews)).show();
-            });
-            return;
-          }
-          ui(
-              () -> {
-                if (!loading.isShowing()) return;
-                loading.dismiss();
-                List<Track> tracks = new ArrayList<>();
-                for (String id : notes.keySet()) {
-                  Track t = a.library.find(id);
-                  if (t != null) tracks.add(t);
-                }
-                if (tracks.isEmpty()) {
-                  a.toast("표시할 결과가 없습니다");
-                  return;
-                }
-                String[] names =
-                    tracks.stream()
-                        .map(t -> Studio.label(t) + "\n" + notes.get(t.id))
-                        .toArray(String[]::new);
-                s.menu(
-                    reviews ? "교체 후보 검토" : "최근 곡별 처리 결과",
-                    names,
-                    i -> {
-                      Track t = tracks.get(i).copy();
-                      if (!candidates.contains(t.id)) {
-                        track(a.library.find(t.id));
-                        return;
-                      }
-                      LyricFiles.io.execute(
-                          () -> {
-                            try {
-                              Result r = LyricFiles.candidate(a, t);
-                              ui(() -> compare(t, r, () -> {}));
-                            } catch (Exception e) {
-                              ui(
-                                  () -> {
-                                    a.toast("이전 검토 이후 곡 정보가 바뀌었습니다");
-                                    track(a.library.find(t.id));
-                                  });
-                            }
-                          });
-                    });
-              });
+  void review(Track t) {
+    Track copy = t.copy();
+    SheetDialog loading = SheetDialog.loading(a, "교체 후보 확인", "가사를 불러오는 중");
+    LyricFiles.io.execute(() -> {
+      try {
+        Result r = LyricFiles.candidate(a, copy);
+        ui(() -> {
+          if (!loading.isShowing()) return;
+          loading.dismiss();
+          compare(copy, r, () -> {});
         });
+      } catch (Exception e) {
+        ui(() -> {
+          if (!loading.isShowing()) return;
+          loading.dismiss();
+          a.toast("이전 검토 이후 곡 정보가 바뀌었습니다");
+          track(a.library.find(t.id));
+        });
+      }
+    });
   }
 
   void undo() {
@@ -645,6 +555,7 @@ final class LyricTools {
             db.getWritableDatabase()
                 .execSQL("DELETE FROM work WHERE id=? AND status='review'", new Object[] {id});
             new File(LyricFiles.folder(a, id), "review.json").delete();
+            LyricJob.prefs(a).edit().putLong("reviewChanged", System.currentTimeMillis()).apply();
           } catch (Exception ignored) {
           }
         });
@@ -782,6 +693,7 @@ final class LyricTools {
           return;
       }
       a.library.save(t);
+      a.pages.lyrics.changed();
       a.toast("가사 설정을 저장했습니다");
     };
     java.util.function.BiConsumer<LinearLayout, Integer> row = (group, i) ->
@@ -806,7 +718,7 @@ final class LyricTools {
     if (!optionsOnly) {
       LinearLayout settings = a.fold(box, "보관함과 설정", false);
       row.accept(settings, 11);
-      row.accept(settings, 12);
+      if (!a.pages.inLyrics) row.accept(settings, 12);
     }
     dialog.show();
   }

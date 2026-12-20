@@ -128,8 +128,10 @@ final class LyricFiles {
 
   static void refresh(Context c, Track t) {
     MainActivity a = LyricJob.screen.get();
-    if (a != null && !a.destroyed && a.library != null && a.now && a.current() == t)
-      a.loadLyrics(t);
+    if (a != null && !a.destroyed && a.library != null) {
+      if (a.now && a.current() == t) a.loadLyrics(t);
+      else a.pages.lyrics.changed();
+    }
   }
 
   // Called off the UI thread. Snapshot changes must still match the live editor at commit time.

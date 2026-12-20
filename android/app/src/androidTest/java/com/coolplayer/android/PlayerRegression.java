@@ -100,6 +100,23 @@ public final class PlayerRegression extends Instrumentation {
             check(directory.items.stream().anyMatch(item -> item.matches("싱크"))
                 && directory.items.stream().anyMatch(item -> item.matches("백업")), "find features");
             check(!SheetDialog.menuIcon("재생목록").equals(SheetDialog.menuIcon("대기열")), "playlist icon");
+            check(directory.items.stream().noneMatch(item -> item.icon.isEmpty()), "tool icons");
+            check(directory.items.stream().filter(item -> item.group.equals("바로 실행")).count() == 4,
+                "four shortcuts");
+            String song = a.current().id;
+            menu.entries.get("도구 모음").run();
+            check(a.pages.inTools && !a.now && a.mini != null, "tools is a page with playback");
+            a.lyricTools.home();
+            check(a.pages.lyrics.visible() && a.mini != null, "lyrics is a page with playback");
+            a.pages.lyrics.filter = LyricData.NONE;
+            a.lyricTools.progress();
+            check(a.pages.lyrics.progress, "results in page");
+            a.navigateBack();
+            check(!a.pages.lyrics.progress && a.pages.lyrics.filter.equals(LyricData.NONE), "keep filter");
+            a.navigateBack();
+            check(a.pages.inTools && !a.pages.inLyrics, "return to tools");
+            a.navigateBack();
+            check(a.now && !a.pages.active() && song.equals(a.current().id), "return to same song");
             android.view.ViewGroup top = (android.view.ViewGroup) a.root.getChildAt(0);
             View full = top.getChildAt(top.getChildCount()-1);
             check(full instanceof android.widget.TextView &&

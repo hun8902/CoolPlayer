@@ -101,7 +101,14 @@ public final class StudioRegression extends Instrumentation {
               s.put("watch", "");
             }
           });
-      dialog(s::home);
+      runOnMainSync(s::home);
+      waitUntil("tools page laid out", () -> a.pages.inTools && a.body.getHeight() > 0);
+      runOnMainSync(() -> {
+        check(SheetDialog.open.isEmpty(), "tools uses the activity instead of a dialog");
+        check(a.mini != null && a.player.isPlaying(), "tools keeps playback running");
+        a.navigateBack();
+        check(!a.pages.active() && a.current() == first, "back to library with same track");
+      });
       dialog(() -> MusicQuery.show(s));
       Library.Track qaSong = first.copy();
       qaSong.genre = "Ballad";

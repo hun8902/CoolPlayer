@@ -32,6 +32,36 @@ final class PlayerGlyph extends Drawable {
     canvas.scale(getBounds().width() / 24f, getBounds().height() / 24f);
     paint.setStyle(Paint.Style.STROKE);
     switch (name) {
+      case "left":
+        line(canvas, 15, 5, 8, 12, 15, 19);
+        break;
+      case "right":
+        line(canvas, 9, 5, 16, 12, 9, 19);
+        break;
+      case "wave":
+        for (int x = 4; x <= 20; x += 4) {
+          int r = x == 8 ? 9 : x == 16 ? 7 : x == 12 ? 5 : 2;
+          line(canvas, x, 12-r, x, 12+r);
+        }
+        break;
+      case "link":
+        canvas.drawRoundRect(2, 4, 16, 16, 2, 2, paint);
+        line(canvas, 6, 20, 10, 20);
+        canvas.drawRoundRect(13, 9, 22, 21, 2, 2, paint);
+        break;
+      case "bookmark":
+        line(canvas, 5, 21, 5, 3, 19, 3, 19, 21, 12, 16, 5, 21);
+        break;
+      case "lock":
+        canvas.drawRoundRect(4, 10, 20, 21, 2, 2, paint);
+        canvas.drawArc(7, 2, 17, 16, 180, 180, false, paint);
+        line(canvas, 12, 14, 12, 17);
+        break;
+      case "history":
+        canvas.drawArc(3, 3, 21, 21, 220, 300, false, paint);
+        line(canvas, 3, 3, 3, 9, 9, 9);
+        line(canvas, 12, 7, 12, 12, 16, 14);
+        break;
       case "up":
         line(canvas, 5, 15, 12, 8, 19, 15);
         break;
@@ -219,13 +249,18 @@ final class PlayerGlyph extends Drawable {
         canvas.drawCircle(12, 12, 1, paint);
         break;
       case "settings":
-        canvas.drawCircle(12, 12, 4, paint);
-        for (int i = 0; i < 8; i++) {
-          canvas.save();
-          canvas.rotate(i * 45, 12, 12);
-          line(canvas, 12, 2, 12, 5);
-          canvas.restore();
+        Path gear = new Path();
+        for (int i = 0; i < 32; i++) {
+          double angle = (i - 0.5) * Math.PI / 16;
+          float radius = i % 4 < 2 ? 10 : 7.8f;
+          float x = 12 + radius * (float) Math.cos(angle);
+          float y = 12 + radius * (float) Math.sin(angle);
+          if (i == 0) gear.moveTo(x, y);
+          else gear.lineTo(x, y);
         }
+        gear.close();
+        canvas.drawPath(gear, paint);
+        canvas.drawCircle(12, 12, 3.2f, paint);
         break;
       case "lyrics":
         canvas.drawRoundRect(3, 3, 21, 18, 3, 3, paint);

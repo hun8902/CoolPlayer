@@ -986,8 +986,29 @@ public class MainActivity extends Activity {
     playAll.setTextColor(bg);
     playAll.setCompoundDrawablePadding(dp(6));
     playAll.setCompoundDrawablesRelativeWithIntrinsicBounds(new PlayerGlyph("play", bg, dp(19)), null, null, null);
-    headingRow.addView(playAll);
-    body.addView(headingRow);
+    if (tab.equals("곡") && albumFilter.isEmpty() && playlistFilter.isEmpty()) {
+      TextView manage = pages.link("folder", "보관함 정리", cleanup::menu);
+      LinearLayout buttons = row();
+      buttons.addView(manage);
+      buttons.addView(playAll);
+      // Use a second line when translated actions and the heading cannot fit side by side.
+      int available = getResources().getDisplayMetrics().widthPixels - dp(expanded() ? 160 : 32);
+      float required = pageTitle.getPaint().measureText(pageTitle.getText().toString())
+          + manage.getPaint().measureText(manage.getText().toString())
+          + playAll.getPaint().measureText(tr("검색 결과 재생")) + dp(105);
+      if (required > available) {
+        body.addView(headingRow);
+        manage.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        manage.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        body.addView(buttons);
+      } else {
+        headingRow.addView(buttons);
+        body.addView(headingRow);
+      }
+    } else {
+      headingRow.addView(playAll);
+      body.addView(headingRow);
+    }
     TextView count = text("", 13, muted);
     count.setPadding(0, dp(4), 0, dp(8));
     names.addView(count);
@@ -1187,7 +1208,12 @@ public class MainActivity extends Activity {
     TreeMap<String, ArrayList<Library.Track>> albums = new TreeMap<>();
     for (Library.Track t : library.tracks)
       albums.computeIfAbsent(t.albumLabel(), k -> new ArrayList<>()).add(t);
-    heading(body, "앨범", albums.size() + "개의 앨범");
+    LinearLayout header = row();
+    LinearLayout title = column();
+    heading(title, "앨범", albums.size() + "개의 앨범");
+    header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+    header.addView(pages.link("folder", "보관함 정리", cleanup::menu));
+    body.addView(header);
     ScrollView scroll = new ScrollView(this);
     LinearLayout grid = column();
     scroll.addView(grid);
@@ -1519,6 +1545,7 @@ public class MainActivity extends Activity {
     final Map<String, String> sections = new HashMap<>();
     final Set<String> collapsed = new HashSet<>();
     String section = "";
+    Library.Track lyricFileTrack;
 
     void optional(String heading) {
       section(heading);
@@ -1561,7 +1588,20 @@ public class MainActivity extends Activity {
             TextView h = text(tr(heading), 13, muted);
             h.setTypeface(null, Typeface.BOLD);
             h.setPadding(dp(8), dp(10), 0, dp(6));
-            box.addView(h);
+            if (lyricFileTrack != null && heading.equals("이 곡의 가사")) {
+              LinearLayout headingRow = row();
+              headingRow.addView(h, new LinearLayout.LayoutParams(0, -2, 1));
+              Library.Track target = lyricFileTrack;
+              boolean empty = target.lyrics.trim().isEmpty();
+              TextView file = pages.link(empty ? "folder" : "export",
+                  empty ? "가사 파일 불러오기" : "가사 파일 내보내기", () -> {
+                    dialog.dismiss();
+                    if (empty) importLyrics(target); else exportLyrics(target);
+                  });
+              file.setTextColor(accent);
+              headingRow.addView(file);
+              box.addView(headingRow);
+            } else box.addView(h);
           }
           group = collapsed.contains(heading) ? fold(box, heading, false) : column();
           group.setBackground(shape(darkTheme ? 0xff2c2c2e : Color.WHITE, 16));
@@ -1901,10 +1941,11 @@ public class MainActivity extends Activity {
       menu.section("현재 곡");
       menu.item("playlist", "재생목록에 추가", () -> addPlaylist(t));
       menu.item("info", "곡 정보", () -> TrackDetails.show(this, t));
+      menu.lyricFileTrack = t;
       menu.section("이 곡의 가사");
       addLyricShortcuts(menu, t);
       menu.optional("파일 · 편집 · 도구 모음");
-      menu.item("folder", "가사 파일 · 설정", () -> lyricOptions(t).grid("가사 파일 · 설정"));
+      menu.item("folder", "가사 파일 · 설정", () -> lyricOptions(t, true).grid("가사 파일 · 설정"));
       menu.item("music", "곡 편집 · 변환", () -> trackMenu(t));
       menu.item("lyrics", "보관함 가사 관리", lyricTools::home);
       menu.item("tools", "도구 모음", studio::home);
@@ -2373,14 +2414,13 @@ public class MainActivity extends Activity {
     }
     new SheetDialog.Builder(this)
         .setTitle("보관함으로 가져오기")
-        .setNavigationItems(new String[] {"기기에서 한 번에 찾기", "폴더와 하위 폴더 추가", "음원 파일 선택", "동영상 파일 선택", "보관함 정리"},
+        .setNavigationItems(new String[] {"기기에서 한 번에 찾기", "폴더와 하위 폴더 추가", "음원 파일 선택", "동영상 파일 선택"},
             (d, w) -> {
               if (w == 0) deviceMedia.choose();
               if (w == 1) new SheetDialog.Builder(this).setTitle("하위 폴더 포함")
                   .setItems(new String[]{"음악만 가져오기", "음악과 동영상 가져오기"},
                       (dialog, index) -> pickMusic(index == 0 ? 1 : 3, "")).show();
               if (w == 2 || w == 3) pickMusic(w == 2 ? 0 : 2, "");
-              if (w == 4) cleanup.menu();
             })
         .show();
   }
@@ -2680,11 +2720,12 @@ public class MainActivity extends Activity {
     else menu.item("clock", "가사 싱크 조절", this::showLyricTiming);
   }
 
-  Actions lyricOptions(Library.Track t) {
+  Actions lyricOptions(Library.Track t, boolean fromPlayer) {
     Actions menu = new Actions();
     menu.section("가사 파일");
-    menu.item("folder", "가사 파일 불러오기", () -> importLyrics(t));
-    menu.item("export", "가사 파일 내보내기", () -> exportLyrics(t));
+    boolean exists = !t.lyrics.trim().isEmpty();
+    if (!fromPlayer || exists) menu.item("folder", "가사 파일 불러오기", () -> importLyrics(t));
+    if (!fromPlayer && exists) menu.item("export", "가사 파일 내보내기", () -> exportLyrics(t));
     menu.section("표시와 시간");
     menu.item("font", "가사 글자 크기", this::chooseLyricSize);
     menu.item("settings", "가사 표시 설정", lyricTools::options);
@@ -2699,11 +2740,10 @@ public class MainActivity extends Activity {
     if (!fullLyrics) menu.item("expand", "전체 가사 보기", this::openFullLyrics);
     menu.section("검색과 편집");
     addLyricShortcuts(menu, t);
-    Actions more = lyricOptions(t);
+    Actions more = lyricOptions(t, false);
     menu.entries.putAll(more.entries);
     menu.icons.putAll(more.icons);
     menu.sections.putAll(more.sections);
-    menu.collapsed.add("가사 파일");
     menu.section("가사 관리");
     menu.item("lyrics", "보관함 가사 관리", lyricTools::home);
     menu.grid("가사 도구");

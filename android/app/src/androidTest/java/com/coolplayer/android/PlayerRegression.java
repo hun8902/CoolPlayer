@@ -86,6 +86,9 @@ public final class PlayerRegression extends Instrumentation {
                 && a.tr("재생 대기열").contentEquals(tools.getChildAt(2).getContentDescription()),
                 "lyrics, more and queue order");
             MainActivity.Actions menu = a.playerActions();
+            check(menu.lyricFileTrack == a.current(), "lyrics file action bound to current song");
+            check(a.lyricOptions(a.current(), false).entries.containsKey("가사 파일 내보내기"),
+                "export is available from full lyrics");
             Set<String> actions = menu.entries.keySet();
             check(menu.icons.keySet().containsAll(actions), "player menu icons");
             for (String group : new HashSet<>(menu.sections.values()))
@@ -102,6 +105,8 @@ public final class PlayerRegression extends Instrumentation {
             Library.Track emptySong = a.current().copy();
             emptySong.lyrics = "";
             a.addLyricShortcuts(missing, emptySong);
+            check(!a.lyricOptions(emptySong, false).entries.containsKey("가사 파일 내보내기"),
+                "do not export empty lyrics");
             check(!missing.entries.containsKey("가사 싱크 조절") && missing.entries.containsKey("가사 자동 검색"),
                 "no time adjustment when no lyrics exist");
             ToolDirectory directory = new ToolDirectory(a.studio);

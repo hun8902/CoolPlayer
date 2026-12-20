@@ -18,9 +18,17 @@ final class LibraryCleanup {
             (d,w) -> {
               if (w == 0) folders();
               if (w == 1) a.organizer.check();
-              if (w == 2) { a.tab = "앨범"; a.albumFilter = a.playlistFilter = a.query = ""; a.render(); }
+              if (w == 2) albums();
               if (w == 3) a.organizer.folders();
             }).show();
+  }
+
+  void albums() {
+    Map<String,Integer> counts = new TreeMap<>();
+    for (Track t : a.library.tracks) counts.merge(t.albumLabel(), 1, Integer::sum);
+    List<String> names = new ArrayList<>(counts.keySet());
+    String[] labels = names.stream().map(name -> name + " · " + counts.get(name) + "곡").toArray(String[]::new);
+    a.studio.menu("제거할 앨범 선택", labels, i -> album(names.get(i)));
   }
 
   void album(String name) {
@@ -69,7 +77,7 @@ final class LibraryCleanup {
         .setMessage("하위 폴더를 포함한 개수입니다. 기기의 파일과 폴더는 그대로 둡니다.")
         .setNavigationItems(options, (d,w) -> {
           String name = names.get(w);
-          confirm("폴더에서 가져온 곡 제거", name, groups.get(name));
+          confirm("폴더에서 가져온 곡 제거", name.replaceFirst("^primary:", "내장 저장공간 / "), groups.get(name));
         }).show();
   }
 

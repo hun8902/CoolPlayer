@@ -79,6 +79,14 @@ public final class PlayerRegression extends Instrumentation {
             a.fullLyrics = false;
             a.showPhoneLyrics = false;
             a.render();
+            android.view.ViewGroup tools = (android.view.ViewGroup) a.root.getChildAt(a.root.getChildCount() - 1);
+            check(tools.getChildCount() == 3, "three player controls");
+            check(a.tr("가사").contentEquals(tools.getChildAt(0).getContentDescription())
+                && "재생 도구".contentEquals(tools.getChildAt(1).getContentDescription())
+                && a.tr("재생 대기열").contentEquals(tools.getChildAt(2).getContentDescription()),
+                "lyrics, more and queue order");
+            check(new ArrayList<>(a.playerActions().entries.keySet()).equals(Arrays.asList(
+                "가사 검색 · 편집", "고급 이퀄라이저", "A–B 구간 반복", "곡 메뉴")), "all tools retained");
             if (!a.compactLandscapePlayer()) {
               View art = a.nowArt;
               check(art != null && art.isClickable(), "artwork click available");

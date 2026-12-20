@@ -528,6 +528,14 @@ final class LyricTools {
   }
 
   void track(Track t) {
+    track(t, false);
+  }
+
+  void trackOptions(Track t) {
+    track(t, true);
+  }
+
+  private void track(Track t, boolean optionsOnly) {
     if (t == null) return;
     Track before = t.copy();
     String[] actions = {
@@ -556,8 +564,9 @@ final class LyricTools {
                 + "  "
                 + t.lyricArtist)
         .setItems(
-            actions,
-            (d, i) -> {
+            optionsOnly ? java.util.Arrays.copyOfRange(actions, 2, 11) : actions,
+            (d, row) -> {
+              int i = optionsOnly ? row + 2 : row;
               if (!LyricData.same(a.library.find(t.id), before)) {
                 a.toast("곡이 변경되었습니다");
                 return;

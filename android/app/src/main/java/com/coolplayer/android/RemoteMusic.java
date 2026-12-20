@@ -195,7 +195,7 @@ final class RemoteMusic {
                           Song song = songs.get(i);
                           s.menu(
                               song.title,
-                              Studio.parts("스트리밍 미리 듣기|오프라인 저장|임시 캐시 저장"),
+                              Studio.parts("스트리밍 미리 듣기|서버 음원 저장|임시 캐시 저장"),
                               n -> {
                                 if (n == 0) listen(song.title, Uri.parse(song.url.toString()));
                                 else download(song, n == 1);

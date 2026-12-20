@@ -29,7 +29,7 @@ public class MainActivity extends Activity {
   final QueuePanel queuePanel = new QueuePanel(this);
   final AudioPanel audioPanel = new AudioPanel(this);
   final MediaPanel media = new MediaPanel(this);
-  TextView abButton;
+  TextView playerHeading;
   boolean vehicle;
 
   void vehicleChanged(boolean active) {
@@ -781,7 +781,7 @@ public class MainActivity extends Activity {
       media.display(pip);
       return;
     }
-    abButton = null;
+    playerHeading = null;
     if (LibraryStore.get(this).failure != null) {
       showRecovery();
       return;
@@ -1364,128 +1364,88 @@ public class MainActivity extends Activity {
     int occurrence = 0;
     for (int i = 0; i < at && i < visible.size(); i++) if (visible.get(i) == t) occurrence++;
     int selectedOccurrence = occurrence;
-    ArrayList<String> choices =
-        new ArrayList<>(
-            Arrays.asList(
-                t.favorite ? "즐겨찾기 해제" : "즐겨찾기",
-                "다음에 재생",
-                "대기열에 추가",
-                "재생목록에 추가",
-                "가사 자동 가져오기",
-                "가사 검색",
-                "음원 정보",
-                "보관함에서 제거"));
-    choices.add("앨범아트 가져오기 · 변경");
-    if (!playlistFilter.isEmpty()) choices.add("이 재생목록에서 제거");
-    int lyricIndex=choices.size();
-    choices.add("가사 관리 · 검색 설정");
-    int studioIndex = choices.size();
-    choices.add("Studio · 편집 및 연습");
-    int mediaIndex = choices.size();
-    choices.add(t.video ? "영상 재생 · 곡 분리 · 음원 추출" : "곡 분리 · 음원 추출 · 자동 매칭");
-    int reconnect = choices.size();
-    choices.add("파일 다시 연결");
-    int edit = choices.size();
-    if (t.clip()) choices.add("구간 편집");
-    int restart = choices.size();
-    boolean canRestart = PlaybackContinuity.eligible(this, t);
-    if (canRestart) choices.add("처음부터 재생");
-    if (!t.clip()) choices.add("원본 파일 삭제");
+    String listName = playlistFilter;
+    Actions menu = new Actions();
+    if (!now) menu.add(t.favorite ? "즐겨찾기 해제" : "즐겨찾기", () -> {
+      t.favorite = !t.favorite;
+      library.save(t);
+      render();
+    });
+    menu.add("다음에 재생", () -> {
+      if (player != null)
+        player.addMediaItem(
+            Math.min(player.getMediaItemCount(), player.getCurrentMediaItemIndex() + 1), t.media());
+    });
+    menu.add("대기열에 추가", () -> {
+      if (player != null) player.addMediaItem(t.media());
+    });
+    menu.add("재생목록에 추가", () -> addPlaylist(t));
+    if (PlaybackContinuity.eligible(this, t))
+      menu.add("처음부터 재생", () -> {
+        PlaybackContinuity.save(this, t.id, 0, true);
+        play(Collections.singletonList(t), 0);
+      });
+    if (!now) menu.add("가사 검색 · 관리", () -> lyricTools.track(t));
+    menu.add("음원 정보", () -> info(t));
+    menu.add("앨범아트 가져오기 · 변경", () -> artworkMenu(t));
+    menu.add("Studio · 편집 및 연습", () -> studio.track(t));
+    menu.add(t.video ? "영상 재생 · 곡 분리 · 음원 추출" : "곡 분리 · 음원 추출 · 자동 매칭",
+        () -> media.menu(t));
+    if (t.clip()) menu.add("구간 편집", () -> TrackDetails.edit(this, t));
+    if (!listName.isEmpty()) menu.add("이 재생목록에서 제거", () -> {
+      List<String> ids = library.playlists.get(listName);
+      if (ids == null) return;
+      for (int i = 0, found = 0; i < ids.size(); i++)
+        if (ids.get(i).equals(t.id) && found++ == selectedOccurrence) {
+          ids.remove(i);
+          library.save();
+          render();
+          return;
+        }
+    });
+    menu.add("파일 관리", () -> {
+      Actions files = new Actions();
+      files.add("파일 다시 연결", () -> organizer.relink(t));
+      files.add("보관함에서 제거", () -> confirmRemove(t));
+      if (!t.clip()) files.add("원본 파일 삭제", () -> confirmDeleteFile(t));
+      files.show(t.title);
+    });
+    menu.show(t.title);
+  }
+
+  // Keep optional rows bound to their own action when playlist and clip menus differ.
+  final class Actions {
+    final Map<String, Runnable> entries = new LinkedHashMap<>();
+
+    void add(String label, Runnable action) {
+      entries.put(label, action);
+    }
+
+    void show(String title) {
+      String[] labels = entries.keySet().toArray(new String[0]);
+      studio.menu(title, labels, index -> entries.get(labels[index]).run());
+    }
+  }
+
+  void confirmRemove(Library.Track t) {
     new SheetDialog.Builder(this)
-        .setTitle(t.title)
-        .setItems(
-            choices.toArray(new String[0]),
-            (d, w) -> {
-              if(w==lyricIndex){lyricTools.track(t);return;}
-              if (w == studioIndex) {
-                studio.track(t);
-                return;
-              }
-              if (w == reconnect) {
-                organizer.relink(t);
-                return;
-              }
-              if (t.clip() && w == edit) {
-                TrackDetails.edit(this, t);
-                return;
-              }
-              if (w == restart && canRestart) {
-                PlaybackContinuity.save(this, t.id, 0, true);
-                play(Collections.singletonList(t), 0);
-                return;
-              }
-              if (w == mediaIndex) {
-                media.menu(t);
-                return;
-              }
-              if (!t.clip() && w == choices.size() - 1) {
-                confirmDeleteFile(t);
-                return;
-              }
-              switch (w) {
-                case 0:
-                  t.favorite = !t.favorite;
-                  library.save(t);
-                  render();
-                  break;
-                case 1:
-                  if (player != null)
-                    player.addMediaItem(
-                        Math.min(player.getMediaItemCount(), player.getCurrentMediaItemIndex() + 1),
-                        t.media());
-                  break;
-                case 2:
-                  if (player != null) player.addMediaItem(t.media());
-                  break;
-                case 3:
-                  addPlaylist(t);
-                  break;
-                case 4:
-                  autoLyrics(t);
-                  break;
-                case 5:
-                  searchLyrics(t);
-                  break;
-                case 6:
-                  info(t);
-                  break;
-                case 7:
-                  new SheetDialog.Builder(this)
-                      .setMessage("보관함에서 제거할까요? 원본 파일은 삭제하지 않습니다.")
-                      .setPositiveButton(
-                          "제거",
-                          (dd, ww) -> {
-                            FolderSync.exclude(this, t, true);
-                            library.tracks.remove(t);
-                            toast("제거했습니다. 설정에서 마지막 변경을 취소할 수 있습니다.");
-                            for (ArrayList<String> ids : library.playlists.values())
-                              ids.removeIf(t.id::equals);
-                            if (player != null)
-                              for (int i = player.getMediaItemCount() - 1; i >= 0; i--)
-                                if (player.getMediaItemAt(i).mediaId.equals(t.id))
-                                  player.removeMediaItem(i);
-                            library.save();
-                            render();
-                          })
-                      .setNegativeButton("취소", null)
-                      .show();
-                  break;
-                case 8:
-                  artworkMenu(t);
-                  break;
-                case 9:
-                  List<String> ids = library.playlists.get(playlistFilter);
-                  if (ids == null) return;
-                  for (int i = 0, found = 0; i < ids.size(); i++)
-                    if (ids.get(i).equals(t.id) && found++ == selectedOccurrence) {
-                      ids.remove(i);
-                      break;
-                    }
-                  library.save();
-                  render();
-                  break;
-              }
+        .setMessage("보관함에서 제거할까요? 원본 파일은 삭제하지 않습니다.")
+        .setPositiveButton(
+            "제거",
+            (dd, ww) -> {
+              FolderSync.exclude(this, t, true);
+              library.tracks.remove(t);
+              toast("제거했습니다. 설정에서 마지막 변경을 취소할 수 있습니다.");
+              for (ArrayList<String> ids : library.playlists.values())
+                ids.removeIf(t.id::equals);
+              if (player != null)
+                for (int i = player.getMediaItemCount() - 1; i >= 0; i--)
+                  if (player.getMediaItemAt(i).mediaId.equals(t.id))
+                    player.removeMediaItem(i);
+              library.save();
+              render();
             })
+        .setNegativeButton("취소", null)
         .show();
   }
 
@@ -1588,14 +1548,12 @@ public class MainActivity extends Activity {
               now = false;
               render();
             }));
-    TextView title = text(tr("지금 재생 중"), 13, muted);
+    TextView title = playerHeading = text(tr("지금 재생 중"), 13, muted);
     title.setGravity(Gravity.CENTER);
     top.addView(title, new LinearLayout.LayoutParams(0, dp(48), 1));
     if (t != null && t.video && !vehicle)
       top.addView(button(media.video ? "음악" : "동영상", media::toggle));
-    top.addView(icon("more", "가사 검색 · 편집 · 내보내기", () -> {
-      if (current() != null) lyricsMenu(current());
-    }));
+    else top.addView(new Space(this), new LinearLayout.LayoutParams(dp(48), dp(48)));
     root.addView(top);
     space(root, 8);
     LinearLayout stage = wide ? row() : column();
@@ -1677,26 +1635,32 @@ public class MainActivity extends Activity {
           updatePlayback();
         });
     setIcon(lyricsToggle, "lyrics", showPhoneLyrics ? accent : muted, 22);
+    lyricsToggle.setOnLongClickListener(v -> {
+      if (current() == null) return false;
+      lyricsMenu(current());
+      return true;
+    });
     tools.addView(lyricsToggle, new LinearLayout.LayoutParams(0, dp(48), 1));
     tools.addView(
-        icon("eq", "고급 이퀄라이저", audioPanel::equalizer), new LinearLayout.LayoutParams(0, dp(48), 1));
-    TextView ab = abButton = text("A–B", 14, muted);
-    ab.setGravity(Gravity.CENTER);
-    ab.setContentDescription("A–B 구간 반복");
-    ab.setOnClickListener(v -> audioPanel.loop());
-    tools.addView(ab, new LinearLayout.LayoutParams(0, dp(48), 1));
-    tools.addView(
-        icon(
-            "more",
-            tr("가사"),
-            () -> {
-              if (current() != null) lyricsMenu(current());
-            }),
+        icon("more", "재생 도구", () -> playerActions().show("재생 도구")),
         new LinearLayout.LayoutParams(0, dp(48), 1));
     tools.addView(
         icon("queue", tr("재생 대기열"), this::showQueue), new LinearLayout.LayoutParams(0, dp(48), 1));
     root.addView(tools);
     updatePlayback();
+  }
+
+  Actions playerActions() {
+    Actions menu = new Actions();
+    menu.add("가사 검색 · 편집", () -> {
+      if (current() != null) lyricsMenu(current());
+    });
+    menu.add("고급 이퀄라이저", audioPanel::equalizer);
+    menu.add("A–B 구간 반복", audioPanel::loop);
+    menu.add("곡 메뉴", () -> {
+      if (current() != null) trackMenu(current());
+    });
+    return menu;
   }
 
   void setLayout(View view, int w, int h, float weight) {
@@ -1813,13 +1777,6 @@ public class MainActivity extends Activity {
               });
     if (t != null && t.favorite) setIcon(favorite, "heart_filled", accent, 24);
     info.addView(favorite);
-    info.addView(
-        icon(
-            "more",
-            "곡 메뉴",
-            () -> {
-              if (t != null) trackMenu(t);
-            }));
     panel.addView(info);
       TextView format =
           text(
@@ -1986,12 +1943,14 @@ public class MainActivity extends Activity {
       if (miniArt != null && t != null && !t.art.equals(miniArt.getTag())) artwork(miniArt, t);
     }
     if (!now || timeline == null) return;
-    if (abButton != null) {
+    if (playerHeading != null) {
       PlaybackTools playback = audioPanel.tools();
       boolean marked = playback != null && playback.a >= 0;
-      abButton.setText(marked && playback.b < 0 ? "A …" : "A–B");
-      abButton.setTextColor(marked ? accent : muted);
-      abButton.setSelected(marked);
+      String label = tr("지금 재생 중") + (marked ? playback.b < 0 ? "  ·  A …" : "  ·  A–B" : "");
+      if (!label.contentEquals(playerHeading.getText())) {
+        playerHeading.setText(label);
+        playerHeading.setTextColor(marked ? accent : muted);
+      }
     }
     if (lyricsPanel != null && t != null && !t.id.equals(shownId)) loadLyrics(t);
     setIcon(playButton, playing ? "pause" : "play", bg, 30);
@@ -2446,10 +2405,10 @@ public class MainActivity extends Activity {
               "가사 파일 내보내기",
               "가사 글자 크기",
               "가사 타이밍 조절",
-              "전체 화면 가사", "이 곡 가사 관리", "전체 가사 관리", "가사 설정"
+              "전체 화면 가사", "검색 설정 · 잠금 · 복원", "전체 가사 관리", "가사 설정"
             },
             (d, w) -> {
-              if(w==8){lyricTools.track(t);return;}
+              if(w==8){lyricTools.trackOptions(t);return;}
               if(w==9){lyricTools.home();return;}
               if(w==10){lyricTools.options();return;}
               if (w == 7) {

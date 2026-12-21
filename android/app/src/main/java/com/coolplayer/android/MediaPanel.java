@@ -482,11 +482,30 @@ final class MediaPanel {
   }
 
   void offer(List<Library.Track> items) {
+    offer(items, true);
+  }
+
+  void offer(List<Library.Track> items, boolean includeLyrics) {
     ArrayList<Library.Track> pending = new ArrayList<>();
-    for (Library.Track t : items) if (t.lyrics.trim().isEmpty() || t.art.isEmpty()) pending.add(t);
+    boolean wantLyrics = false, wantCovers = false;
+    for (Library.Track t : items) {
+      boolean empty = includeLyrics && LyricJob.eligible(t, LyricJob.FILL);
+      if (empty || t.art.isEmpty()) pending.add(t);
+      wantLyrics |= empty;
+      wantCovers |= t.art.isEmpty();
+    }
     if (pending.isEmpty()) return;
     boolean videoSource = false;
     for (Library.Track t : pending) if (t.video && t.art.isEmpty()) videoSource = true;
+    if (!wantCovers) { a.offerBatchLyrics(pending); return; }
+    if (!wantLyrics) {
+      new SheetDialog.Builder(a).setTitle("앨범아트 찾기")
+          .setMessage("표지가 없는 곡만 찾습니다. 온라인 검색 시 곡명, 가수, 앨범명을 iTunes에 보냅니다.")
+          .setItems(videoSource ? new String[] {"표지만 검색", "동영상에서 표지 만들기"}
+              : new String[] {"표지만 검색"}, (d, w) -> match(pending, w + 2))
+          .setNegativeButton("나중에", null).show();
+      return;
+    }
     String[] options =
         videoSource
             ? new String[] {"표지와 가사 검색", "가사만", "표지만 검색", "동영상에서 표지 만들기"}

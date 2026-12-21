@@ -274,6 +274,7 @@ public class MainActivity extends Activity {
 
   void startUi(Bundle b) {
     StorageCare.auto(this);
+    LyricJob.removeOldNotification(this);
     FolderSync.schedule(this);
     organizer.sync(false);
     if (b != null) {
@@ -530,6 +531,7 @@ public class MainActivity extends Activity {
   LinearLayout row() {
     LinearLayout l = new LinearLayout(this);
     l.setGravity(Gravity.CENTER_VERTICAL);
+    l.setBaselineAligned(false);
     return l;
   }
 
@@ -949,29 +951,21 @@ public class MainActivity extends Activity {
       header.addView(brand, new LinearLayout.LayoutParams(dp(36), dp(36)));
     }
     boolean importingHere = tab.equals("곡") || tab.equals("앨범") && albumFilter.isEmpty();
-    boolean compact = getResources().getConfiguration().screenWidthDp < 430
-        || getResources().getConfiguration().fontScale > 1.15f;
-    TextView name = text(inList || inAlbum || compact && importingHere ? "" : "Cool Player", 19, ink);
+    TextView name = text(inList || inAlbum ? "" : "Cool Player", 19, ink);
     name.setTypeface(null, Typeface.BOLD);
     name.setSingleLine();
-    name.setEllipsize(TextUtils.TruncateAt.END);
-    header.addView(name, new LinearLayout.LayoutParams(0, dp(48), 1));
-    LinearLayout actions = header;
-    Configuration screen = getResources().getConfiguration();
-    if (importingHere && (screen.screenWidthDp < 340 || screen.fontScale > 1.15f)) {
-      actions = row();
-      actions.setGravity(Gravity.CENTER);
-      name.setText(tr("Cool Player"));
-    }
+    name.setAutoSizeTextTypeUniformWithConfiguration(12, 19, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+    header.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+    LibraryActions actions = new LibraryActions(name);
     if (!inAlbum && !inList && !tab.equals("설정")) actions.addView(pages.link("lyrics", "가사 관리", lyricTools::home));
     actions.addView(pages.link("tools", "도구 모음", studio::home));
     if (inAlbum) actions.addView(pages.link("remove", "앨범 제거", () -> cleanup.album(albumFilter)));
     if (inList) actions.addView(pages.link("add", "곡 추가", this::playlistAddMenu));
     else if (importingHere) actions.addView(pages.link("add", "가져오기", this::importMenu));
+    header.addView(actions, new LinearLayout.LayoutParams(-2, -2));
     root.addView(header);
     if (!tab.equals("설정")) lyricTools.banner(root);
-    if (actions != header) root.addView(actions);
-    space(root, 12);
+    space(root, 10);
     LinearLayout shell = row();
     shell.setGravity(Gravity.TOP);
     FrameLayout libraryViewport = new FrameLayout(this);
@@ -996,7 +990,7 @@ public class MainActivity extends Activity {
     {
       root.removeView(mini);
       LinearLayout dock = column();
-      dock.setPadding(dp(4), dp(8), dp(4), dp(4));
+      dock.setPadding(0, dp(6), 0, 0);
       dock.addView(mini);
       if (!expanded()) {
         space(dock, 6);
@@ -1005,7 +999,7 @@ public class MainActivity extends Activity {
       libraryViewport.addView(dock, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
       // Reserve dock space for both navigation and library content, not only the song list.
       dock.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-        int bottom = b - t + dp(8);
+        int bottom = b - t + dp(4);
         FrameLayout.LayoutParams shellParams = (FrameLayout.LayoutParams) shell.getLayoutParams();
         if (shellParams.bottomMargin != bottom) {
           shellParams.bottomMargin = bottom;
@@ -1014,6 +1008,84 @@ public class MainActivity extends Activity {
       });
     }
     updatePlayback();
+  }
+
+  // Keep the wordmark intact even when the cover display, split screen or font size changes.
+  final class LibraryActions extends LinearLayout {
+    final TextView title;
+    final android.text.TextPaint paint;
+    int mode = -1;
+    final ArrayList<CharSequence> labels = new ArrayList<>();
+    final ArrayList<android.graphics.drawable.Drawable> icons = new ArrayList<>();
+
+    LibraryActions(TextView title) {
+      super(MainActivity.this);
+      this.title = title;
+      paint = new android.text.TextPaint(title.getPaint());
+      setBaselineAligned(false);
+      setGravity(Gravity.CENTER_VERTICAL);
+    }
+
+    @Override protected void onMeasure(int widthSpec, int heightSpec) {
+      int width = MeasureSpec.getSize(widthSpec);
+      // Weighted children do not consume width during LinearLayout's first measure pass.
+      LinearLayout strip = (LinearLayout) getParent();
+      if (strip != null) {
+        int prefix = 0;
+        for (int i = 0; i < strip.getChildCount(); i++) {
+          View child = strip.getChildAt(i);
+          if (child != this && child != title) prefix += child.getMeasuredWidth();
+        }
+        width -= prefix;
+      }
+      if (labels.isEmpty()) {
+        for (int i = 0; i < getChildCount(); i++) {
+          TextView key = (TextView) getChildAt(i);
+          labels.add(key.getText().toString());
+          icons.add(key.getCompoundDrawablesRelative()[0]);
+          key.setContentDescription(key.getText());
+          key.setTooltipText(key.getText());
+          key.setSingleLine();
+          key.setMinWidth(dp(48));
+        }
+      }
+      paint.setTypeface(title.getTypeface());
+      paint.setTextSize(spSize(19));
+      int space = width - (title.length() == 0 ? 0 :
+          (int) Math.ceil(paint.measureText(title.getText().toString())) + dp(10));
+      int inline = 0, stacked = 0;
+      for (int i = 0; i < getChildCount(); i++) {
+        TextView key = (TextView) getChildAt(i);
+        paint.setTypeface(key.getTypeface());
+        String label = labels.get(i).toString();
+        paint.setTextSize(spSize(13));
+        inline += Math.max(dp(48), (int) Math.ceil(paint.measureText(label)) + dp(39));
+        paint.setTextSize(spSize(11));
+        stacked += Math.max(dp(48), (int) Math.ceil(paint.measureText(label)) + dp(14));
+      }
+      int choice = inline <= space ? 0 : stacked <= space ? 1 : 2;
+      if (choice != mode) {
+        mode = choice;
+        for (int i = 0; i < getChildCount(); i++) {
+          TextView key = (TextView) getChildAt(i);
+          key.setText(mode == 2 ? "" : labels.get(i));
+          key.setTextSize(mode == 2 ? 0 : mode == 0 ? 13 : 11);
+          key.setIncludeFontPadding(false);
+          key.setGravity(Gravity.CENTER);
+          key.setCompoundDrawablePadding(dp(mode == 2 ? 0 : mode == 0 ? 5 : 2));
+          int x = dp(mode == 0 ? 6 : 5);
+          key.setPadding(x, dp(3), x, dp(3));
+          key.setCompoundDrawablesRelativeWithIntrinsicBounds(
+              mode == 0 ? icons.get(i) : null, mode == 0 ? null : icons.get(i), null, null);
+        }
+      }
+      super.onMeasure(widthSpec, heightSpec);
+    }
+
+    float spSize(int value) {
+      return android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,
+          value, getResources().getDisplayMetrics());
+    }
   }
 
   void renderLibrary() {
@@ -1032,14 +1104,20 @@ public class MainActivity extends Activity {
     TextView playAll = button("전체 재생", () -> {
       if (!visible.isEmpty()) play(new ArrayList<>(visible), 0);
     });
-    playAll.setBackground(shape(accent, 24));
+    playAll.setTextSize(13);
+    playAll.setIncludeFontPadding(false);
+    playAll.setBackground(new android.graphics.drawable.RippleDrawable(
+        android.content.res.ColorStateList.valueOf(0x22000000),
+        new android.graphics.drawable.InsetDrawable(shape(accent, 19), 0, dp(5), 0, dp(5)), null));
+    playAll.setPadding(dp(12), dp(4), dp(12), dp(4));
     playAll.setTextColor(bg);
-    playAll.setCompoundDrawablePadding(dp(6));
-    playAll.setCompoundDrawablesRelativeWithIntrinsicBounds(new PlayerGlyph("play", bg, dp(19)), null, null, null);
+    playAll.setCompoundDrawablePadding(dp(4));
+    playAll.setCompoundDrawablesRelativeWithIntrinsicBounds(new PlayerGlyph("play", bg, dp(17)), null, null, null);
     if (tab.equals("곡") && albumFilter.isEmpty() && playlistFilter.isEmpty()) {
       TextView manage = pages.link("folder", "보관함 정리", cleanup::menu);
       LinearLayout buttons = row();
       buttons.addView(manage);
+      buttons.addView(new Space(this), new LinearLayout.LayoutParams(dp(6), 1));
       buttons.addView(playAll);
       // Use a second line when translated actions and the heading cannot fit side by side.
       int available = getResources().getDisplayMetrics().widthPixels - dp(expanded() ? 160 : 32);
@@ -1060,9 +1138,9 @@ public class MainActivity extends Activity {
       body.addView(headingRow);
     }
     TextView count = text("", 13, muted);
-    count.setPadding(0, dp(4), 0, dp(8));
+    count.setPadding(0, dp(3), 0, 0);
     names.addView(count);
-    space(body, 6);
+    space(body, 10);
     LinearLayout search = row();
     LinearLayout field = column();
     EditText input = pages.search(field, playlistFilter.isEmpty() ? "곡, 가수, 앨범 검색" : "이 재생목록에서 검색",
@@ -1109,7 +1187,11 @@ public class MainActivity extends Activity {
       else if (tab.equals("즐겨찾기")) { tab = "곡"; render(); }
       else importMenu();
     });
-    noSongs.addView(next);
+    next.setTextColor(accent);
+    next.setPadding(dp(16), 0, dp(16), 0);
+    next.setBackground(new android.graphics.drawable.RippleDrawable(
+        android.content.res.ColorStateList.valueOf(0x223278aa), shape(card, 18), null));
+    noSongs.addView(next, new LinearLayout.LayoutParams(-2, -2));
     body.addView(noSongs, new LinearLayout.LayoutParams(-1, 0, 1));
     list.setEmptyView(noSongs);
     Runnable describe = () -> {
@@ -1119,12 +1201,14 @@ public class MainActivity extends Activity {
       next.setCompoundDrawablesRelativeWithIntrinsicBounds(new PlayerGlyph(!query.isEmpty() ? "close"
           : action.equals("나의 음악") ? "music" : "add", accent, dp(20)), null, null, null);
       playAll.setVisibility(visible.isEmpty() ? View.GONE : View.VISIBLE);
+      search.setVisibility(visible.isEmpty() && query.isEmpty() && playlistFilter.isEmpty()
+          ? View.GONE : View.VISIBLE);
       playAll.setText(tr(query.isEmpty() ? "전체 재생" : "검색 결과 재생"));
       count.setText(String.format(Locale.getDefault(), "%s%d%s",
           query.isEmpty() ? "" : tr("검색 결과") + " · ", visible.size(), tr("곡")));
       empty.setText(tr(!query.isEmpty() ? "검색 결과가 없습니다. 다른 검색어를 입력하세요."
           : !playlistFilter.isEmpty() ? "아직 추가한 곡이 없습니다."
-          : tab.equals("즐겨찾기") ? "곡 옆의 하트를 누르면 여기에 표시됩니다."
+          : tab.equals("즐겨찾기") ? "재생 화면에서 하트를 누르면 여기에 표시됩니다."
           : "아직 음악이 없습니다."));
     };
     list.setOnItemClickListener((p, v, pos, id) -> play(visible, pos));
@@ -1209,7 +1293,7 @@ public class MainActivity extends Activity {
     public View getView(int pos, View old, android.view.ViewGroup parent) {
       Library.Track t = visible.get(pos);
       LinearLayout row = row();
-      row.setPadding(dp(8), dp(10), dp(2), dp(10));
+      row.setPadding(dp(8), dp(8), dp(2), dp(8));
       row.setClickable(true);
       row.setOnClickListener(
           v -> {
@@ -1496,7 +1580,7 @@ public class MainActivity extends Activity {
 
   void buildMini() {
     mini = row();
-    mini.setPadding(dp(12), dp(10), dp(8), dp(10));
+    mini.setPadding(dp(10), dp(6), dp(6), dp(6));
     mini.setBackground(dockSurface(26));
     mini.setElevation(0);
     miniArt = new ImageView(this);
@@ -2243,8 +2327,11 @@ public class MainActivity extends Activity {
             }),
         new LinearLayout.LayoutParams(0, dp(56), 1));
     playButton = icon("play", "재생 또는 일시정지", this::toggle);
-    playButton.setBackground(shape(accent, 32));
-    controls.addView(playButton, new LinearLayout.LayoutParams(dp(64), dp(64)));
+    playButton.setBackground(new android.graphics.drawable.RippleDrawable(
+        android.content.res.ColorStateList.valueOf(0x22000000), shape(accent, 27), null));
+    FrameLayout central = new FrameLayout(this);
+    central.addView(playButton, new FrameLayout.LayoutParams(dp(54), dp(54), Gravity.CENTER));
+    controls.addView(central, new LinearLayout.LayoutParams(0, dp(56), 1));
     controls.addView(
         icon(
             "next",
@@ -2273,7 +2360,7 @@ public class MainActivity extends Activity {
               }
             });
     if (!fullLyrics) controls.addView(repeatButton, new LinearLayout.LayoutParams(0, dp(56), 1));
-    panel.addView(controls, new LinearLayout.LayoutParams(-1, dp(72)));
+    panel.addView(controls, new LinearLayout.LayoutParams(-1, dp(62)));
   }
 
   void buildLyricsPanel(LinearLayout pane, Library.Track t) {
@@ -2351,7 +2438,7 @@ public class MainActivity extends Activity {
       }
     }
     if (lyricsPanel != null && t != null && !t.id.equals(shownId)) loadLyrics(t);
-    setIcon(playButton, playing ? "pause" : "play", bg, 30);
+    setIcon(playButton, playing ? "pause" : "play", bg, 26);
     playButton.setContentDescription(tr(playing ? "일시정지" : "재생"));
     playButton.setSelected(playing);
     setIcon(
@@ -2704,16 +2791,16 @@ public class MainActivity extends Activity {
                           boolean automatic=LyricJob.prefs(this).getBoolean("auto",false);
                           if(automatic) LyricJob.auto(this,newlyAdded);
                           if (request == 60 && imported.failedFiles.isEmpty()) {
-                            media.offer(importedSongs);
+                            media.offer(newlyAdded, !automatic);
                             return;
                           }
                           if (!imported.failedFiles.isEmpty())
                             new SheetDialog.Builder(this)
                                 .setTitle("읽지 못한 파일")
                                 .setMessage(String.join("\n", imported.failedFiles))
-                                .setPositiveButton("확인", (d, w) -> {if(!automatic)offerBatchLyrics(importedSongs);})
+                                .setPositiveButton("확인", (d, w) -> {if(!automatic)offerNewLyrics(newlyAdded);})
                                 .show();
-                          else if(!automatic)offerBatchLyrics(importedSongs);
+                          else if(!automatic)offerNewLyrics(newlyAdded);
                         });
                     if (destination != null) {
                       playlistFilter = targetPlaylist;
@@ -2767,6 +2854,12 @@ public class MainActivity extends Activity {
               toast("파일을 저장하지 못했습니다");
             }
           });
+    }
+  }
+
+  void offerNewLyrics(List<Library.Track> songs) {
+    for (Library.Track song : songs) {
+      if (LyricJob.eligible(song, LyricJob.FILL)) { offerBatchLyrics(songs); return; }
     }
   }
 

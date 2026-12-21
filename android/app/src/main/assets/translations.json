@@ -2490,5 +2490,33 @@
   "가사 초안 편집": [
     "Edit draft lyrics",
     "歌詞の下書きを編集"
+  ],
+  "가사 검색 중": [
+    "Finding lyrics",
+    "歌詞を検索中"
+  ],
+  "재생 화면에서 하트를 누르면 여기에 표시됩니다.": [
+    "Tap the heart in Now Playing to add a song here.",
+    "再生画面でハートを押すと、ここに表示されます。"
+  ],
+  "화면 설정을 초기화할까요?": [
+    "Reset appearance?",
+    "表示設定をリセットしますか？"
+  ],
+  "배경, 앨범 표지 모양, 강조색을 기본값으로 되돌립니다.": [
+    "Restore the default background, cover shape and accent color.",
+    "背景、ジャケットの形、アクセントカラーを初期設定に戻します。"
+  ],
+  "가사 검색 옵션": [
+    "Lyrics search options",
+    "歌詞検索オプション"
+  ],
+  "기존 가사 포함해 다시 검색": [
+    "Search again, including saved lyrics",
+    "保存済みの歌詞を含めて再検索"
+  ],
+  "가사가 있는 곡도 다시 검색합니다. 직접 비교하고 선택하기 전까지 기존 가사는 그대로입니다.": [
+    "Includes songs with lyrics. Compare and choose before replacing any lyrics.",
+    "歌詞のある曲も検索します。比較して選ぶまで元の歌詞は変更されません。"
   ]
 }

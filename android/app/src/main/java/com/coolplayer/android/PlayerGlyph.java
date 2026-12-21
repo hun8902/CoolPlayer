@@ -8,6 +8,13 @@ final class PlayerGlyph extends Drawable {
   final String name;
   final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
   final int size;
+  private boolean followLabel;
+
+  // In wide buttons TextView centers only the label and leaves the start icon at the edge.
+  static void centerStartIcon(android.widget.TextView button) {
+    Drawable start = button.getCompoundDrawablesRelative()[0];
+    if (start instanceof PlayerGlyph) ((PlayerGlyph) start).followLabel = true;
+  }
 
   PlayerGlyph(String name, int color, int size) {
     this.name = name;
@@ -29,6 +36,15 @@ final class PlayerGlyph extends Drawable {
   public void draw(Canvas canvas) {
     canvas.save();
     canvas.translate(getBounds().left, getBounds().top);
+    if (followLabel && getCallback() instanceof android.widget.TextView) {
+      android.widget.TextView button = (android.widget.TextView) getCallback();
+      android.text.Layout layout = button.getLayout();
+      if (layout != null && layout.getLineCount() == 1) {
+        float offset = button.getLayoutDirection() == android.view.View.LAYOUT_DIRECTION_RTL
+            ? layout.getLineRight(0) - layout.getWidth() : layout.getLineLeft(0);
+        canvas.translate(offset, 0);
+      }
+    }
     canvas.scale(getBounds().width() / 24f, getBounds().height() / 24f);
     paint.setStyle(Paint.Style.STROKE);
     switch (name) {
@@ -37,6 +53,19 @@ final class PlayerGlyph extends Drawable {
         break;
       case "right":
         line(canvas, 9, 5, 16, 12, 9, 19);
+        break;
+      case "palette":
+        Path palette = new Path();
+        palette.moveTo(12, 22);
+        palette.cubicTo(-1, 22, -1, 2, 12, 2);
+        palette.cubicTo(24, 2, 25, 16, 17, 16);
+        palette.cubicTo(11, 16, 19, 22, 12, 22);
+        canvas.drawPath(palette, paint);
+        paint.setStyle(Paint.Style.FILL);
+        canvas.drawCircle(6, 12, 1.4f, paint);
+        canvas.drawCircle(9, 7.5f, 1.4f, paint);
+        canvas.drawCircle(14, 7, 1.4f, paint);
+        canvas.drawCircle(18, 11, 1.4f, paint);
         break;
       case "wave":
         for (int x = 4; x <= 20; x += 4) {

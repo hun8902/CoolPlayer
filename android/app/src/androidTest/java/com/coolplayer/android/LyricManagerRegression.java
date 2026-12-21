@@ -232,6 +232,24 @@ public final class LyricManagerRegression extends Instrumentation {
         "batch rollback");
     LyricFiles.stage(c, before, r);
     check(LyricFiles.candidate(c, before).text.equals(JP), "review saved");
+    check(LyricJob.eligible(before, LyricJob.FILL) && !LyricJob.eligible(after, LyricJob.FILL),
+        "default batch excludes existing lyrics");
+    check(!LyricJob.eligible(after, LyricJob.LEGACY_CHECK) && LyricJob.eligible(after, LyricJob.CHECK),
+        "only explicit comparison can query existing lyrics");
+    Track plainText = before.copy();
+    plainText.lyrics = "가사만 있는 곡";
+    check(!LyricJob.eligible(plainText, LyricJob.FILL) && LyricJob.eligible(plainText, LyricJob.UPGRADE),
+        "untimed lyrics require explicit sync search");
+    LyricData.flag(plainText, "lock", true);
+    check(!LyricJob.eligible(plainText, LyricJob.UPGRADE) && !LyricJob.eligible(plainText, LyricJob.CHECK),
+        "locked lyrics skipped even in comparison");
+    android.app.NotificationManager nm = c.getSystemService(android.app.NotificationManager.class);
+    nm.createNotificationChannel(new android.app.NotificationChannel("lyrics32", "old", android.app.NotificationManager.IMPORTANCE_LOW));
+    LyricJob.removeOldNotification(c);
+    LyricJob.progress(c, "진행 중", 1, 3);
+    check(nm.getNotificationChannel("lyrics32") == null
+        && Arrays.stream(nm.getActiveNotifications()).noneMatch(n -> n.getId() == LyricJob.ID)
+        && LyricJob.status(c).equals("진행 중"), "legacy notification removed, progress stays in the app");
     LyricTools.Audit audit = new LyricTools.Audit();
     audit.scan(Arrays.asList(old, next, before, restored));
     check(
@@ -239,7 +257,11 @@ public final class LyricManagerRegression extends Instrumentation {
         "audit groups");
     try (SQLiteDatabase db = SQLiteDatabase.create(null);
         LyricJob.Journal schema = new LyricJob.Journal(c)) {
-      schema.onCreate(db);
+      db.execSQL("CREATE TABLE work(id TEXT PRIMARY KEY,run TEXT,op INTEGER,sig TEXT,status TEXT,note TEXT,attempt INTEGER DEFAULT 0)");
+      db.execSQL("INSERT INTO work(id,run,op,sig,status,note) VALUES('old','old',0,'sig','waiting','existing')");
+      schema.onUpgrade(db, 1, 2);
+      check(LyricJob.pending(db) == 1 && LyricJob.waiting(db).get(0).retryAt == 0, "old pending records migrate");
+      db.execSQL("DELETE FROM work WHERE id='old'");
       String sql =
           "INSERT OR REPLACE INTO work(id,run,op,sig,status,note) VALUES"
               + " (?,?,?,?,'waiting','test')";
@@ -259,6 +281,20 @@ public final class LyricManagerRegression extends Instrumentation {
       } finally {
         LyricJob.prefs(c).edit().remove("cooldown:test.invalid").remove("cooldown:test.invalid:code").apply();
       }
+      long at = LyricJob.nextRun(db);
+      check(at >= until && at > System.currentTimeMillis() + 840000, "retry respects cooldown and minimum wait");
+      check(LyricJob.waiting(db, at - 1).isEmpty() && LyricJob.waiting(db, at).size() == 1,
+          "deferred rows stay out of immediate work");
+      db.execSQL(sql, new Object[] {"new", "other", LyricJob.FILL, "sig"});
+      check(LyricJob.waiting(db, System.currentTimeMillis()).size() == 1
+          && LyricJob.waiting(db, System.currentTimeMillis()).get(0).id.equals("new"), "new work does not wake deferred songs");
+      db.execSQL("DELETE FROM work WHERE id='new'");
+      check(LyricJob.process(c, db, new java.util.concurrent.atomic.AtomicBoolean(false))
+          && !LyricJob.running && LyricJob.pending(db) == 1 && fresh.lyrics.isEmpty(),
+          "early scheduler wake must not check the song or show a banner");
+      check(!LyricJob.defer(db, LyricJob.waiting(db, at).get(0), limited) && LyricJob.pending(db) == 0,
+          "repeated cooldown leaves song for explicit retry");
+      db.execSQL(sql, new Object[] {before.id, "batch", LyricJob.FILL, LyricData.signature(before)});
       LyricJob.process(c, db, stop);
       check(LyricJob.pending(db) == 1 && fresh.lyrics.isEmpty(), "interrupted queue preserved");
       stop.set(false);
@@ -266,6 +302,11 @@ public final class LyricManagerRegression extends Instrumentation {
       check(
           LyricJob.pending(db) == 0 && fresh.lyrics.equals(JP) && fresh.lyricBatch.equals("batch"),
           "resume with local timed file");
+      db.execSQL(sql, new Object[] {fresh.id, "old", LyricJob.LEGACY_CHECK, LyricData.signature(fresh)});
+      LyricJob.process(c, db, stop);
+      check(LyricJob.pending(db) == 0 && fresh.lyrics.equals(JP)
+          && android.database.DatabaseUtils.longForQuery(db, "SELECT count(*) FROM work WHERE status='skipped'", null) == 1,
+          "old whole-library queue skips existing lyrics without network");
       db.execSQL(sql, new Object[] {before.id, "late", LyricJob.FILL, LyricData.signature(before)});
       LyricJob.process(c, db, stop);
       check(fresh.lyricBatch.equals("batch") && LyricJob.pending(db) == 0, "stale batch skipped");

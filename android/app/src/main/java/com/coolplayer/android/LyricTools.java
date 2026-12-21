@@ -172,7 +172,7 @@ final class LyricTools {
   void offer(List<Track> list, int op) {
     LinkedHashMap<String, Track> byId = new LinkedHashMap<>();
     for (Track t : list)
-      if (!LyricData.protectedSong(t) && (op != LyricJob.FILL || LyricData.missing(t)))
+      if (LyricJob.eligible(t, op))
         byId.put(t.id, t);
     if (byId.isEmpty()) {
       a.toast("검색할 곡이 없습니다");
@@ -183,7 +183,7 @@ final class LyricTools {
             ? "가사가 없는 곡만 찾습니다."
             : op == LyricJob.UPGRADE
                 ? "앱이 자동으로 저장한 가사와 내용이 같으면 시간만 추가합니다. 나머지는 직접 비교한 뒤 바꿀 수 있습니다."
-                : "검색 결과를 비교한 뒤 원하는 가사만 저장하세요. 선택하기 전까지 기존 가사는 그대로입니다.";
+                : "가사가 있는 곡도 다시 검색합니다. 직접 비교하고 선택하기 전까지 기존 가사는 그대로입니다.";
     new SheetDialog.Builder(a)
         .setTitle("가사를 검색할까요?")
         .setMessage(
@@ -206,23 +206,27 @@ final class LyricTools {
     SharedPreferences prefs = LyricJob.prefs(a);
     TextView link = a.button("", this::progress);
     link.setTextSize(13);
-    link.setMaxLines(2);
+    link.setPadding(a.dp(12), a.dp(4), a.dp(12), a.dp(4));
+    link.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
+    link.setSingleLine();
     link.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    link.setCompoundDrawablesRelativeWithIntrinsicBounds(
+        new PlayerGlyph("lyrics", a.accent, a.dp(18)), null,
+        new PlayerGlyph("right", a.accent, a.dp(18)), null);
+    link.setCompoundDrawablePadding(a.dp(8));
     Runnable refresh = () -> {
-      String status = LyricJob.status(a);
-      // Old versions kept a cancellation message pinned until the results page reopened.
-      boolean show = prefs.getBoolean("showProgress", false) && !status.startsWith("대기 중인 작업 취소");
+      boolean show = LyricJob.running && prefs.getBoolean("showProgress", false)
+          && !prefs.getBoolean("paused", false);
       link.setVisibility(show ? View.VISIBLE : View.GONE);
       if (!show) return;
-      int total = prefs.getInt("total", 0);
-      boolean finished = total > 0 && prefs.getInt("done", 0) >= total;
-      link.setCompoundDrawablesRelativeWithIntrinsicBounds(
-          new PlayerGlyph(finished ? "history" : "lyrics", a.accent, a.dp(18)), null,
-          new PlayerGlyph("right", a.accent, a.dp(18)), null);
-      link.setCompoundDrawablePadding(a.dp(6));
-      link.setText(finished ? a.tr("가사 검색 결과 보기") : a.tr("가사") + " · " + status);
+      String label = a.tr("가사 검색 중") + "  " + prefs.getInt("checking", 0)
+          + " / " + prefs.getInt("batchSize", 0);
+      if (!label.contentEquals(link.getText())) link.setText(label);
     };
-    SharedPreferences.OnSharedPreferenceChangeListener listener = (p, key) -> refresh.run();
+    SharedPreferences.OnSharedPreferenceChangeListener listener = (p, key) -> {
+      if (key == null || "showProgress".equals(key) || "checking".equals(key)
+          || "batchSize".equals(key) || "paused".equals(key)) refresh.run();
+    };
     link.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
       public void onViewAttachedToWindow(View v) {
         prefs.registerOnSharedPreferenceChangeListener(listener);

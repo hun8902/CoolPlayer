@@ -283,13 +283,20 @@ public final class PlayerRegression extends Instrumentation {
             check(a.mini != null, "mini controls");
             SharedPreferences jobs = LyricJob.prefs(a);
             boolean original = jobs.getBoolean("showProgress", false);
+            boolean live = LyricJob.running;
             try {
               jobs.edit().putBoolean("showProgress", false).apply();
               View banner = a.root.getChildAt(1);
               check(banner.getVisibility() == View.GONE, "no progress before work");
+              LyricJob.running = false;
+              jobs.edit().putBoolean("showProgress", true).apply();
+              check(banner.getVisibility() == View.GONE, "old progress must not reappear after a restart");
+              jobs.edit().putBoolean("showProgress", false).apply();
+              LyricJob.running = true;
               jobs.edit().putBoolean("showProgress", true).apply();
               check(banner.isShown() && banner.isClickable(), "show progress without reopening library");
             } finally {
+              LyricJob.running = live;
               jobs.edit().putBoolean("showProgress", original).apply();
             }
             a.player.clearMediaItems();

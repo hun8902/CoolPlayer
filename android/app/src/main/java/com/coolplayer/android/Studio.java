@@ -143,10 +143,10 @@ final class Studio {
     toggle(box, "OLED 블랙", "black");
     toggle(box, "표지 색상으로 배경 꾸미기", "artback");
     toggle(box, "원형 앨범 표지", "disc");
-    box.addView(
-        a.button(
-            "강조색",
-            () ->
+    a.space(box, 12);
+    LinearLayout colors = a.pages.card();
+    box.addView(colors);
+    a.settingRow(colors, "palette", "강조색", "", () ->
                 menu(
                     "강조색",
                     parts("기본|민트|바이올렛|코랄|골드|직접 입력"),
@@ -167,15 +167,22 @@ final class Studio {
                             new String[] {"", "#149B81", "#9969DD", "#DC6852", "#BB862C"}[i]);
                         a.render();
                       }
-                    })));
-    box.addView(
-        a.button(
-            "꾸미기 초기화",
-            () -> {
-              for (String k : parts("black|artback|disc|accent")) put(k, "");
-              a.render();
-              a.toast("초기화했습니다");
-            }));
+                    }));
+    a.settingRow(colors, "history", "꾸미기 초기화", "", () ->
+        confirm("화면 설정을 초기화할까요?", "배경, 앨범 표지 모양, 강조색을 기본값으로 되돌립니다.", () -> {
+          for (String k : parts("black|artback|disc|accent")) put(k, "");
+          for (int i = 0; i < box.getChildCount(); i++) {
+            View child = box.getChildAt(i);
+            if (child instanceof LinearLayout) {
+              LinearLayout row = (LinearLayout) child;
+              View last = row.getChildAt(row.getChildCount() - 1);
+              if (last instanceof Switch) ((Switch) last).setChecked(false);
+            }
+          }
+          a.render();
+          a.toast("초기화했습니다");
+        }));
+    a.space(box, 8);
     TestPurchases.add(this, box);
     SheetDialog dialog =
         new SheetDialog.Builder(a)

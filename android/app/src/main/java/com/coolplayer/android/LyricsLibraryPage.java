@@ -20,7 +20,7 @@ final class LyricsLibraryPage {
   private Future<?> task;
   private final Runnable reload = this::load;
   private LinearLayout body, controls, filters;
-  private TextView message, bulk, scopeButton, clearFilter;
+  private TextView message, bulk, scopeButton, clearFilter, more;
   private ProgressBar spinner;
   private TrackList adapter;
   private LyricTools.Audit audit;
@@ -64,6 +64,7 @@ final class LyricsLibraryPage {
         progress = jobs;
         a.render();
       });
+      PlayerGlyph.centerStartIcon(b);
       b.setSelected(jobs == progress);
       if (b.isSelected()) b.setBackground(a.dockSurface(13));
       b.setTextColor(b.isSelected() ? a.accent : a.ink);
@@ -106,9 +107,16 @@ final class LyricsLibraryPage {
     bulk.setBackground(a.shape(a.accent, 15));
     bulk.setTextColor(a.bg);
     bulk.setCompoundDrawablePadding(a.dp(6));
-    bulk.setCompoundDrawablesRelativeWithIntrinsicBounds(new PlayerGlyph("download", a.bg, a.dp(18)), null, null, null);
     bulk.setVisibility(View.GONE);
-    controls.addView(bulk);
+    LinearLayout searchActions = a.row();
+    searchActions.addView(bulk, new LinearLayout.LayoutParams(0, -2, 1));
+    more = a.icon("more", a.tr("가사 검색 옵션"), () ->
+        a.studio.menu("가사 검색 옵션", new String[]{"기존 가사 포함해 다시 검색"},
+            i -> a.lyricTools.offer(adapter.rows, LyricJob.CHECK)));
+    more.setTooltipText(a.tr("가사 검색 옵션"));
+    more.setVisibility(View.GONE);
+    searchActions.addView(more);
+    controls.addView(searchActions);
     a.space(controls, 8);
     spinner = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
     spinner.setIndeterminate(true);
@@ -136,6 +144,7 @@ final class LyricsLibraryPage {
     filterOptions.setEnabled(false);
     filterOptions.setAlpha(.55f);
     bulk.setEnabled(false);
+    more.setEnabled(false);
     bulk.setAlpha(.55f);
     message.setOnClickListener(null);
     message.setVisibility(View.VISIBLE);
@@ -226,10 +235,13 @@ final class LyricsLibraryPage {
     String text = Studio.compact(query);
     List<Track> tracks = new ArrayList<>();
     int eligible = 0;
+    boolean canCompare = false;
+    int mode = timing() ? LyricJob.UPGRADE : LyricJob.FILL;
     for (Track t : matches(filter)) {
       if (!text.isEmpty() && !Studio.compact(t.title + " " + t.artist).contains(text)) continue;
       tracks.add(t);
-      if (!LyricData.protectedSong(t)) eligible++;
+      if (LyricJob.eligible(t, mode)) eligible++;
+      if (!LyricData.missing(t) && !LyricData.protectedSong(t)) canCompare = true;
     }
     adapter.set(tracks, audit.notes, Collections.emptySet(), false);
     String caption = filter.isEmpty() ? "전체" : filter.equals(TIME) ? "시간이 잘못되거나 빠진 가사" : LyricData.display(filter);
@@ -239,17 +251,19 @@ final class LyricsLibraryPage {
     message.setVisibility(filter.isEmpty() && text.isEmpty() && !tracks.isEmpty() ? View.GONE : View.VISIBLE);
     clearFilter.setVisibility(filter.isEmpty() ? View.GONE : View.VISIBLE);
     bulk.setVisibility(tracks.isEmpty() ? View.GONE : View.VISIBLE);
+    more.setVisibility(canCompare ? View.VISIBLE : View.GONE);
+    more.setEnabled(canCompare);
     bulk.setEnabled(eligible > 0);
     bulk.setAlpha(eligible > 0 ? 1f : .55f);
-    if (eligible == 0 && !tracks.isEmpty()) {
-      message.setVisibility(View.VISIBLE);
-      message.setText(String.format(Locale.getDefault(), "%s · %s", caption,
-          a.tr("잠근 곡, 연주곡, 원본이 없는 곡은 건너뜁니다")));
-    }
-    String action = filter.equals(LyricData.NONE) ? "빠진 가사 찾기" : timing() ? "싱크 가사 찾기"
-        : filter.isEmpty() && text.isEmpty() ? "전체 가사 검색" : "검색 결과에서 가사 찾기";
+    String action = timing() ? "싱크 가사 찾기" : "빠진 가사 찾기";
     bulk.setText(eligible == 0 ? a.tr("검색할 곡이 없습니다")
         : String.format(Locale.getDefault(), "%s · %d%s", a.tr(action), eligible, a.tr("곡")));
+    if (eligible == 0) {
+      bulk.setCompoundDrawablesRelative(null, null, null, null);
+    } else {
+      bulk.setCompoundDrawablesRelativeWithIntrinsicBounds(new PlayerGlyph("download", a.bg, a.dp(18)), null, null, null);
+      PlayerGlyph.centerStartIcon(bulk);
+    }
     list.setSelectionFromTop(first, top);
     list.setOnScrollListener(new AbsListView.OnScrollListener() {
       public void onScrollStateChanged(AbsListView v, int state) {}
@@ -263,7 +277,7 @@ final class LyricsLibraryPage {
   }
 
   private void search() {
-    int mode = filter.equals(LyricData.NONE) ? LyricJob.FILL : timing() ? LyricJob.UPGRADE : LyricJob.CHECK;
+    int mode = timing() ? LyricJob.UPGRADE : LyricJob.FILL;
     a.lyricTools.offer(adapter.rows, mode);
   }
 

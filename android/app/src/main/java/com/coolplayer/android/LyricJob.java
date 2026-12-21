@@ -27,7 +27,7 @@ public final class LyricJob extends JobService {
 
   static class Journal extends SQLiteOpenHelper {
     Journal(Context c) {
-      super(c, "lyricJobs.db", null, 2);
+      super(c, "lyricJobs.db", null, 3);
     }
 
     public void onCreate(SQLiteDatabase db) {
@@ -41,6 +41,12 @@ public final class LyricJob extends JobService {
         d.execSQL("ALTER TABLE work ADD COLUMN retryAt INTEGER NOT NULL DEFAULT 0");
         d.execSQL("ALTER TABLE work ADD COLUMN limited INTEGER NOT NULL DEFAULT 0");
       }
+      // Pre-3.2.10 retries have no reliable expiry. Require a fresh choice for replacement
+      // or timing searches. Missing-lyrics work is validated against the catalog below.
+      if (from < 3 && to >= 3) {
+        d.execSQL("UPDATE work SET status='skipped',note='이전 검색 종료 · 기존 가사 유지',retryAt=0"
+            + " WHERE status='waiting' AND op IN (?,?)", new Object[]{UPGRADE, CHECK});
+      }
     }
   }
 
@@ -52,6 +58,75 @@ public final class LyricJob extends JobService {
     return (int)
         android.database.DatabaseUtils.longForQuery(
             db, "SELECT count(*) FROM work WHERE status='waiting'", null);
+  }
+
+  // All queue repairs share the worker with enqueue, cancel and process. No provider calls.
+  static final AtomicLong revision = new AtomicLong();
+
+  public static final class Updated extends BroadcastReceiver {
+    @Override public void onReceive(Context context, Intent intent) {
+      if (!Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) return;
+      PendingResult result = goAsync();
+      reconcile(context, result);
+    }
+  }
+
+  static void reconcile(Context context, BroadcastReceiver.PendingResult result) {
+    Context c = context.getApplicationContext();
+    work.execute(() -> {
+      try {
+        removeOldNotification(c);
+        JobScheduler scheduler = c.getSystemService(JobScheduler.class);
+        int left = 0;
+        if (c.getDatabasePath("lyricJobs.db").exists()) {
+          try (Journal journal = new Journal(c)) {
+            SQLiteDatabase db = journal.getWritableDatabase();
+            prune(c, db);
+            left = pending(db);
+          }
+        }
+        SharedPreferences p = prefs(c);
+        SharedPreferences.Editor edit = p.edit().putBoolean("showProgress", false)
+            .remove("checking").remove("batchSize");
+        if (left == 0) {
+          if (scheduler.getPendingJob(ID) != null) scheduler.cancel(ID);
+          if (transientStatus(status(c)))
+            edit.remove("done").remove("total").putString("status", IDLE);
+        } else if (!p.getBoolean("paused", false) && scheduler.getPendingJob(ID) == null) {
+          // A lost reservation should be resumable, never silently restarted on launch.
+          edit.putBoolean("paused", true).putString("status", "검색이 중단되었습니다. 이어서 실행을 눌러 주세요");
+        }
+        edit.apply();
+      } catch (Exception e) {
+        // Never cancel a reservation or discard rows if storage cannot be read.
+        android.util.Log.w("LyricJob", "Could not reconcile lyric queue", e);
+      } finally {
+        revision.incrementAndGet();
+        if (result != null) result.finish();
+      }
+    });
+  }
+
+  static final String IDLE = "대기 중인 가사 검색이 없습니다";
+
+  static boolean transientStatus(String label) {
+    return label.startsWith("확인 중") || label.startsWith("검색 준비") || label.startsWith("Wi-Fi 대기")
+        || label.startsWith("일시 정지") || label.contains("이후 다시 검색") || label.startsWith("검색 중")
+        || label.startsWith("가사 검색 중") || label.startsWith("검색이 중단");
+  }
+
+  static String displayStatus(Context c, int waiting, long next, boolean scheduled) {
+    SharedPreferences p = prefs(c);
+    String last = status(c);
+    if (waiting < 0) return "검색 기록을 열 수 없습니다";
+    if (waiting == 0) return transientStatus(last) ? IDLE : last;
+    if (p.getBoolean("paused", false)) return last.startsWith("예약 실패") || last.startsWith("저장공간")
+        || last.startsWith("검색이 중단") || last.startsWith("취소 실패") ? last : "일시 정지 · 남은 곡 " + waiting;
+    if (running && p.getBoolean("showProgress", false)) return last;
+    if (!scheduled) return "검색이 중단되었습니다. 이어서 실행을 눌러 주세요";
+    if (p.getBoolean("wifi", false) && !wifi(c)) return "Wi-Fi 대기 중 · 남은 곡 " + waiting;
+    if (next > System.currentTimeMillis()) return waiting + "곡 · " + retryTime(next) + " 이후 다시 검색합니다";
+    return "검색 대기 중 · 남은 곡 " + waiting;
   }
 
   static boolean wifi(Context c) {
@@ -171,6 +246,7 @@ public final class LyricJob extends JobService {
             SQLiteDatabase db = h.getWritableDatabase();
             db.execSQL(
                 "UPDATE work SET status='waiting',attempt=0,retryAt=0,limited=0,note='재시도' WHERE status='failed'");
+            prune(c, db);
             if (pending(db) > 0) schedule(c);
             else prefs(c).edit().putString("status", "실패한 곡이 없습니다").apply();
           } catch (Exception e) {
@@ -212,6 +288,31 @@ public final class LyricJob extends JobService {
     return rows;
   }
 
+  // Include delayed rows: stale work must not survive until Wi-Fi or the next retry.
+  static void prune(Context c, SQLiteDatabase db) throws IOException {
+    List<Item> rows = waiting(db);
+    if (rows.isEmpty()) return;
+    LibraryStore store = LibraryStore.get(c);
+    store.editing();
+    if (store.failure != null) throw new IOException("Catalog unavailable");
+    Library catalog = store.catalog();
+    db.beginTransaction();
+    try {
+      for (Item row : rows) {
+        Track track = catalog.find(row.id);
+        if (row.run == null || track == null || !Objects.equals(row.sig, LyricData.signature(track))
+            || !eligible(track, row.op)) {
+          db.execSQL("UPDATE work SET status='skipped',note=?,retryAt=0 WHERE id IS ? AND run IS ? AND status='waiting'",
+              new Object[]{track != null && !LyricData.missing(track) ? "기존 가사 유지" : "곡 변경 또는 검색 제외",
+                  row.id, row.run});
+        }
+      }
+      db.setTransactionSuccessful();
+    } finally {
+      db.endTransaction();
+    }
+  }
+
   static long nextRun(SQLiteDatabase db) {
     return android.database.DatabaseUtils.longForQuery(db,
         "SELECT COALESCE(MIN(retryAt),0) FROM work WHERE status='waiting'", null);
@@ -228,7 +329,7 @@ public final class LyricJob extends JobService {
       return false;
     }
     long at = Math.max(limit.until, System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(15));
-    db.execSQL("UPDATE work SET note=?,retryAt=?,limited=1 WHERE id=? AND run=? AND status='waiting'",
+    db.execSQL("UPDATE work SET note=?,retryAt=?,limited=1 WHERE id IS ? AND run IS ? AND status='waiting'",
         new Object[] {limit.getMessage() + " · " + retryTime(at) + " 이후 재시도", at, item.id, item.run});
     return true;
   }
@@ -269,7 +370,7 @@ public final class LyricJob extends JobService {
     long at = "waiting".equals(status)
         ? System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(i.attempt == 0 ? 2 : 10) : 0;
     db.execSQL(
-        "UPDATE work SET status=?,note=?,attempt=attempt+1,retryAt=? WHERE id=? AND run=?",
+        "UPDATE work SET status=?,note=?,attempt=attempt+1,retryAt=? WHERE id IS ? AND run IS ?",
         new Object[] {status, note, at, i.id, i.run});
   }
 
@@ -315,6 +416,7 @@ public final class LyricJob extends JobService {
           try (Journal h = new Journal(this)) {
             if (!stop.get() && !prefs(this).getBoolean("paused", false)) {
               SQLiteDatabase db = h.getWritableDatabase();
+              prune(this, db);
               retry = process(getApplicationContext(), db, stop);
               if (retry) next = nextRun(db);
             }
@@ -323,6 +425,7 @@ public final class LyricJob extends JobService {
             progress(this, "저장공간을 확인하고 이어서 실행을 누르세요", 0, 0);
           } finally {
             running = false;
+            revision.incrementAndGet();
             prefs(this).edit().putBoolean("showProgress", false).apply();
             if (!stop.get()) {
               boolean delayed = retry && next > 0;
@@ -338,6 +441,7 @@ public final class LyricJob extends JobService {
   public boolean onStopJob(JobParameters p) {
     if (current != null) current.set(true);
     running = false;
+    revision.incrementAndGet();
     prefs(this).edit().putBoolean("showProgress", false).apply();
     return !prefs(this).getBoolean("paused", false);
   }
@@ -345,7 +449,7 @@ public final class LyricJob extends JobService {
   static void waitingNotice(Context c, SQLiteDatabase db, int left, int done, int total) {
     running = false;
     prefs(c).edit().putBoolean("showProgress", false).apply();
-    String status = left + "곡 · " + retryTime(nextRun(db)) + " 이후 다시 검색합니다";
+    String status = displayStatus(c, left, nextRun(db), true);
     if (!status.equals(status(c))) progress(c, status, done, total);
   }
 
@@ -355,6 +459,7 @@ public final class LyricJob extends JobService {
     if (due.isEmpty()) {
       int left = pending(db);
       if (left > 0) waitingNotice(c, db, left, 0, left);
+      else if (transientStatus(status(c))) progress(c, IDLE, 0, 0);
       return left > 0;
     }
     LibraryStore store = LibraryStore.get(c);
@@ -370,7 +475,7 @@ public final class LyricJob extends JobService {
         return true;
       }
       Track t = store.catalog().find(item.id);
-      if (t == null || !item.sig.equals(LyricData.signature(t)) || LyricData.protectedSong(t)) {
+      if (t == null || !Objects.equals(item.sig, LyricData.signature(t)) || LyricData.protectedSong(t)) {
         mark(db, item, "skipped", "곡이 바뀌었거나 검색에서 제외된 곡입니다");
         done++;
         continue;

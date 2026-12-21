@@ -261,7 +261,19 @@ public final class LyricManagerRegression extends Instrumentation {
       db.execSQL("INSERT INTO work(id,run,op,sig,status,note) VALUES('old','old',0,'sig','waiting','existing')");
       schema.onUpgrade(db, 1, 2);
       check(LyricJob.pending(db) == 1 && LyricJob.waiting(db).get(0).retryAt == 0, "old pending records migrate");
-      db.execSQL("DELETE FROM work WHERE id='old'");
+      db.execSQL("UPDATE work SET retryAt=9999999999999 WHERE id='old'");
+      db.execSQL("INSERT INTO work(id,op,status) VALUES('timing',1,'waiting'),('compare',4,'waiting'),"
+          + "('history',2,'saved'),('candidate',2,'review'),('failure',0,'failed'),('restore',3,'waiting')");
+      schema.onUpgrade(db, 2, 3);
+      check(LyricJob.pending(db) == 2
+          && android.database.DatabaseUtils.longForQuery(db, "SELECT count(*) FROM work WHERE status='skipped'", null) == 2,
+          "legacy replacement searches retired, missing and restore preserved");
+      check(android.database.DatabaseUtils.longForQuery(db,
+          "SELECT count(*) FROM work WHERE status IN ('saved','review','failed')", null) == 3,
+          "journal history intact");
+      LyricJob.prune(c, db);
+      check(LyricJob.pending(db) == 0, "unavailable songs pruned even before their retry time");
+      db.execSQL("DELETE FROM work");
       String sql =
           "INSERT OR REPLACE INTO work(id,run,op,sig,status,note) VALUES"
               + " (?,?,?,?,'waiting','test')";
@@ -270,7 +282,22 @@ public final class LyricManagerRegression extends Instrumentation {
       java.util.concurrent.atomic.AtomicBoolean stop =
           new java.util.concurrent.atomic.AtomicBoolean(true);
       LyricJob.defer(db, LyricJob.waiting(db).get(0), limited);
+      LyricJob.prune(c, db);
       check(LyricJob.waiting(db).get(0).attempt == 0, "cooldown preserves attempt budget");
+      android.content.SharedPreferences preferences = LyricJob.prefs(c);
+      boolean wasWifi = preferences.getBoolean("wifi", false);
+      preferences.edit().putBoolean("wifi", false).putBoolean("paused", false)
+          .putBoolean("showProgress", true).putString("status", "확인 중 2 / 22").apply();
+      check(LyricJob.displayStatus(c, 0, 0, false).equals(LyricJob.IDLE), "no phantom progress in idle history");
+      check(LyricJob.displayStatus(c, 1, 0, true).startsWith("검색 대기 중"), "scheduled is not running");
+      check(LyricJob.displayStatus(c, 1, 0, false).contains("이어서"), "orphan can resume");
+      check(LyricJob.displayStatus(c, 1, LyricJob.nextRun(db), true).contains("이후"), "retry shows deadline");
+      LyricJob.running = true;
+      check(LyricJob.displayStatus(c, 1, 0, true).equals("확인 중 2 / 22"), "live search reports progress");
+      preferences.edit().putBoolean("paused", true).apply();
+      check(LyricJob.displayStatus(c, 1, 0, true).startsWith("일시 정지"), "pause overrides stale activity");
+      LyricJob.running = false;
+      preferences.edit().putBoolean("paused", false).putBoolean("wifi", wasWifi).putBoolean("showProgress", false).apply();
       try {
         LyricJob.fetch(c, "https://test.invalid/", url -> { throw limited; });
       } catch (Lyrics.HttpFailure expected) { check(expected.status == 429, "cooldown recorded"); }
@@ -307,12 +334,21 @@ public final class LyricManagerRegression extends Instrumentation {
       check(LyricJob.pending(db) == 0 && fresh.lyrics.equals(JP)
           && android.database.DatabaseUtils.longForQuery(db, "SELECT count(*) FROM work WHERE status='skipped'", null) == 1,
           "old whole-library queue skips existing lyrics without network");
+      db.execSQL(sql, new Object[] {fresh.id, "old", LyricJob.LEGACY_CHECK, LyricData.signature(fresh)});
+      db.execSQL("UPDATE work SET retryAt=9999999999999 WHERE status='waiting'");
+      LyricJob.prune(c, db);
+      check(LyricJob.pending(db) == 0 && fresh.lyrics.equals(JP), "existing lyrics remove even delayed work");
+      db.execSQL(sql, new Object[] {fresh.id, "new", LyricJob.CHECK, LyricData.signature(fresh)});
+      LyricJob.prune(c, db);
+      check(LyricJob.pending(db) == 1, "new manual comparison remains available");
       db.execSQL(sql, new Object[] {before.id, "late", LyricJob.FILL, LyricData.signature(before)});
       LyricJob.process(c, db, stop);
       check(fresh.lyricBatch.equals("batch") && LyricJob.pending(db) == 0, "stale batch skipped");
       check(LyricJob.prefs(c).getInt("done", -1) == 1 && LyricJob.prefs(c).getInt("total", -1) == 1,
           "progress counts survive after completion");
       db.execSQL(sql, new Object[] {fresh.id, "batch", LyricJob.UNDO, LyricData.signature(fresh)});
+      LyricJob.prune(c, db);
+      check(LyricJob.pending(db) == 1, "valid undo survives reconciliation");
       LyricJob.process(c, db, stop);
       check(fresh.lyrics.isEmpty() && fresh.lyricUri.equals(before.lyricUri), "batch restore link");
     } finally {

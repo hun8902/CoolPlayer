@@ -2518,5 +2518,21 @@
   "가사가 있는 곡도 다시 검색합니다. 직접 비교하고 선택하기 전까지 기존 가사는 그대로입니다.": [
     "Includes songs with lyrics. Compare and choose before replacing any lyrics.",
     "歌詞のある曲も検索します。比較して選ぶまで元の歌詞は変更されません。"
+  ],
+  "대기 중인 가사 검색이 없습니다": [
+    "No lyric searches pending",
+    "待機中の歌詞検索はありません"
+  ],
+  "검색이 중단되었습니다. 이어서 실행을 눌러 주세요": [
+    "Search interrupted. Tap Resume to continue.",
+    "検索が中断されました。再開をタップしてください。"
+  ],
+  "검색할 곡을 확인하고 있습니다": [
+    "Checking songs to search",
+    "検索する曲を確認しています"
+  ],
+  "검색 기록을 열 수 없습니다": [
+    "Could not open search history",
+    "検索履歴を開けませんでした"
   ]
 }

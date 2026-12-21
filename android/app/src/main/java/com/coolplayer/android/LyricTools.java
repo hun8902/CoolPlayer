@@ -263,9 +263,12 @@ final class LyricTools {
     box.addView(actions);
     class Monitor implements Runnable {
       String last;
+      long next;
+      boolean scheduled;
       TextView action(String label, Runnable run) {
         TextView b = a.pages.link(label.startsWith("남은") ? "close" : label.startsWith("일시") ? "pause" :
             label.startsWith("실패") ? "history" : "play", label, run);
+        PlayerGlyph.centerStartIcon(b);
         b.setVisibility(View.GONE);
         actions.addView(b, new LinearLayout.LayoutParams(0, -2, 1));
         return b;
@@ -352,50 +355,60 @@ final class LyricTools {
         }
         boolean preparing = LyricJob.preparing.get() > 0;
         boolean active = waiting > 0;
-        boolean paused = prefs.getBoolean("paused", false);
+        boolean live = active && LyricJob.running && prefs.getBoolean("showProgress", false)
+            && !prefs.getBoolean("paused", false);
+        boolean paused = prefs.getBoolean("paused", false) || (!scheduled && !live);
         int total = prefs.getInt("total", 0);
         int done = prefs.getInt("done", 0);
-        String status = LyricJob.status(a);
-        text.setText(waiting < 0 ? "검색 기록을 열 수 없습니다"
-            : preparing ? "검색할 곡을 확인하고 있습니다" : status);
+        String status = LyricJob.displayStatus(a, waiting, next, scheduled);
+        text.setText(a.tr(preparing ? "검색할 곡을 확인하고 있습니다" : status));
         String availability = active && !paused ? LyricJob.providerStatus(a) : "";
         providers.setText(availability);
         providers.setVisibility(availability.isEmpty() ? View.GONE : View.VISIBLE);
-        bar.setVisibility(preparing || active || (total > 0 && done == total) ? View.VISIBLE : View.GONE);
-        bar.setIndeterminate(preparing || total == 0 && !paused);
+        bar.setVisibility(preparing || live ? View.VISIBLE : View.GONE);
+        bar.setIndeterminate(preparing || total == 0);
         bar.setMax(Math.max(1, total));
         bar.setProgress(done);
-        visible(pause, active && !paused);
-        visible(resume, active && paused);
-        visible(cancel, active);
-        visible(retry, !active && failed > 0 && !preparing);
-        if (!active && !preparing && waiting >= 0 && prefs.getBoolean("showProgress", false)
-            && state().equals(last))
-          prefs.edit().putBoolean("showProgress", false).apply();
+        visible(pause, active && !paused && !preparing);
+        visible(resume, active && paused && !preparing);
+        visible(cancel, active && !preparing);
+        visible(retry, waiting == 0 && failed > 0 && !preparing);
         a.handler.postDelayed(this, 850);
       }
 
       String state() {
         return LyricJob.status(a) + "/" + LyricJob.providerStatus(a) + "/" + LyricJob.preparing.get() + "/" + prefs.getBoolean("paused", false)
-            + "/" + prefs.getLong("reviewChanged", 0);
+            + "/" + prefs.getLong("reviewChanged", 0) + "/" + LyricJob.revision.get()
+            + "/" + LyricJob.running + "/" + prefs.getBoolean("showProgress", false)
+            + "/" + scheduled + "/" + (next > System.currentTimeMillis())
+            + "/" + (prefs.getBoolean("wifi", false) && !LyricJob.wifi(a));
       }
 
       public void run() {
         if (a.destroyed || a.body != host || !a.pages.lyrics.visible() || !a.pages.lyrics.progress) return;
+        if (!a.visibleScreen) {
+          a.handler.postDelayed(this, 850);
+          return;
+        }
+        scheduled = a.getSystemService(android.app.job.JobScheduler.class).getPendingJob(LyricJob.ID) != null;
         String state = state();
-        if (!a.visibleScreen || state.equals(last)) {
+        if (state.equals(last)) {
           a.handler.postDelayed(this, 850);
           return;
         }
         last = state;
         LyricFiles.io.execute(() -> {
+          long due = 0;
           Map<String,String> details = new LinkedHashMap<>(), statuses = new HashMap<>();
           int waiting = 0, failed = 0;
           try (LyricJob.Journal h = new LyricJob.Journal(a);
-              Cursor rows = h.getReadableDatabase().rawQuery("SELECT id,note,status FROM work ORDER BY rowid DESC", null)) {
+              Cursor rows = h.getReadableDatabase().rawQuery("SELECT id,note,status,retryAt FROM work ORDER BY rowid DESC", null)) {
             while (rows.moveToNext()) {
               String id = rows.getString(0), key = rows.getString(2);
-              if ("waiting".equals(key)) waiting++;
+              if ("waiting".equals(key)) {
+                if (waiting == 0 || rows.getLong(3) < due) due = rows.getLong(3);
+                waiting++;
+              }
               if ("failed".equals(key)) failed++;
               details.put(id, rows.getString(1));
               statuses.put(id, key);
@@ -404,7 +417,11 @@ final class LyricTools {
             waiting = -1;
           }
           int w = waiting, f = failed;
-          ui(() -> display(w, f, details, statuses));
+          long earliest = due;
+          ui(() -> {
+            next = earliest;
+            display(w, f, details, statuses);
+          });
         });
       }
     }

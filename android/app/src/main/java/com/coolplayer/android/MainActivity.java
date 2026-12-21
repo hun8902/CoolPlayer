@@ -274,7 +274,7 @@ public class MainActivity extends Activity {
 
   void startUi(Bundle b) {
     StorageCare.auto(this);
-    LyricJob.removeOldNotification(this);
+    LyricJob.reconcile(this, null);
     FolderSync.schedule(this);
     organizer.sync(false);
     if (b != null) {

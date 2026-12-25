@@ -27,6 +27,18 @@ Android Studio → Build → Generate Signed App Bundle / APK → Android App Bu
 
 R8 mapping은 AAB의 BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map에 포함됩니다.
 
+## Play에 올라가 있는 버전과 달라진 권한 (2026-12-25 확인)
+
+Play에서 설치한 앱은 1.4.8.10(버전 코드 43)입니다. 새 AAB의 버전 코드는 43보다 커야 합니다.
+그 버전에 없고 지금 소스에 있는 권한은 다음과 같습니다. 올릴 때 Play Console이 다시 묻는 것은 굵게 표시했습니다.
+
+- **FOREGROUND_SERVICE_DATA_SYNC**: 앱 콘텐츠 → 포그라운드 서비스 신고에 dataSync를 추가해야 합니다. 기능 설명, 중단됐을 때 사용자에게 생기는 일, 시연 영상 링크를 냅니다. 이 앱에서는 음원 파일로 저장(내보내기)과 서버의 곡을 휴대폰에 저장하는 기능이 씁니다. 영상은 사용자가 직접 누르는 장면부터 보여야 합니다(곡 메뉴에서 저장을 눌러 진행 알림이 뜨는 과정). 저절로 시작하는 작업은 인정되지 않습니다. mediaPlayback은 기존 버전에도 있어 이미 신고돼 있을 것입니다.
+- **READ_MEDIA_VIDEO**, READ_MEDIA_VISUAL_USER_SELECTED: 사진·동영상 권한 정책 대상입니다. 동영상 전체 접근이 앱의 핵심 기능인 경우에만 허용되고, 아니면 신고가 거절될 수 있습니다. 음악 플레이어라서 거절될 가능성이 있으니, 거절되면 이 권한을 빼고 파일 선택 화면으로 동영상을 고르게 바꿔야 합니다.
+- **RECORD_AUDIO**(허밍 검색, 연습 녹음): 데이터 보안 양식에 마이크 사용을 반영하세요.
+- READ_MEDIA_AUDIO, READ_EXTERNAL_STORAGE(Android 12 이하), USE_BIOMETRIC, RECEIVE_BOOT_COMPLETED: 보통 따로 묻지 않는 권한입니다.
+- SCHEDULE_EXACT_ALARM(음악 알람): 신고 양식이 있는지는 확인하지 못했습니다. Play Console이 물으면 알람 기능을 설명하세요.
+- 카메라 권한은 없습니다. Mac 연결 QR 코드는 Google Play 서비스의 코드 스캐너나 휴대폰 카메라 앱이 읽으므로, 카메라에 관한 신고나 영상은 필요 없습니다.
+
 ## 다음 출시 전에 새로 확인할 것
 
 - **ML Kit**(번역, 언어 감지)과 **Google 코드 스캐너**를 추가했습니다. 가사 문장은 기기 밖으로 보내지 않지만, ML Kit은 기기 정보와 사용 진단 정보를 Google에 보냅니다. Play Console의 데이터 보안 양식에 반영하고 ML Kit 약관을 확인하세요. 번역 라이브러리는 기기당 약 11~17MB(ABI별)를 더 차지합니다.

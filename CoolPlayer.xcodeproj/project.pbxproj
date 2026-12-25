@@ -11,6 +11,28 @@
 		2A4F0A7E2C18000100C00101 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A4F0A752C18000100C00101 /* ContentView.swift */; };
 		2A4F0A7F2C18000100C00101 /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A4F0A762C18000100C00101 /* Localization.swift */; };
 		2A4F0A802C18000100C00101 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A4F0A772C18000100C00101 /* Models.swift */; };
+		2A4F0A902C18000100C00101 /* LibraryDisk.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A4F0A922C18000100C00101 /* LibraryDisk.swift */; };
+		2A4F0A912C18000100C00101 /* PlaybackOrder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A4F0A932C18000100C00101 /* PlaybackOrder.swift */; };
+		4B0A0A042C18000100C00101 /* StudioViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B0B0B042C18000100C00101 /* StudioViews.swift */; };
+		4B0A0A032C18000100C00101 /* Studio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B0B0B032C18000100C00101 /* Studio.swift */; };
+		5D0A0A092C18000100C00101 /* DeskDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D0B0B092C18000100C00101 /* DeskDiscovery.swift */; };
+		5D0A0A082C18000100C00101 /* DeskDSP.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D0B0B082C18000100C00101 /* DeskDSP.swift */; };
+		5D0A0A002C18000100C00101 /* DeskAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D0B0B002C18000100C00101 /* DeskAnalysis.swift */; };
+		5D0A0A012C18000100C00101 /* DeskCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D0B0B012C18000100C00101 /* DeskCore.swift */; };
+		6E0A0A002C18000100C00101 /* LyricMatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E0B0B002C18000100C00101 /* LyricMatch.swift */; };
+		6E0A0AF12C18000100C00101 /* PhoneLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E0B0BF12C18000100C00101 /* PhoneLink.swift */; };
+		6E0A0A012C18000100C00101 /* LyricSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E0B0B012C18000100C00101 /* LyricSearch.swift */; };
+		6E0A0A022C18000100C00101 /* LyricJobs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E0B0B022C18000100C00101 /* LyricJobs.swift */; };
+		6E0A0A032C18000100C00101 /* LyricViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E0B0B032C18000100C00101 /* LyricViews.swift */; };
+		5D0A0A022C18000100C00101 /* DeskLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D0B0B022C18000100C00101 /* DeskLibrary.swift */; };
+		5D0A0A032C18000100C00101 /* DeskMedia.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D0B0B032C18000100C00101 /* DeskMedia.swift */; };
+		5D0A0A042C18000100C00101 /* DeskNetwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D0B0B042C18000100C00101 /* DeskNetwork.swift */; };
+		5D0A0A052C18000100C00101 /* DeskSharing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D0B0B052C18000100C00101 /* DeskSharing.swift */; };
+		5D0A0A062C18000100C00101 /* DeskTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D0B0B062C18000100C00101 /* DeskTools.swift */; };
+		5D0A0A072C18000100C00101 /* StudioDesk.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D0B0B072C18000100C00101 /* StudioDesk.swift */; };
+		4B0A0A022C18000100C00101 /* MediaTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B0B0B022C18000100C00101 /* MediaTools.swift */; };
+		4B0A0A012C18000100C00101 /* Listening.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B0B0B012C18000100C00101 /* Listening.swift */; };
+		4B0A0A002C18000100C00101 /* SoundEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B0B0B002C18000100C00101 /* SoundEngine.swift */; };
 		2A4F0A812C18000100C00101 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2A4F0A782C18000100C00101 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
@@ -20,6 +42,28 @@
 		2A4F0A752C18000100C00101 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		2A4F0A762C18000100C00101 /* Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Localization.swift; sourceTree = "<group>"; };
 		2A4F0A772C18000100C00101 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		2A4F0A922C18000100C00101 /* LibraryDisk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryDisk.swift; sourceTree = "<group>"; };
+		2A4F0A932C18000100C00101 /* PlaybackOrder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackOrder.swift; sourceTree = "<group>"; };
+		4B0B0B042C18000100C00101 /* StudioViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioViews.swift; sourceTree = "<group>"; };
+		4B0B0B032C18000100C00101 /* Studio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Studio.swift; sourceTree = "<group>"; };
+		5D0B0B092C18000100C00101 /* DeskDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskDiscovery.swift; sourceTree = "<group>"; };
+		5D0B0B082C18000100C00101 /* DeskDSP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskDSP.swift; sourceTree = "<group>"; };
+		5D0B0B002C18000100C00101 /* DeskAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskAnalysis.swift; sourceTree = "<group>"; };
+		5D0B0B012C18000100C00101 /* DeskCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskCore.swift; sourceTree = "<group>"; };
+		6E0B0B002C18000100C00101 /* LyricMatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricMatch.swift; sourceTree = "<group>"; };
+		6E0B0BF12C18000100C00101 /* PhoneLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneLink.swift; sourceTree = "<group>"; };
+		6E0B0B012C18000100C00101 /* LyricSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricSearch.swift; sourceTree = "<group>"; };
+		6E0B0B022C18000100C00101 /* LyricJobs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricJobs.swift; sourceTree = "<group>"; };
+		6E0B0B032C18000100C00101 /* LyricViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricViews.swift; sourceTree = "<group>"; };
+		5D0B0B022C18000100C00101 /* DeskLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskLibrary.swift; sourceTree = "<group>"; };
+		5D0B0B032C18000100C00101 /* DeskMedia.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskMedia.swift; sourceTree = "<group>"; };
+		5D0B0B042C18000100C00101 /* DeskNetwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskNetwork.swift; sourceTree = "<group>"; };
+		5D0B0B052C18000100C00101 /* DeskSharing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskSharing.swift; sourceTree = "<group>"; };
+		5D0B0B062C18000100C00101 /* DeskTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskTools.swift; sourceTree = "<group>"; };
+		5D0B0B072C18000100C00101 /* StudioDesk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioDesk.swift; sourceTree = "<group>"; };
+		4B0B0B022C18000100C00101 /* MediaTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaTools.swift; sourceTree = "<group>"; };
+		4B0B0B012C18000100C00101 /* Listening.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Listening.swift; sourceTree = "<group>"; };
+		4B0B0B002C18000100C00101 /* SoundEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundEngine.swift; sourceTree = "<group>"; };
 		2A4F0A782C18000100C00101 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		2A4F0A942C18000100C00101 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		2A4F0AA02C19000100C00101 /* index.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = index.html; sourceTree = "<group>"; };
@@ -69,6 +113,28 @@
 				2A4F0A752C18000100C00101 /* ContentView.swift */,
 				2A4F0A762C18000100C00101 /* Localization.swift */,
 				2A4F0A772C18000100C00101 /* Models.swift */,
+				2A4F0A922C18000100C00101 /* LibraryDisk.swift */,
+				2A4F0A932C18000100C00101 /* PlaybackOrder.swift */,
+				4B0B0B042C18000100C00101 /* StudioViews.swift */,
+				4B0B0B032C18000100C00101 /* Studio.swift */,
+				5D0B0B092C18000100C00101 /* DeskDiscovery.swift */,
+				5D0B0B082C18000100C00101 /* DeskDSP.swift */,
+				5D0B0B002C18000100C00101 /* DeskAnalysis.swift */,
+				5D0B0B012C18000100C00101 /* DeskCore.swift */,
+				6E0B0B002C18000100C00101 /* LyricMatch.swift */,
+				6E0B0BF12C18000100C00101 /* PhoneLink.swift */,
+				6E0B0B012C18000100C00101 /* LyricSearch.swift */,
+				6E0B0B022C18000100C00101 /* LyricJobs.swift */,
+				6E0B0B032C18000100C00101 /* LyricViews.swift */,
+				5D0B0B022C18000100C00101 /* DeskLibrary.swift */,
+				5D0B0B032C18000100C00101 /* DeskMedia.swift */,
+				5D0B0B042C18000100C00101 /* DeskNetwork.swift */,
+				5D0B0B052C18000100C00101 /* DeskSharing.swift */,
+				5D0B0B062C18000100C00101 /* DeskTools.swift */,
+				5D0B0B072C18000100C00101 /* StudioDesk.swift */,
+				4B0B0B022C18000100C00101 /* MediaTools.swift */,
+				4B0B0B012C18000100C00101 /* Listening.swift */,
+				4B0B0B002C18000100C00101 /* SoundEngine.swift */,
 				2A4F0A782C18000100C00101 /* Assets.xcassets */,
 			);
 			name = CoolPlayerApp;
@@ -180,7 +246,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -e\n\nRESOURCES_DIR=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\nmkdir -p \"$RESOURCES_DIR\"\n\nfind_tool() {\n  TOOL_NAME=\"$1\"\n  for CANDIDATE in \"/opt/homebrew/bin/$TOOL_NAME\" \"/usr/local/bin/$TOOL_NAME\"; do\n    if [ -x \"$CANDIDATE\" ]; then\n      echo \"$CANDIDATE\"\n      return 0\n    fi\n  done\n  command -v \"$TOOL_NAME\" 2>/dev/null || true\n}\n\nis_system_dependency() {\n  DEPENDENCY=\"$1\"\n  case \"$DEPENDENCY\" in\n    \"\"|@*|/System/*|/usr/lib/*)\n      return 0\n      ;;\n    *)\n      return 1\n      ;;\n  esac\n}\n\ncopy_dependencies_for() {\n  SOURCE_FILE=\"$1\"\n  otool -L \"$SOURCE_FILE\" | tail -n +2 | awk '{print $1}' | while read -r DEPENDENCY; do\n    if is_system_dependency \"$DEPENDENCY\"; then\n      continue\n    fi\n\n    if [ ! -f \"$DEPENDENCY\" ]; then\n      echo \"warning: dependency not found: $DEPENDENCY\"\n      continue\n    fi\n\n    BASENAME=\"$(basename \"$DEPENDENCY\")\"\n    DESTINATION=\"$RESOURCES_DIR/$BASENAME\"\n\n    if [ ! -f \"$DESTINATION\" ]; then\n      cp \"$DEPENDENCY\" \"$DESTINATION\"\n      chmod 755 \"$DESTINATION\"\n      /usr/bin/xattr -cr \"$DESTINATION\" || true\n      echo \"Bundled dependency $BASENAME\"\n      copy_dependencies_for \"$DESTINATION\"\n    fi\n  done\n}\n\nrewrite_load_paths_for() {\n  TARGET_FILE=\"$1\"\n  otool -L \"$TARGET_FILE\" | tail -n +2 | awk '{print $1}' | while read -r DEPENDENCY; do\n    if is_system_dependency \"$DEPENDENCY\"; then\n      continue\n    fi\n\n    BASENAME=\"$(basename \"$DEPENDENCY\")\"\n    install_name_tool -change \"$DEPENDENCY\" \"@loader_path/$BASENAME\" \"$TARGET_FILE\" 2>/dev/null || true\n  done\n\n  case \"$TARGET_FILE\" in\n    *.dylib)\n      install_name_tool -id \"@loader_path/$(basename \"$TARGET_FILE\")\" \"$TARGET_FILE\" 2>/dev/null || true\n      ;;\n  esac\n}\n\nfor TOOL in ffmpeg ffprobe; do\n  SOURCE_PATH=\"$(find_tool \"$TOOL\")\"\n  if [ -z \"$SOURCE_PATH\" ]; then\n    echo \"warning: $TOOL not found. Install ffmpeg with Homebrew before making a distributable app.\"\n    continue\n  fi\n\n  cp \"$SOURCE_PATH\" \"$RESOURCES_DIR/$TOOL\"\n  chmod 755 \"$RESOURCES_DIR/$TOOL\"\n  /usr/bin/xattr -cr \"$RESOURCES_DIR/$TOOL\" || true\n  echo \"Bundled $TOOL from $SOURCE_PATH\"\n  copy_dependencies_for \"$RESOURCES_DIR/$TOOL\"\ndone\n\nfor TARGET_FILE in \"$RESOURCES_DIR\"/ffmpeg \"$RESOURCES_DIR\"/ffprobe \"$RESOURCES_DIR\"/*.dylib; do\n  if [ -f \"$TARGET_FILE\" ]; then\n    rewrite_load_paths_for \"$TARGET_FILE\"\n  fi\ndone\n\nfor TARGET_FILE in \"$RESOURCES_DIR\"/ffmpeg \"$RESOURCES_DIR\"/ffprobe \"$RESOURCES_DIR\"/*.dylib; do\n  if [ -f \"$TARGET_FILE\" ]; then\n    codesign --force --sign - \"$TARGET_FILE\" >/dev/null 2>&1 || true\n  fi\ndone\n";
+			shellScript = "bash \"$SRCROOT/scripts/bundle-mac-tools.sh\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -193,6 +259,28 @@
 				2A4F0A7E2C18000100C00101 /* ContentView.swift in Sources */,
 				2A4F0A7F2C18000100C00101 /* Localization.swift in Sources */,
 				2A4F0A802C18000100C00101 /* Models.swift in Sources */,
+				2A4F0A902C18000100C00101 /* LibraryDisk.swift in Sources */,
+				2A4F0A912C18000100C00101 /* PlaybackOrder.swift in Sources */,
+				4B0A0A042C18000100C00101 /* StudioViews.swift in Sources */,
+				4B0A0A032C18000100C00101 /* Studio.swift in Sources */,
+				5D0A0A092C18000100C00101 /* DeskDiscovery.swift in Sources */,
+				5D0A0A082C18000100C00101 /* DeskDSP.swift in Sources */,
+				5D0A0A002C18000100C00101 /* DeskAnalysis.swift in Sources */,
+				5D0A0A012C18000100C00101 /* DeskCore.swift in Sources */,
+				6E0A0A002C18000100C00101 /* LyricMatch.swift in Sources */,
+				6E0A0AF12C18000100C00101 /* PhoneLink.swift in Sources */,
+				6E0A0A012C18000100C00101 /* LyricSearch.swift in Sources */,
+				6E0A0A022C18000100C00101 /* LyricJobs.swift in Sources */,
+				6E0A0A032C18000100C00101 /* LyricViews.swift in Sources */,
+				5D0A0A022C18000100C00101 /* DeskLibrary.swift in Sources */,
+				5D0A0A032C18000100C00101 /* DeskMedia.swift in Sources */,
+				5D0A0A042C18000100C00101 /* DeskNetwork.swift in Sources */,
+				5D0A0A052C18000100C00101 /* DeskSharing.swift in Sources */,
+				5D0A0A062C18000100C00101 /* DeskTools.swift in Sources */,
+				5D0A0A072C18000100C00101 /* StudioDesk.swift in Sources */,
+				4B0A0A022C18000100C00101 /* MediaTools.swift in Sources */,
+				4B0A0A012C18000100C00101 /* Listening.swift in Sources */,
+				4B0A0A002C18000100C00101 /* SoundEngine.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -330,6 +418,8 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_KEY_NSMicrophoneUsageDescription = "녹음 연습이나 허밍 검색을 시작할 때 마이크를 사용합니다.";
+                INFOPLIST_KEY_NSLocalNetworkUsageDescription = "사용자가 시작한 QR 투표와 같은 네트워크 기기 연결에 사용합니다.";
 				INFOPLIST_KEY_CFBundleDisplayName = "Cool Player";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Cool Player. All rights reserved.";
@@ -338,7 +428,8 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 2.1.0;
+				MARKETING_VERSION = 3.2.1;
+				CURRENT_PROJECT_VERSION = 321;
 				PRODUCT_BUNDLE_IDENTIFIER = com.younghun.coolplayer;
 				PRODUCT_NAME = CoolPlayer;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -356,6 +447,8 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_KEY_NSMicrophoneUsageDescription = "녹음 연습이나 허밍 검색을 시작할 때 마이크를 사용합니다.";
+                INFOPLIST_KEY_NSLocalNetworkUsageDescription = "사용자가 시작한 QR 투표와 같은 네트워크 기기 연결에 사용합니다.";
 				INFOPLIST_KEY_CFBundleDisplayName = "Cool Player";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Cool Player. All rights reserved.";
@@ -364,7 +457,8 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 2.1.0;
+				MARKETING_VERSION = 3.2.1;
+				CURRENT_PROJECT_VERSION = 321;
 				PRODUCT_BUNDLE_IDENTIFIER = com.younghun.coolplayer;
 				PRODUCT_NAME = CoolPlayer;
 				SWIFT_EMIT_LOC_STRINGS = YES;

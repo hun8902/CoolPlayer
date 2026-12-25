@@ -13,9 +13,15 @@ struct Track: Identifiable, Codable, Hashable {
     var codec = ""
     var artwork: URL?
     var lyrics = ""
+    var lyricInfo: LyricInfo?
     var favorite = false
     var added = Date()
     var lastPlayed: Date?
+    var video: Bool?
+    var offset: Double?
+    var genre: String?
+    var details: SongDetails?
+    var info: SongDetails { details ?? SongDetails() }
     var subtitle: String { artist.isEmpty ? "알 수 없는 아티스트" : artist }
     var format: String {
         [codec.isEmpty ? url.pathExtension.uppercased() : codec.uppercased(), bitDepth > 0 ? "\(bitDepth)-bit" : nil, sampleRate > 0 ? String(format: "%g kHz", Double(sampleRate) / 1000) : nil].compactMap { $0 }.joined(separator: " · ")
@@ -26,9 +32,9 @@ struct Activity: Identifiable, Codable { var id = UUID(); var date = Date(); var
 struct LibrarySnapshot: Codable { var tracks: [Track]; var playlists: [Playlist]; var history: [Activity] }
 struct LyricLine: Identifiable, Equatable { var id: Int; var time: Double; var text: String }
 enum LyricsParser {
+    private static let timePattern = try! NSRegularExpression(pattern: #"\[(\d{1,7}):(\d{1,2})(?:[.:](\d{1,3}))?\]"#)
+    private static let offsetPattern = try! NSRegularExpression(pattern: #"\[offset:([+-]?\d{1,10})\]"#, options: .caseInsensitive)
     static func parse(_ text: String) -> [LyricLine] {
-        let timePattern = try! NSRegularExpression(pattern: #"\[(\d+):(\d{1,2})(?:[.:](\d{1,3}))?\]"#)
-        let offsetPattern = try! NSRegularExpression(pattern: #"\[offset:([+-]?\d+)\]"#, options: .caseInsensitive)
         let ns = text as NSString
         var offset = 0.0
         if let match = offsetPattern.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)) {
@@ -50,7 +56,14 @@ enum LyricsParser {
         }
         return result.sorted { $0.time == $1.time ? $0.id < $1.id : $0.time < $1.time }.enumerated().map { LyricLine(id: $0.offset, time: $0.element.time, text: $0.element.text) }
     }
-    static func activeIndex(_ lines: [LyricLine], at time: Double) -> Int? { lines.lastIndex { $0.time <= time } }
+    static func activeIndex(_ lines: [LyricLine], at time: Double) -> Int? {
+        var low = 0, high = lines.count
+        while low < high {
+            let mid = low + (high - low) / 2
+            if lines[mid].time <= time { low = mid + 1 } else { high = mid }
+        }
+        return low == 0 ? nil : low - 1
+    }
 }
 enum AudioPreset: String, CaseIterable, Identifiable {
     case original, cd, standard, high, maximum
@@ -58,8 +71,8 @@ enum AudioPreset: String, CaseIterable, Identifiable {
     var title: String { switch self { case .original: return "원본 해상도 유지"; case .cd: return "16-bit / 44.1 kHz"; case .standard: return "24-bit / 48 kHz"; case .high: return "24-bit / 96 kHz"; case .maximum: return "24-bit / 192 kHz" } }
     var arguments: [String] { switch self { case .original: return []; case .cd: return ["-sample_fmt", "s16p", "-ar", "44100"]; case .standard: return ["-sample_fmt", "s32p", "-ar", "48000"]; case .high: return ["-sample_fmt", "s32p", "-ar", "96000"]; case .maximum: return ["-sample_fmt", "s32p", "-ar", "192000"] } }
 }
-struct ConversionJob: Identifiable { var id = UUID(); var track: Track; var progress = 0.0; var status = "대기"; var output: URL?; var error: String? }
-func clockText(_ seconds: Double) -> String { let n = max(0, Int(seconds.isFinite ? seconds : 0)); return String(format: "%d:%02d", n / 60, n % 60) }
+struct ConversionJob: Identifiable { var id = UUID(); var track: Track; var progress = 0.0; var status = "대기"; var output: URL?; var error: String?; var converted: Track? }
+func clockText(_ seconds: Double) -> String { let n = Int(seconds.isFinite ? min(Double(Int32.max), max(0, seconds)) : 0); return String(format: "%d:%02d", n / 60, n % 60) }
 func toolURL(_ name: String) -> URL {
     let candidates = [Bundle.main.resourceURL?.appendingPathComponent(name).path, "/opt/homebrew/bin/\(name)", "/usr/local/bin/\(name)"].compactMap { $0 }
     return URL(fileURLWithPath: candidates.first { FileManager.default.isExecutableFile(atPath: $0) } ?? candidates.last!)
@@ -67,7 +80,7 @@ func toolURL(_ name: String) -> URL {
 struct ToolFailure: LocalizedError { let message: String; var errorDescription: String? { message } }
 /// Stdout is drained before waiting; stderr goes to a file so neither pipe can fill and deadlock.
 func runTool(_ name: String, _ args: [String]) throws -> Data {
-    let process = Process(); process.executableURL = toolURL(name); process.arguments = args
+    let process = Process(); process.executableURL = toolURL(name); process.arguments = args; process.standardInput = FileHandle.nullDevice
     let pipe = Pipe(); process.standardOutput = pipe
     let log = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".log")
     FileManager.default.createFile(atPath: log.path, contents: nil)

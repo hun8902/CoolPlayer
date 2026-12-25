@@ -24,3 +24,7 @@ Package.resolved
 /logo.svg
 /lyrics.png
 /player.png
+
+# Build output and downloaded source archives (scripts/build-mac-tools.sh names where to get them)
+/dist/
+/Vendor/

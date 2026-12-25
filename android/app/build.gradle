@@ -13,6 +13,7 @@ android {
         targetSdk 36
         versionCode 77
         versionName '3.2.10'
+        manifestPlaceholders = [appLabel: 'Cool Player']
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     signingConfigs {
@@ -29,12 +30,25 @@ android {
     packaging { resources { excludes += 'org/bouncycastle/pqc/**' } }
     // The app has no AppCompat theme; one of the libraries only brings the classes along.
     lint { disable 'AppCompatCustomView' }
-    buildTypes { release {
-        minifyEnabled true
-        shrinkResources true
-        proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-        if (signingFile) signingConfig signingConfigs.release
-    } }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (signingFile) signingConfig signingConfigs.release
+        }
+        // The same build as release under its own name, for a phone that also has the store version:
+        // it installs next to that one and never replaces it. Signed with this computer's debug key.
+        preview {
+            initWith release
+            applicationIdSuffix '.preview'
+            versionNameSuffix '-preview'
+            signingConfig signingConfigs.debug
+            manifestPlaceholders = [appLabel: 'Cool Player Preview']
+            matchingFallbacks = ['release']
+            ndk { abiFilters 'arm64-v8a' }
+        }
+    }
 }
 dependencies {
     implementation 'com.google.zxing:core:3.5.3'

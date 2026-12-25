@@ -714,7 +714,7 @@ final class Vault implements SidePlayback.Owner, TransportBar.Control {
   }
 
   private void addMenu() {
-    a.studio.menu("곡 넣기", Studio.parts("기기의 파일에서 선택|보관함의 곡에서 선택"), i -> {
+    a.studio.menu("곡 넣기", Studio.parts("기기의 파일에서 선택|보관함의 곡에서 선택"), Studio.parts("folder|music"), i -> {
       if (i == 0)
         launch(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("audio/*").addCategory(Intent.CATEGORY_OPENABLE)
             .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
@@ -753,9 +753,9 @@ final class Vault implements SidePlayback.Owner, TransportBar.Control {
       }
     };
     a.pages.search(box, "곡 검색", "", value -> {
-      String term = value.trim().toLowerCase(Locale.ROOT);
+      java.util.function.Predicate<Track> named = Studio.named(value);
       seen.clear();
-      for (Track t : all) if (t.searchText().contains(term)) seen.add(t);
+      for (Track t : all) if (named.test(t)) seen.add(t);
       names.notifyDataSetChanged();
     });
     a.space(box, 8);

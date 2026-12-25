@@ -3,10 +3,12 @@ package com.coolplayer.android;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.provider.DocumentsContract;
+import android.view.View;
 import android.widget.SeekBar;
 import androidx.media3.common.*;
 import androidx.media3.exoplayer.ExoPlayer;
 import com.coolplayer.android.Library.Track;
+import java.util.function.Predicate;
 import java.io.*;
 import java.util.*;
 
@@ -187,15 +189,112 @@ public final class EverydayRegression extends ScreenTest {
       a.pages.inTools = a.pages.inLyrics = false;
       a.now = false;
       a.tab = "설정";
-      for (String row : new String[] {"화면 모드", "화면 꾸미기", "재생 속도", "취침 타이머", "음악 알람", "어두운 위젯", "체험곡 다시 넣기"})
+      for (String row : new String[] {"가사 글자 크기", "화면 꾸미기", "재생 속도", "취침 타이머", "음악 알람", "어두운 위젯", "체험곡 다시 넣기"})
 {
         a.settingsQuery = row;
         a.render();
         check(find(a.body, says(row)) != null, "settings: " + row);
       }
+      // One search reaches tools from the settings page and settings from the tools page.
+      a.settingsQuery = "음악 서버";
+      a.render();
+      check(find(a.body, says("음악 서버")) != null, "a tool found from settings");
       a.settingsQuery = "";
+      a.studio.home();
+      a.pages.term = "어두운 위젯";
+      a.render();
+      check(find(a.body, says("어두운 위젯")) != null, "a setting found from tools");
+      a.pages.term = "";
+      a.pages.inTools = false;
       check(seen("%") == null, "no unfilled words");
       a.tab = "곡";
+      a.render();
+    });
+  }
+
+  /** The library's one search box: names, words from the lyrics and wishes. */
+  private void library() {
+    Track t = a.library.tracks.get(0);
+    String lyrics = t.lyrics, artist = t.artist;
+    runOnMainSync(() -> {
+      t.lyrics = "[00:01.00]창가에 앉아\n[00:04.00]<00:04.10>푸른 바다를 봐";
+      t.artist = "김가수";
+      a.now = false;
+      a.tab = "곡";
+      a.query = "푸른 바다";
+      a.render();
+    });
+    await(() -> a.visible.size() == 1 && a.visible.get(0) == t, "a line of lyrics");
+    await(() -> find(a.body, says("푸른 바다를 봐")) != null, "the line is shown under the song");
+    runOnMainSync(() -> {
+      check("푸른 바다를 봐".equals(SongFinder.line(t, Studio.compact("푸른 바다"))), "the line without its times");
+      a.query = "김가수";
+      a.render();
+      check(a.visible.contains(t) && a.finder.find("김가수").get(0).kind == SongBrowser.ARTISTS, "artist above the songs");
+      a.finder.open(a.finder.find("김가수").get(0));
+      check(a.visible.size() == 1 && a.finder.back() && a.query.equals("김가수"), "back to the search");
+      a.query = "김가수 " + t.title;
+      a.render();
+      check(a.visible.size() == 1 && a.visible.contains(t), "artist and title together");
+      a.query = t.title + " 김가수";
+      a.render();
+      check(a.visible.size() == 1 && a.visible.contains(t), "in the other order too");
+      a.query = "90년대 신나는 노래";
+      a.render();
+    });
+    await(() -> find(a.body, says("이 조건으로 찾기")) != null && find(a.body, says("1990년대")) != null, "a wish typed in the same box");
+    runOnMainSync(() -> {
+      a.query = "없는 말 아무거나";
+      a.render();
+      check(a.visible.isEmpty() && a.finder.find(a.query).isEmpty(), "nothing fits");
+      a.query = "";
+      t.lyrics = lyrics;
+      t.artist = artist;
+      a.render();
+    });
+  }
+
+  /** Settings that change how things look show it before they are chosen. */
+  private void samples() {
+    int before = a.lyricFontSize();
+    runOnMainSync(() -> {
+      a.chooseLyricSize();
+      android.widget.TextView line = (android.widget.TextView) find(front(), says("지금 부르는 가사는 이렇게 보입니다"));
+      check(line != null, "a sample line");
+      float small, large;
+      press("작게");
+      small = line.getTextSize();
+      press("아주 큰 글자");
+      large = line.getTextSize();
+      check(large > small * 1.3f, "the sample grows " + small + " " + large);
+      closeSheets();
+      a.studio.appearance();
+      check(seen("재생 화면") != null || find(front(), v -> v instanceof android.widget.ImageView) != null, "a sample screen");
+      closeSheets();
+    });
+    a.getSharedPreferences("settings", 0).edit().putInt("lyricFontSize", before).commit();
+  }
+
+  /** The button that searches for all missing lyrics can be pressed once the songs are counted. */
+  private void missingLyrics() {
+    Track t = a.library.tracks.get(0);
+    String lyrics = t.lyrics;
+    runOnMainSync(() -> {
+      t.lyrics = "";
+      a.lyricTools.home();
+    });
+    Predicate<View> button = says("빠진 가사 찾기");
+    await(() -> find(a.body, button) != null, "missing lyrics are counted");
+    runOnMainSync(() -> {
+      View bulk = find(a.body, button);
+      check(bulk.isEnabled() && bulk.getAlpha() == 1, "the button can be pressed");
+      bulk.performClick();
+    });
+    await(() -> SheetDialog.top(a) != null, "it asks before searching");
+    runOnMainSync(() -> {
+      closeSheets();
+      t.lyrics = lyrics;
+      a.pages.inLyrics = false;
       a.render();
     });
   }
@@ -209,6 +308,9 @@ public final class EverydayRegression extends ScreenTest {
     storage();
     tour();
     places();
+    library();
+    missingLyrics();
+    samples();
   }
 
   @Override void clean() throws Exception {

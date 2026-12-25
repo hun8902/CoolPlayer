@@ -159,7 +159,7 @@ final class QueuePanel {
       String name = String.valueOf(item.mediaMetadata.title);
       LinearLayout row = host.row();
       row.setPadding(host.dp(8), host.dp(6), 0, host.dp(6));
-      if (now) row.setBackground(host.shape(host.card, 16));
+      if (now) row.setBackground(host.shape(host.glass, 16));
       else row.setBackground(host.pages.ripple(16));
       ImageView cover = new ImageView(host);
       cover.setScaleType(ImageView.ScaleType.CENTER_CROP);

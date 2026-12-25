@@ -16,7 +16,7 @@ import org.json.*;
 /** Wakes with music. It always makes a sound, even when its playlist or the permission has gone. */
 @androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 public final class MusicAlarm extends BroadcastReceiver {
-  static final String FIRE = "com.coolplayer.android.FIRE";
+  static final String FIRE = BuildConfig.APPLICATION_ID + ".FIRE";
   static final String[] DAYS = {"월", "화", "수", "목", "금", "토", "일"};
   private static final int NOTE = 7301, SNOOZE = 10;
 

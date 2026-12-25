@@ -125,12 +125,7 @@ final class FileActions {
         });
   }
 
-  void scanDuplicates() {
-    new SheetDialog.Builder(host)
-        .setTitle("곡 중복 정리")
-        .setItems(new String[] {"파일 내용 일치 · SHA-256", "곡명 · 아티스트 · 길이 유사"}, (d, w) -> scan(w == 0))
-        .show();
-  }
+  void scanDuplicates() { scan(); }
 
   static String metadata(Library.Track t) {
     return (t.title.trim() + "\n" + t.artist.trim()).toLowerCase(Locale.ROOT)
@@ -173,11 +168,13 @@ final class FileActions {
     for (int i = 0; i < labels.length; i++) {
       Library.Track t = group.get(i);
       labels[i] =
-          t.title + " · " + t.format + " · " + Library.time(t.duration) + "\n" + Uri.decode(t.uri);
+          t.title + " · " + t.format + " · " + Library.time(t.duration) + "\n" + TrackDetails.place(t);
     }
-    new SheetDialog.Builder(host)
+    SheetDialog.Builder sheet = new SheetDialog.Builder(host)
         .setTitle("남길 곡 선택")
-        .setMessage(exact ? "파일 내용이 같습니다." : "곡 정보가 비슷합니다. 녹음이나 음질이 다를 수 있습니다.")
+        .setIcons(marks(group.size()))
+        .setMessage(exact ? "똑같은 파일입니다. 남길 곡을 고르면 나머지는 보관함에서만 빠집니다."
+            : "제목, 가수, 길이가 같습니다. 녹음이나 음질이 다를 수 있으니 들어 보고 남길 곡을 고르세요.")
         .setItems(
             labels,
             (d, w) -> {
@@ -209,103 +206,92 @@ final class FileActions {
                         host.toast("정리했습니다. 설정에서 마지막 변경을 취소할 수 있습니다.");
                       })
                   .show();
-            })
-        .show();
+            });
+    if (exact) sheet.setNeutralButton("원본 파일까지 삭제", (d, w) -> new SheetDialog.Builder(host)
+        .setTitle("삭제할 파일 선택").setIcons(marks(group.size()))
+        .setItems(labels, (dd, selected) -> confirmDeleteFile(group.get(selected))).show());
+    sheet.show();
   }
 
-  void scan(boolean exact) {
-    android.widget.ProgressBar spinner = new android.widget.ProgressBar(host);
-    SheetDialog loading =
-        new SheetDialog.Builder(host)
-            .setTitle("곡 중복 정리")
-            .setMessage(exact ? "같은 파일 내용을 가진 곡을 찾고 있습니다. 자동으로 삭제하지 않습니다." : "곡 정보를 비교하고 있습니다.")
-            .setView(spinner)
-            .show();
+  private static String[] marks(int n) {
+    String[] out = new String[n];
+    Arrays.fill(out, "music");
+    return out;
+  }
+
+  private static long size(MainActivity host, Uri uri) {
+    try (android.content.res.AssetFileDescriptor file = host.getContentResolver().openAssetFileDescriptor(uri, "r")) {
+      return file == null ? -1 : file.getLength();
+    } catch (Exception e) {
+      return -1;
+    }
+  }
+
+  /** Identical files and songs that only look the same are found together, and nothing is changed. */
+  void scan() {
+    SheetDialog loading = SheetDialog.loading(host, "중복 곡 정리", "같은 파일과 비슷한 곡을 함께 찾고 있습니다");
     java.util.concurrent.atomic.AtomicBoolean cancelled =
         new java.util.concurrent.atomic.AtomicBoolean(false);
     loading.setOnCancelListener(d -> cancelled.set(true));
     ArrayList<Library.Track> snapshot = new ArrayList<>(host.library.tracks);
     host.io.execute(
         () -> {
-          java.util.LinkedHashMap<String, ArrayList<Library.Track>> groups =
-              new java.util.LinkedHashMap<>();
+          LinkedHashMap<String, ArrayList<Library.Track>> similar = new LinkedHashMap<>();
+          LinkedHashMap<Long, ArrayList<Library.Track>> sizes = new LinkedHashMap<>();
           int unreadable = 0;
           Set<String> documents = new HashSet<>(), physical = new HashSet<>();
           for (Library.Track track : snapshot) {
             if (cancelled.get() || host.destroyed) return;
             if (track.clip() || !documents.add(MusicFiles.key(track.uri))) continue;
-            String fileId =
-                exact ? MusicFiles.fileId(host.getContentResolver(), Uri.parse(track.uri)) : null;
+            similar.computeIfAbsent(metadata(track), k -> new ArrayList<>()).add(track);
+            String fileId = MusicFiles.fileId(host.getContentResolver(), Uri.parse(track.uri));
             if (fileId != null && !physical.add(fileId)) continue;
-            try {
-              String key =
-                  exact ? FolderSync.hash(host, Uri.parse(track.uri), cancelled) : metadata(track);
-              ArrayList<Library.Track> group = groups.computeIfAbsent(key, k -> new ArrayList<>());
-              boolean sameUri = false;
-              for (Library.Track existing : group)
-                if (existing.uri.equals(track.uri)) sameUri = true;
-              if (!sameUri) group.add(track);
-            } catch (Exception e) {
-              unreadable++;
-            }
+            sizes.computeIfAbsent(size(host, Uri.parse(track.uri)), k -> new ArrayList<>()).add(track);
           }
-          ArrayList<ArrayList<Library.Track>> duplicates = new ArrayList<>();
-          for (ArrayList<Library.Track> group : groups.values())
-            if (group.size() > 1) duplicates.add(group);
-          final int skipped = unreadable;
-          host.runOnUiThread(
-              () -> {
-                if (cancelled.get() || host.destroyed) return;
-                loading.dismiss();
-                if (duplicates.isEmpty()) {
-                  new SheetDialog.Builder(host)
-                      .setTitle("곡 중복 정리")
-                      .setMessage(
-                          host.tr("일치하는 중복 후보가 없습니다.")
-                              + (skipped > 0
-                                  ? "\n" + skipped + " " + host.tr("개 파일을 읽지 못했습니다")
-                                  : ""))
-                      .show();
-                  return;
-                }
-                String[] labels = new String[duplicates.size()];
-                for (int i = 0; i < labels.length; i++)
-                  labels[i] = duplicates.get(i).get(0).title + " · " + duplicates.get(i).size();
-                new SheetDialog.Builder(host)
-                    .setTitle("곡 중복 정리")
-                    .setMessage(exact ? "동일한 파일을 선택해 정리하세요." : "정보가 비슷한 곡을 직접 확인하세요.")
-                    .setNavigationItems(
-                        labels,
-                        (d, index) -> {
-                          ArrayList<Library.Track> group = duplicates.get(index);
-                          if (!exact) {
-                            choose(group, false);
-                            return;
-                          }
-                          String[] files = new String[group.size()];
-                          for (int i = 0; i < files.length; i++)
-                            files[i] = group.get(i).title + "\n" + Uri.decode(group.get(i).uri);
-                          new SheetDialog.Builder(host)
-                              .setTitle("중복 파일 정리")
-                              .setItems(
-                                  new String[] {"보관함만 합치기 · 원본 유지", "원본 파일 삭제 선택"},
-                                  (d2, w2) -> {
-                                    if (w2 == 0) {
-                                      choose(group, true);
-                                      return;
-                                    }
-                                    new SheetDialog.Builder(host)
-                                        .setTitle("삭제할 파일 선택")
-                                        .setItems(
-                                            files,
-                                            (dd, selected) ->
-                                                confirmDeleteFile(group.get(selected)))
-                                        .show();
-                                  })
-                              .show();
-                        })
-                    .show();
-              });
+          // Only files of the same length can be the same, so few have to be read through.
+          LinkedHashMap<String, ArrayList<Library.Track>> same = new LinkedHashMap<>();
+          for (Map.Entry<Long, ArrayList<Library.Track>> e : sizes.entrySet()) {
+            if (e.getKey() >= 0 && e.getValue().size() < 2) continue;
+            for (Library.Track track : e.getValue())
+              try {
+                same.computeIfAbsent(FolderSync.hash(host, Uri.parse(track.uri), cancelled), k -> new ArrayList<>()).add(track);
+              } catch (Exception failure) {
+                if (cancelled.get()) return;
+                unreadable++;
+              }
+          }
+          ArrayList<ArrayList<Library.Track>> exact = new ArrayList<>(same.values()), alike = new ArrayList<>(similar.values());
+          exact.removeIf(group -> group.size() < 2);
+          alike.removeIf(group -> group.size() < 2 || exact.stream().anyMatch(files -> files.containsAll(group)));
+          int skipped = unreadable;
+          host.runOnUiThread(() -> {
+            if (cancelled.get() || host.destroyed) return;
+            loading.dismiss();
+            found(exact, alike, skipped);
+          });
         });
+  }
+
+  private void found(List<ArrayList<Library.Track>> exact, List<ArrayList<Library.Track>> alike, int skipped) {
+    Panel panel = new Panel(host, "중복 곡 정리");
+    if (exact.isEmpty() && alike.isEmpty()) panel.note("중복된 곡이 없습니다.");
+    else panel.note("정리할 곡을 누르세요. 고르기 전에는 아무것도 지우지 않습니다.");
+    list(panel, "똑같은 파일", exact, true);
+    list(panel, "제목, 가수, 길이가 같은 곡", alike, false);
+    if (skipped > 0) panel.note(String.format(host.tr("%d개 파일을 읽지 못했습니다"), skipped));
+    panel.show();
+  }
+
+  private void list(Panel panel, String title, List<ArrayList<Library.Track>> groups, boolean exact) {
+    if (groups.isEmpty()) return;
+    panel.section(title);
+    LinearLayout card = host.pages.card();
+    for (ArrayList<Library.Track> group : groups)
+      host.pages.row(card, exact ? "sort" : "music", group.get(0).title,
+          group.get(0).artist + " · " + String.format(host.tr("%d곡"), group.size()), host.accent, () -> {
+            panel.dismiss();
+            choose(group, exact);
+          });
+    panel.view(card);
   }
 }

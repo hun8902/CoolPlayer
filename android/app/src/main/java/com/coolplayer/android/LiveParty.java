@@ -47,15 +47,10 @@ final class LiveParty {
                 ? "이 재생목록에 재생할 수 있는 곡이 없습니다" : "500곡이 넘지 않는 재생목록을 골라 주세요");
             return;
           }
-          s.menu(
-              "같은 Wi-Fi에 있는 사람에게 보여 줄 것",
-              Studio.parts("곡 제목과 가수|곡 제목과 가수, 지금 나오는 가사"),
-              op -> {
-                LiveParty p = new LiveParty(s, new ArrayList<>(songs.values()), op == 1);
-                if (s.party != null) s.party.close();
-                s.party = p;
-                s.a.io.execute(p::open);
-              });
+          LiveParty p = new LiveParty(s, new ArrayList<>(songs.values()), s.on("partyLyrics"));
+          if (s.party != null) s.party.close();
+          s.party = p;
+          s.a.io.execute(p::open);
         });
   }
 

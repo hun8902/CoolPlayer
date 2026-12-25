@@ -20,12 +20,8 @@ final class DeviceMedia {
 
   DeviceMedia(MainActivity a) { this.a = a; }
 
-  void choose() {
-    new SheetDialog.Builder(a).setTitle("기기 전체 검색")
-        .setMessage("읽기 권한이 있는 파일에서 새 음악을 찾습니다. 검색 결과를 확인한 뒤 보관함에 추가할 수 있습니다. 동영상을 선택하면 직접 촬영한 영상도 포함될 수 있습니다.")
-        .setItems(new String[]{"음악만 찾기", "음악과 동영상 찾기"}, (d, w) -> request(w == 1))
-        .show();
-  }
+  /** Looks for music at once. Videos join in when they may be read; the results say what to add. */
+  void choose() { request(false); }
 
   boolean allowed(String name) {
     return a.checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED;
@@ -51,7 +47,7 @@ final class DeviceMedia {
     boolean legacy = Build.VERSION.SDK_INT < 33 && allowed(Manifest.permission.READ_EXTERNAL_STORAGE);
     boolean audio = legacy || Build.VERSION.SDK_INT >= 33 && allowed(Manifest.permission.READ_MEDIA_AUDIO);
     boolean allVideo = legacy || Build.VERSION.SDK_INT >= 33 && allowed(Manifest.permission.READ_MEDIA_VIDEO);
-    boolean video = code == BOTH && (allVideo || Build.VERSION.SDK_INT >= 34
+    boolean video = (allVideo || Build.VERSION.SDK_INT >= 34
         && allowed(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED));
     if (!audio && !video) {
       new SheetDialog.Builder(a).setTitle("파일을 읽을 권한이 없습니다")
@@ -78,18 +74,41 @@ final class DeviceMedia {
         a.importing = false;
         if (a.destroyed || !busy.isShowing()) return;
         busy.dismiss();
-        SheetDialog.Builder confirm = new SheetDialog.Builder(a).setTitle("검색 결과")
-            .setMessage(scope + String.format(a.tr("새 음악 %1$d개 · 새 동영상 %2$d개"), result.audio, result.video) + "\n"
-                + String.format(a.tr("이미 등록됨 %d개"), result.existing)
-                + (result.error ? "\n" + a.tr("일부 저장소를 읽지 못했습니다. 권한을 확인해 주세요.") : ""));
-        if (!result.files.isEmpty()) confirm.setPositiveButton("보관함에 추가", (d,w) -> add(result));
-        confirm.show();
+        results(result, scope, allVideo || video);
       });
+    });
+  }
+
+  private void results(Result result, String scope, boolean videos) {
+    Panel panel = new Panel(a, "기기에서 찾은 음악");
+    boolean[] take = {result.audio > 0, result.audio == 0 && result.video > 0};
+    if (!scope.isEmpty()) panel.note(scope.trim());
+    if (result.files.isEmpty()) panel.note(result.existing == 0 ? "이 기기에서 음악을 찾지 못했습니다." : "새로 추가할 음악이 없습니다.");
+    if (result.audio > 0) panel.toggle(String.format(a.tr("새 음악 %d개"), result.audio), take[0], on -> take[0] = on);
+    if (result.video > 0) {
+      panel.toggle(String.format(a.tr("새 동영상 %d개"), result.video), take[1], on -> take[1] = on);
+      panel.note("직접 촬영한 영상도 들어 있을 수 있습니다.");
+    }
+    if (result.existing > 0) panel.note(String.format(a.tr("이미 보관함에 있는 파일 %d개는 뺐습니다."), result.existing));
+    if (result.error) panel.note("일부 저장소를 읽지 못했습니다. 권한을 확인해 주세요.");
+    if (!videos) panel.action("play", "동영상도 찾기", () -> { panel.dismiss(); request(true); });
+    if (result.files.isEmpty()) {
+      panel.action("folder", "폴더 선택", () -> { panel.dismiss(); a.pickMusic(a.folderKind(), ""); });
+      panel.show();
+      return;
+    }
+    panel.show("보관함에 추가", () -> {
+      if (!take[0] && !take[1]) return "추가할 항목을 켜 주세요";
+      if (!take[0]) result.files.keySet().retainAll(result.movies);
+      if (!take[1]) result.files.keySet().removeAll(result.movies);
+      add(result);
+      return null;
     });
   }
 
   static final class Result {
     final LinkedHashMap<Uri, String> files = new LinkedHashMap<>();
+    final Set<Uri> movies = new HashSet<>();
     int audio, video, existing;
     boolean error;
 
@@ -140,6 +159,7 @@ final class DeviceMedia {
                 existing++;
                 continue;
               }
+              if (movie) movies.add(uri);
               if (files.put(uri, document) == null) { if (movie) video++; else audio++; }
             }
           } catch (RuntimeException unreadable) { error = true; }

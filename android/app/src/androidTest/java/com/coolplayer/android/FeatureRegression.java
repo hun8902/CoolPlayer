@@ -13,7 +13,7 @@ import java.io.*;
 import java.nio.file.Files;
 import java.util.*;
 
-/** Opening files, notification buttons, similar songs, word lyrics, readings, pictures and ringtones. */
+/** Opening files, notification buttons, similar songs, word lyrics, readings and pictures. */
 @androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 public final class FeatureRegression extends ScreenTest {
   private final List<Uri> made = new ArrayList<>();
@@ -169,34 +169,12 @@ public final class FeatureRegression extends ScreenTest {
       check(seen("시작할 줄") != null, "lyric picture sheet");
       closeSheets();
       SongTools.show(a.studio, t);
-      check(seen("벨소리로 설정") != null && seen("곡 정보 편집") != null && seen("Mac에서 분석한 결과") == null, "song tools");
+      check(seen("벨소리로 설정") == null && seen("곡 정보 편집") != null && seen("Mac에서 분석한 결과") == null, "song tools");
       closeSheets();
       SongTools.edit(a.studio, t);
       check(seen("원본 파일에도 저장") != null, "details sheet");
       closeSheets();
       t.lyrics = old;
-    });
-  }
-
-  private void ringtone() throws Exception {
-    if (Build.VERSION.SDK_INT < 29) return;
-    Track t = a.library.find("cool-player-experience-morning-blue");
-    File cut = File.createTempFile("audio-", ".m4a", a.getNoBackupFilesDir());
-    try {
-      AudioExport.export(a, Uri.parse(t.uri), 10_000, 14_000, AudioExport.Mode.AAC, cut, new java.util.concurrent.atomic.AtomicBoolean(), x -> {});
-      Uri uri = Ringtone.store(a, cut, "벨소리 시험", 0);
-      made.add(uri);
-      try (android.database.Cursor q = a.getContentResolver().query(uri, new String[] {MediaStore.Audio.Media.IS_RINGTONE,
-          MediaStore.MediaColumns.RELATIVE_PATH, MediaStore.MediaColumns.SIZE}, null, null, null)) {
-        check(q.moveToFirst() && q.getInt(0) == 1 && q.getString(1).startsWith("Ringtones") && q.getLong(2) > 10_000, "a real ringtone");
-      }
-    } finally {
-      cut.delete();
-    }
-    runOnMainSync(() -> {
-      Ringtone.show(a, t);
-      check(seen("전화 벨소리") != null && seen("이 부분 들어 보기") != null, "ringtone sheet");
-      closeSheets();
     });
   }
 
@@ -267,7 +245,6 @@ public final class FeatureRegression extends ScreenTest {
     buttons();
     endless();
     pictures();
-    ringtone();
     opened();
   }
 

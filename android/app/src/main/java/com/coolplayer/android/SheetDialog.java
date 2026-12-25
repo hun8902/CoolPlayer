@@ -104,7 +104,7 @@ final class SheetDialog extends Dialog {
           View divider = new View(a);
           divider.setBackgroundColor(a.darkTheme ? 0xff3a3a3c : 0xffe5e5ea);
           LinearLayout.LayoutParams line = new LinearLayout.LayoutParams(-1, 1);
-          line.leftMargin = a.dp(spec.single ? 16 : 50);
+          line.leftMargin = a.dp(spec.glyphs() == null ? 16 : 50);
           group.addView(divider, line);
         }
       }
@@ -189,13 +189,14 @@ final class SheetDialog extends Dialog {
     row.setPadding(a.dp(16), a.dp(8), a.dp(12), a.dp(8));
     row.setMinimumHeight(a.dp(48));
     String label = spec.originalItems[index];
+    String[] glyphs = spec.glyphs();
     int color = !spec.single && destructive(label) ? danger() : a.accent;
     android.widget.ImageView glyph = new android.widget.ImageView(a);
-    glyph.setImageDrawable(new PlayerGlyph(menuIcon(label), color, a.dp(21)));
+    glyph.setImageDrawable(new PlayerGlyph(glyphs == null ? "info" : glyphs[index], color, a.dp(21)));
     glyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
     LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(a.dp(22), a.dp(22));
     iconParams.rightMargin = a.dp(12);
-    if (!spec.single) row.addView(glyph, iconParams);
+    if (glyphs != null) row.addView(glyph, iconParams);
     if (spec.single) row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
     TextView text = a.text(spec.items[index], 15, color == a.accent ? a.ink : color);
     text.setIncludeFontPadding(true);
@@ -422,7 +423,7 @@ final class SheetDialog extends Dialog {
     final MainActivity a;
     String title, message;
     View view;
-    String[] items, originalItems;
+    String[] items, originalItems, icons;
     boolean single, flexible, navigation;
     int selected = -1;
     DialogInterface.OnClickListener select;
@@ -477,6 +478,24 @@ final class SheetDialog extends Dialog {
       for (int i = 0; i < items.length; i++) items[i] = a.tr(items[i]);
       select = listener;
       return this;
+    }
+
+    Builder setIcons(String... names) {
+      icons = names;
+      return this;
+    }
+
+    /** Signs only where each one says something: not for names, and not the same one on every row. */
+    String[] glyphs() {
+      if (single || items == null) return null;
+      if (icons != null) return icons;
+      String[] out = new String[originalItems.length];
+      for (int i = 0; i < out.length; i++) {
+        out[i] = menuIcon(originalItems[i]);
+        if (out[i].equals("list")) return null;
+      }
+      if (out.length > 2 && new HashSet<>(Arrays.asList(out)).size() == 1) return null;
+      return icons = out;
     }
 
     Builder setNavigationItems(String[] s, DialogInterface.OnClickListener listener) {

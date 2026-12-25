@@ -18,31 +18,22 @@ final class LyricsSearch {
     Library.Track query = LyricData.query(t);
     LinearLayout panel = host.column();
     panel.setPadding(0, 0, 0, 0);
-    EditText title = new EditText(host);
-    title.setHint(host.tr("곡명"));
-    title.setSingleLine();
-    title.setText(query.title);
-    EditText artist = new EditText(host);
-    artist.setHint(host.tr("가수 이름"));
-    artist.setSingleLine();
-    artist.setText(query.artist.equals("알 수 없는 아티스트") ? "" : query.artist);
-    LinearLayout modes = host.row();
-    panel.addView(modes);
-    host.space(panel, 8);
-    LinearLayout fields = host.row();
-    fields.setBackground(host.shape(host.card, 24));
-    fields.setPadding(host.dp(4), 0, host.dp(4), 0);
-    fields.addView(title, new LinearLayout.LayoutParams(0, host.dp(48), 1));
-    panel.addView(fields);
-    LinearLayout filters = host.row();
-    filters.setBackground(host.shape(host.card, 24));
-    filters.setPadding(host.dp(4), 0, host.dp(4), 0);
-    filters.addView(artist, new LinearLayout.LayoutParams(0, host.dp(48), 1));
-    LinearLayout.LayoutParams fieldParams = new LinearLayout.LayoutParams(-1, -2);
-    fieldParams.topMargin = host.dp(6);
-    panel.addView(filters, fieldParams);
-    final int[] mode = {0};
-    TextView status = host.text(host.tr("곡명이나 가수를 입력하세요"), 12, host.muted);
+    String singer = query.artist.equals("알 수 없는 아티스트") ? "" : query.artist;
+    String[] typed = {(query.title + " " + singer).trim()};
+    Runnable[] search = {null}, changed = {() -> {}};
+    LinearLayout line = host.row();
+    LinearLayout holder = host.column();
+    EditText box = host.pages.search(holder, "곡명, 가수를 자유롭게 입력", typed[0], words -> {
+      typed[0] = words;
+      changed[0].run();
+    });
+    line.addView(holder, new LinearLayout.LayoutParams(0, -2, 1));
+    TextView go = host.button("검색", () -> search[0].run());
+    LinearLayout.LayoutParams goParams = new LinearLayout.LayoutParams(-2, -2);
+    goParams.setMarginStart(host.dp(8));
+    line.addView(go, goParams);
+    panel.addView(line);
+    TextView status = host.text(host.tr("곡명이나 가수를 입력하세요"), 13, host.muted);
     status.setPadding(host.dp(4), host.dp(12), host.dp(4), host.dp(12));
     status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
     panel.addView(status);
@@ -93,7 +84,7 @@ final class LyricsSearch {
                     : "";
             entry.addView(
                 host.text(
-                    result.detail()
+                    LyricJob.shown(host, result.detail())
                         + delta
                         + (LyricData.rejected(before, result.key()) ? host.tr(" · 제외됨") : ""),
                     12,
@@ -116,9 +107,9 @@ final class LyricsSearch {
     final int[] page = {0}, generation = {0};
     java.util.concurrent.Future<?>[] pending = {null};
     final boolean[] busy = {false}, hasMore = {false};
-    final String[] terms = {"", ""};
+    final String[] terms = {""};
     SheetDialog dialog =
-        new SheetDialog.Builder(host).setTitle("가사 검색").setFlexibleView(panel).create();
+        new SheetDialog.Builder(host).setTitle("가사 찾기").setFlexibleView(panel).create();
     LyricsAuto.Fetcher network = url -> LyricJob.fetch(host, url, Lyrics::request, 3_600_000);
     Runnable fetch =
         () -> {
@@ -126,15 +117,15 @@ final class LyricsSearch {
           busy[0] = true;
           loading.setVisibility(View.VISIBLE);
           int gen = generation[0], p = page[0];
-          String q = terms[0], ar = terms[1];
+          String q = terms[0];
           status.setText(host.tr("검색 중…"));
           more.setText(host.tr("불러오는 중…"));
-          more.setVisibility(View.VISIBLE);
+          more.setVisibility(p == 0 ? View.GONE : View.VISIBLE);
           more.setEnabled(false);
           if (pending[0] != null) pending[0].cancel(true);
           pending[0] = host.searchIo.submit(
               () -> {
-                Lyrics.Page found = Lyrics.search(q, ar, p, network);
+                Lyrics.Page found = Lyrics.find(q, query, p, network);
                 host.runOnUiThread(
                     () -> {
                       if (host.destroyed || !dialog.isShowing() || gen != generation[0]) return;
@@ -168,115 +159,44 @@ final class LyricsSearch {
                     });
               });
         };
-    TextView search =
-        host.icon(
-            "search",
-            "검색",
-            () -> {
-              android.view.inputmethod.InputMethodManager keyboard =
-                  (android.view.inputmethod.InputMethodManager)
-                      host.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
-              if (keyboard != null) keyboard.hideSoftInputFromWindow(title.getWindowToken(), 0);
-              title.clearFocus();
-              artist.clearFocus();
-              generation[0]++;
-              busy[0] = false;
-              loading.setVisibility(View.INVISIBLE);
-              page[0] = 0;
-              hasMore[0] = false;
-              more.setVisibility(View.GONE);
-              items.clear();
-              a.notifyDataSetChanged();
-              terms[0] = mode[0] == 2 ? "" : title.getText().toString().trim();
-              terms[1] = mode[0] == 1 ? "" : artist.getText().toString().trim();
-              if ((terms[0] + terms[1]).trim().isEmpty()) {
-                (mode[0] == 2 ? artist : title).requestFocus();
-                status.setText(host.tr("곡명이나 가수를 입력하세요"));
-                return;
-              }
-              more.setEnabled(true);
-              fetch.run();
-            });
-    TextView clearQuery =
-        host.icon(
-            "close",
-            host.tr("곡명 지우기"),
-            () -> {
-              title.setText("");
-              title.requestFocus();
-            });
-    clearQuery.setVisibility(title.length() == 0 ? View.GONE : View.VISIBLE);
-    TextView clearArtist = host.icon("close", host.tr("가수 이름 지우기"), () -> {
-      artist.setText("");
-      artist.requestFocus();
-    });
-    clearArtist.setVisibility(artist.length() == 0 ? View.GONE : View.VISIBLE);
-    TextWatcher changed = new TextWatcher() {
-      public void beforeTextChanged(CharSequence value, int start, int count, int after) {}
-      public void onTextChanged(CharSequence value, int start, int before, int count) {
-        clearQuery.setVisibility(title.length() == 0 ? View.GONE : View.VISIBLE);
-        clearArtist.setVisibility(artist.length() == 0 ? View.GONE : View.VISIBLE);
-        // Ignore any response or lyric preview belonging to the previous query.
-        if (pending[0] != null) pending[0].cancel(true);
-        generation[0]++;
-        busy[0] = hasMore[0] = false;
-        items.clear();
-        a.notifyDataSetChanged();
-        more.setVisibility(View.GONE);
-        loading.setVisibility(View.INVISIBLE);
-        status.setText(host.tr("돋보기를 눌러 다시 검색하세요."));
+    search[0] = () -> {
+      android.view.inputmethod.InputMethodManager keyboard =
+          (android.view.inputmethod.InputMethodManager)
+              host.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+      if (keyboard != null) keyboard.hideSoftInputFromWindow(box.getWindowToken(), 0);
+      box.clearFocus();
+      generation[0]++;
+      busy[0] = hasMore[0] = false;
+      loading.setVisibility(View.INVISIBLE);
+      page[0] = 0;
+      more.setVisibility(View.GONE);
+      items.clear();
+      a.notifyDataSetChanged();
+      terms[0] = typed[0].trim();
+      if (terms[0].isEmpty()) {
+        box.requestFocus();
+        status.setText(host.tr("곡명이나 가수를 입력하세요"));
+        return;
       }
-      public void afterTextChanged(Editable value) {}
+      fetch.run();
     };
-    title.addTextChangedListener(changed);
-    artist.addTextChangedListener(changed);
-    fields.addView(clearQuery, new LinearLayout.LayoutParams(host.dp(48), host.dp(48)));
-    filters.addView(clearArtist, new LinearLayout.LayoutParams(host.dp(48), host.dp(48)));
-    modes.addView(search, new LinearLayout.LayoutParams(host.dp(48), host.dp(48)));
-    String[] choices = {"곡명 + 가수", "곡명만", "가수만"};
-    TextView[] tabs = new TextView[3];
-    for (int i = 0; i < 3; i++) {
-      final int index = i;
-      TextView tab =
-          tabs[i] = host.text(host.tr(choices[i]), 13, i == 0 ? host.accent : host.muted);
-      tab.setContentDescription(host.tr(new String[] {"곡명과 가수로 검색", "곡명으로만 검색", "가수로만 검색"}[i]));
-      tab.setGravity(Gravity.CENTER);
-      tab.setFocusable(true);
-      tab.setSelected(i == 0);
-      tab.setBackground(host.shape(i == 0 ? host.card : Color.TRANSPARENT, 18));
-      tab.setOnClickListener(
-          v -> {
-            mode[0] = index;
-            for (int j = 0; j < tabs.length; j++) {
-              tabs[j].setSelected(index == j);
-              tabs[j].setBackground(host.shape(index == j ? host.card : Color.TRANSPARENT, 18));
-              tabs[j].setTextColor(index == j ? host.accent : host.muted);
-            }
-            fields.setVisibility(index == 2 ? View.GONE : View.VISIBLE);
-            filters.setVisibility(index == 1 ? View.GONE : View.VISIBLE);
-            search.performClick();
-          });
-      tab.setMinHeight(host.dp(48));
-      modes.addView(tab, i, new LinearLayout.LayoutParams(0, -2, i == 0 ? 1.45f : 1f));
-    }
-    title.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
-    title.setOnEditorActionListener(
-        (view, action, event) -> {
-          if (action == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) {
-            search.performClick();
-            return true;
-          }
-          return false;
-        });
-    artist.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
-    artist.setOnEditorActionListener(
-        (view, action, event) -> {
-          if (action == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) {
-            search.performClick();
-            return true;
-          }
-          return false;
-        });
+    changed[0] = () -> {
+      // Ignore any response or lyric preview belonging to the previous words.
+      if (pending[0] != null) pending[0].cancel(true);
+      generation[0]++;
+      busy[0] = hasMore[0] = false;
+      items.clear();
+      a.notifyDataSetChanged();
+      more.setVisibility(View.GONE);
+      loading.setVisibility(View.INVISIBLE);
+      status.setText(host.tr(typed[0].trim().isEmpty() ? "곡명이나 가수를 입력하세요" : "검색을 누르면 찾습니다"));
+    };
+    box.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+    box.setOnEditorActionListener((view, action, event) -> {
+      if (action != android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) return false;
+      search[0].run();
+      return true;
+    });
     more.setOnClickListener(
         v -> {
           if (!busy[0]) fetch.run();
@@ -331,11 +251,6 @@ final class LyricsSearch {
           generation[0]++;
         });
     dialog.show();
-    title.setBackgroundColor(Color.TRANSPARENT);
-    title.setPadding(host.dp(14), 0, host.dp(4), 0);
-    artist.setBackgroundColor(Color.TRANSPARENT);
-    artist.setTextSize(15);
-    artist.setPadding(host.dp(8), 0, host.dp(8), 0);
-    search.performClick();
+    search[0].run();
   }
 }

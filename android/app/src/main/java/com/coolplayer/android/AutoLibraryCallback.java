@@ -218,10 +218,11 @@ final class AutoLibraryCallback implements MediaLibrarySession.Callback {
         if (!term.isEmpty() && Studio.compact(name).equals(term) && !e.getValue().isEmpty()) return songs(lib, kind + e.getKey());
       }
     }
+    java.util.function.Predicate<Track> named = Studio.named(query);
     List<Track> result = new ArrayList<>(), others = new ArrayList<>();
     for (Track t : lib.page(0, lib.tracks.size()))
       if (Studio.compact(t.title).contains(term)) result.add(t);
-      else if (t.searchText().contains(term)) others.add(t);
+      else if (named.test(t)) others.add(t);
     result.addAll(others);
     return result;
   }

@@ -27,13 +27,13 @@ final class LibraryPanel {
   }
 
   void settings(LinearLayout box, LinearLayout files, LinearLayout records) {
-    a.settingRow(box, "album", "폴더 자동 동기화", String.format(a.tr("%d개"), FolderSync.trees(a).size()), this::folders);
+    a.settingRow(box, "folder", "폴더 자동 동기화", String.format(a.tr("%d개"), FolderSync.trees(a).size()), this::folders);
     a.settingRow(files, "link", "연결 끊긴 파일 찾기", "", this::check);
-    a.settingRow(records, "queue", "M3U · M3U8 가져오기", "", () -> pick(IMPORT, "*/*", null));
+    a.settingRow(records, "download", "재생목록 가져오기", "", () -> pick(IMPORT, "*/*", null));
     a.settingRow(files, "history", "백업 및 복원", "", this::archive);
     if (LibraryStore.get(a).undo != null) a.settingRow(
         box,
-        "repeat",
+        "history",
         "보관함 변경 되돌리기",
         "",
         () -> LibraryStore.get(a).undo(a));
@@ -41,39 +41,29 @@ final class LibraryPanel {
 
   void folders() {
     ArrayList<String> roots = new ArrayList<>(FolderSync.trees(a));
-    ArrayList<String> menu = new ArrayList<>(Arrays.asList("자동 동기화 폴더 추가", "지금 동기화"));
-    for (String root : roots) menu.add(BackupPanel.folder(a, root));
-    new SheetDialog.Builder(a)
-        .setTitle("폴더 자동 동기화")
-        .setMessage(
-            a.tr("앱을 열 때와 백그라운드에서 매시간 확인합니다. 배터리 상태에 따라 늦어질 수 있습니다. 사라진 파일은 기록을 보존합니다.") + "\n"
-                + FolderSync.prefs(a).getString("report", ""))
-        .setItems(
-            menu.toArray(new String[0]),
-            (d, w) -> {
-              if (w == 0) {
-                pick(TREE, null, null);
-                return;
-              }
-              if (w == 1) {
-                sync(true);
-                return;
-              }
-              String root = roots.get(w - 2);
-              new SheetDialog.Builder(a)
-                  .setTitle("동기화 폴더")
-                  .setMessage(BackupPanel.folder(a, root) + "\n" + a.tr("해제해도 보관함과 원본 파일은 유지됩니다."))
-                  .setNeutralButton("권한 다시 선택", (dd, ww) -> pick(TREE, null, null))
-                  .setPositiveButton(
-                      "동기화 해제",
-                      (dd, ww) -> {
-                        FolderSync.register(a, root, false);
-                        a.render();
-                      })
-                  .setNegativeButton("닫기", null)
-                  .show();
-            })
-        .show();
+    Panel panel = new Panel(a, "폴더 자동 동기화");
+    panel.note("등록한 폴더에 새로 생긴 곡을 앱을 열 때와 한 시간마다 보관함에 넣습니다. 폴더에서 사라진 곡의 기록은 남겨 둡니다.");
+    LinearLayout list = a.column();
+    Runnable[] draw = new Runnable[1];
+    draw[0] = () -> {
+      list.removeAllViews();
+      for (String root : FolderSync.trees(a)) {
+        String name = BackupPanel.folder(a, root);
+        list.addView(new SheetRow(a, "folder", name, "", null).key("close", name + " " + a.tr("동기화 해제"), () -> {
+          FolderSync.register(a, root, false);
+          draw[0].run();
+          a.render();
+          a.toast("이 폴더는 더 확인하지 않습니다. 보관함의 곡은 그대로 있습니다.");
+        }).view);
+      }
+    };
+    draw[0].run();
+    panel.view(list);
+    panel.action("add", "폴더 추가", () -> { panel.dismiss(); pick(TREE, null, null); });
+    if (!roots.isEmpty()) panel.action("repeat", "지금 확인", () -> { panel.dismiss(); sync(true); });
+    String report = FolderSync.prefs(a).getString("report", "");
+    if (!roots.isEmpty() && !report.isEmpty()) panel.note(report);
+    panel.show();
   }
 
   void sync(boolean force) {
@@ -119,16 +109,11 @@ final class LibraryPanel {
 
   void export(String name) {
     task().edit().putString("list", name).apply();
-    new SheetDialog.Builder(a)
-        .setTitle("재생목록 내보내기")
-        .setItems(
-            new String[] {"M3U8 · UTF-8", "M3U · UTF-8"},
-            (d, w) ->
-                pick(
-                    EXPORT,
-                    "audio/x-mpegurl",
-                    name.replace('/', '_') + (w == 0 ? ".m3u8" : ".m3u")))
-        .show();
+    a.studio.menu("재생목록 내보내기", Studio.parts("다른 음악 앱으로 · M3U8|오래된 플레이어로 · M3U|VLC로 · XSPF|Winamp로 · PLS|표로 보기 · CSV"),
+        Studio.parts("playlist|playlist|playlist|playlist|export"), w -> {
+          if (w < 2) pick(EXPORT, "audio/x-mpegurl", name.replace('/', '_') + (w == 0 ? ".m3u8" : ".m3u"));
+          else new Migration(a.studio).export(name, new String[] {"xspf", "pls", "csv"}[w - 2]);
+        });
   }
 
   void check() {
@@ -294,7 +279,16 @@ final class LibraryPanel {
               }
               a.toast("재생목록을 저장했습니다.");
             } else if (code == IMPORT) {
+              byte[] raw;
               try (InputStream in = cr.openInputStream(uri)) {
+                if (in == null) throw new IOException();
+                raw = Library.readBytes(in, 12_000_000);
+              }
+              if (Migration.reads(raw)) {
+                ui(() -> new Migration(a.studio).receive(new String(raw, java.nio.charset.StandardCharsets.UTF_8)));
+                return;
+              }
+              try (InputStream in = new ByteArrayInputStream(raw)) {
                 PlaylistIO parsed = PlaylistIO.parse(a, snapshot, in);
                 ui(
                     () -> {

@@ -287,10 +287,6 @@
     "Artwork URL · HTTPS",
     "画像URL・HTTPS"
   ],
-  "음원 파일 선택": [
-    "Choose audio files",
-    "音源ファイルを選択"
-  ],
   "폴더와 하위 폴더 추가": [
     "Add folder and subfolders",
     "フォルダとサブフォルダを追加"
@@ -330,10 +326,6 @@
   "가수 이름": [
     "Artist",
     "アーティスト名"
-  ],
-  "Bugs · LRCLIB에서 검색합니다": [
-    "Search Bugs · LRCLIB",
-    "Bugs・LRCLIBで検索"
   ],
   "검색": [
     "Search",
@@ -522,10 +514,6 @@
   "설정 열기": [
     "Open settings",
     "設定を開く"
-  ],
-  "가수로만 검색": [
-    "Search artist only",
-    "アーティストのみで検索"
   ],
   "재생 서비스에 연결하지 못했습니다": [
     "Could not connect to playback service",
@@ -899,14 +887,6 @@
     "Music file and saved lyrics deleted",
     "音楽ファイルと保存した歌詞を削除しました"
   ],
-  "곡 중복 정리": [
-    "Find duplicate songs",
-    "重複曲を整理"
-  ],
-  "같은 파일 내용을 가진 곡을 찾고 있습니다. 자동으로 삭제하지 않습니다.": [
-    "Looking for identical files. Nothing will be deleted automatically.",
-    "内容が同じファイルを探しています。自動では削除しません。"
-  ],
   "내용이 같은 중복 파일이 없습니다.": [
     "No identical duplicate files found.",
     "内容が同じ重複ファイルはありません。"
@@ -930,10 +910,6 @@
   "현재 오디오 출력에서 이퀄라이저를 사용할 수 없습니다": [
     "Equalizer is unavailable for the current audio output",
     "現在の音声出力ではイコライザーを利用できません"
-  ],
-  "플랫": [
-    "Flat",
-    "フラット"
   ],
   "어쿠스틱": [
     "Acoustic",
@@ -1074,10 +1050,6 @@
   "Morning Blue 열기": [
     "Open Morning Blue",
     "Morning Blue を開く"
-  ],
-  "수동 검색": [
-    "Search manually",
-    "手動で検索"
   ],
   "재생목록만 삭제": [
     "Delete playlist only",
@@ -1415,10 +1387,6 @@
     "Listening stats",
     "再生統計"
   ],
-  "동영상 파일 선택": [
-    "Choose video files",
-    "動画ファイルを選択"
-  ],
   "영상 재생 · 곡 분리 · 음원 추출": [
     "Play video, split or export audio",
     "動画再生・曲の分割・音声抽出"
@@ -1503,17 +1471,9 @@
     "Preparing…",
     "準備中…"
   ],
-  "표지와 가사 검색": [
-    "Find artwork and lyrics",
-    "カバーと歌詞を検索"
-  ],
   "가사만": [
     "Lyrics only",
     "歌詞のみ"
-  ],
-  "표지만 검색": [
-    "Artwork only",
-    "カバーのみ"
   ],
   "영상 장면을 표지로 · 오프라인": [
     "Use video frame offline",
@@ -1787,10 +1747,6 @@
     "Find missing files",
     "見つからないファイルを探す"
   ],
-  "M3U · M3U8 가져오기": [
-    "Import M3U / M3U8",
-    "M3U・M3U8を読み込む"
-  ],
   "M3U · M3U8 내보내기": [
     "Export M3U / M3U8",
     "M3U・M3U8を書き出す"
@@ -1802,22 +1758,6 @@
   "마지막 변경 취소": [
     "Undo last change",
     "直前の変更を取り消す"
-  ],
-  "자동 동기화 폴더 추가": [
-    "Add a folder to sync",
-    "同期するフォルダを追加"
-  ],
-  "지금 동기화": [
-    "Sync now",
-    "今すぐ同期"
-  ],
-  "동기화 폴더": [
-    "Synced folder",
-    "同期フォルダ"
-  ],
-  "권한 다시 선택": [
-    "Grant access again",
-    "アクセス権を再設定"
   ],
   "동기화 해제": [
     "Stop syncing",
@@ -1854,10 +1794,6 @@
   "복원": [
     "Restore",
     "復元"
-  ],
-  "구간 편집": [
-    "Edit clip",
-    "区間を編集"
   ],
   "처음부터 재생": [
     "Play from the start",
@@ -1931,14 +1867,6 @@
     "Resume on reconnect within 2 minutes",
     "同じイヤホンを2分以内に再接続すると再生"
   ],
-  "파일 내용 일치 · SHA-256": [
-    "Identical files · SHA-256",
-    "同一ファイル・SHA-256"
-  ],
-  "곡명 · 아티스트 · 길이 유사": [
-    "Similar title, artist and duration",
-    "曲名・アーティスト・長さで比較"
-  ],
   "남길 곡 선택": [
     "Choose the track to keep",
     "残す曲を選択"
@@ -1946,14 +1874,6 @@
   "보관함에서 합치기": [
     "Merge library entries",
     "ライブラリで統合"
-  ],
-  "보관함만 합치기 · 원본 유지": [
-    "Merge entries and keep files",
-    "元ファイルを残して統合"
-  ],
-  "원본 파일 삭제 선택": [
-    "Choose files to delete",
-    "削除する元ファイルを選択"
   ],
   "재생목록, 구간, 가사, 표지, EQ, 설정과 청취 기록을 암호화되지 않은 ZIP에 저장합니다. 원본 음악과 영상은 별도로 복사하고 새 기기에서 폴더 권한을 다시 허용하세요.": [
     "The unencrypted ZIP contains playlists, clips, lyrics, covers, EQ, settings and listening history. Copy your media separately and grant folder access on the new device.",
@@ -2019,10 +1939,6 @@
     "Search this list",
     "リスト内を検索"
   ],
-  "앨범 또는 가수 검색": [
-    "Search albums or artists",
-    "アルバム・アーティストを検索"
-  ],
   "재생목록 검색": [
     "Search playlists",
     "プレイリストを検索"
@@ -2042,14 +1958,6 @@
   "검색어를 바꿨습니다. 검색을 눌러 주세요.": [
     "Tap Search to update the results.",
     "検索を押して結果を更新してください。"
-  ],
-  "곡명 지우기": [
-    "Clear title",
-    "曲名を消去"
-  ],
-  "가수 이름 지우기": [
-    "Clear artist",
-    "アーティスト名を消去"
   ],
   "이미 등록됨": [
     "Already added",
@@ -2228,8 +2136,8 @@
     "重複曲を整理"
   ],
   "폴더 선택": [
-    "Add folder and subfolders",
-    "フォルダとサブフォルダを追加"
+    "Choose folder",
+    "フォルダを選択"
   ],
   "파일을 확인하고 있습니다": [
     "Reading music information",
@@ -2283,10 +2191,6 @@
     "No saved lyrics",
     "保存した歌詞がありません"
   ],
-  "돋보기를 눌러 다시 검색하세요.": [
-    "Tap Search to update the results.",
-    "検索を押して結果を更新してください。"
-  ],
   "곡명이나 가수를 입력하세요": [
     "Search by song title or artist",
     "曲名またはアーティスト名で検索"
@@ -2302,10 +2206,6 @@
   "앨범아트와 가사 찾기": [
     "Match artwork and lyrics",
     "カバーと歌詞を自動検索"
-  ],
-  "동영상에서 표지 만들기": [
-    "Use video frame offline",
-    "動画のフレームを使用（オフライン）"
   ],
   "음원 추출": [
     "Extract and save audio",
@@ -2435,14 +2335,6 @@
     "Lyrics settings",
     "歌詞設定"
   ],
-  "가사 검색, 싱크 조절": [
-    "Search and sync lyrics",
-    "歌詞検索、同期調整"
-  ],
-  "상세 검색, 허밍 검색": [
-    "Filters and humming search",
-    "詳細検索、ハミング検索"
-  ],
   "음향 효과, 셔플, 북마크": [
     "Effects, shuffle, bookmarks",
     "音響効果、シャッフル、ブックマーク"
@@ -2498,14 +2390,6 @@
   "재생 화면에서 하트를 누르면 여기에 표시됩니다.": [
     "Tap the heart in Now Playing to add a song here.",
     "再生画面でハートを押すと、ここに表示されます。"
-  ],
-  "화면 설정을 초기화할까요?": [
-    "Reset appearance?",
-    "表示設定をリセットしますか？"
-  ],
-  "배경, 앨범 표지 모양, 강조색을 기본값으로 되돌립니다.": [
-    "Restore the default background, cover shape and accent color.",
-    "背景、ジャケットの形、アクセントカラーを初期設定に戻します。"
   ],
   "가사 검색 옵션": [
     "Lyrics search options",
@@ -2811,10 +2695,6 @@
     "More",
     "もっと見る"
   ],
-  "문장으로 곡 찾기": [
-    "Find songs with a sentence",
-    "文章で曲を探す"
-  ],
   "지금 곡과 비슷한 곡을 찾지 못했습니다": [
     "No songs similar to the current one were found",
     "今の曲に似た曲は見つかりませんでした"
@@ -3023,26 +2903,6 @@
     "Save pitch table (CSV)",
     "音の比較表を保存 (CSV)"
   ],
-  "듣고 싶은 음악을 말하듯이 적어 주세요. 기기 안에서만 찾습니다.": [
-    "Describe the music you want in your own words. The search stays on this device.",
-    "聴きたい音楽を話すように書いてください。端末の中だけで探します。"
-  ],
-  "찾을 내용": [
-    "What to find",
-    "探す内容"
-  ],
-  "2000년대 발라드 중 가사가 있는 곡 30분": [
-    "2000년대 발라드 중 가사가 있는 곡 30분",
-    "2000년대 발라드 중 가사가 있는 곡 30분"
-  ],
-  "찾을 내용을 입력해 주세요": [
-    "Enter what to find",
-    "探す内容を入力してください"
-  ],
-  "알아듣지 못했습니다. 연도, 장르, 들은 때를 적거나 가수·제목을 큰따옴표로 묶어 주세요": [
-    "Not understood. Write a year, genre or when you listened in Korean, or put an artist or title in double quotes",
-    "理解できませんでした。年、ジャンル、聴いた時期を韓国語で書くか、アーティスト名や曲名を二重引用符で囲んでください"
-  ],
   "비 오는 날 조용한 곡": [
     "비 오는 날 조용한 곡",
     "비 오는 날 조용한 곡"
@@ -3059,17 +2919,9 @@
     "별점 4 이상 발라드",
     "별점 4 이상 발라드"
   ],
-  "가수나 제목은 큰따옴표로 묶어 주세요.": [
-    "Put artists and titles in double quotes.",
-    "アーティスト名や曲名は二重引用符で囲んでください。"
-  ],
   "찾기": [
     "Find",
     "探す"
-  ],
-  "이렇게 찾았습니다": [
-    "Here is what was searched",
-    "このように探しました"
   ],
   "연주곡으로 표시된 곡이라 가사가 없습니다.": [
     "This song is marked as instrumental, so it has no lyrics.",
@@ -3090,10 +2942,6 @@
   "자동으로 맞추기": [
     "Sync automatically",
     "自動で合わせる"
-  ],
-  "시간 있는 가사 찾기": [
-    "Find synced lyrics",
-    "時間付きの歌詞を探す"
   ],
   "가사 찾기": [
     "Find lyrics",
@@ -3118,14 +2966,6 @@
   "노래를 들으며 줄이 시작할 때마다 누릅니다": [
     "Tap as each line begins",
     "歌を聴きながら行が始まるたびに押します"
-  ],
-  "가사 시간 당기기·늦추기": [
-    "Shift lyrics earlier or later",
-    "歌詞の時間を早める・遅らせる"
-  ],
-  "가사가 노래보다 빠르거나 느릴 때": [
-    "When lyrics run ahead of or behind the song",
-    "歌詞が歌より早い、または遅いとき"
   ],
   "소리 크기로 시간을 짐작합니다. 저장 전에 확인할 수 있습니다": [
     "Guesses times from the loudness. You can check before saving",
@@ -4971,10 +4811,6 @@
     "Add a favorite part as a highlight",
     "好きな部分だけハイライトに追加"
   ],
-  "아직 나눈 곡이 없습니다. 먼저 곡별로 나눠 주세요.": [
-    "This recording hasn't been split yet. Split it into songs first.",
-    "まだ分けた曲がありません。先に曲ごとに分けてください。"
-  ],
   "곡 사이의 조용한 곳을 찾고 있습니다. 긴 음원은 몇 분 걸릴 수 있습니다.": [
     "Looking for quiet spots between songs. Long recordings can take a few minutes.",
     "曲の間の静かなところを探しています。長い音源は数分かかることがあります。"
@@ -6499,17 +6335,9 @@
     "All songs in your library are already here",
     "ライブラリの曲はすべて追加済みです"
   ],
-  "음원 파일에서 추가": [
-    "Add from audio files",
-    "音声ファイルから追加"
-  ],
   "폴더에서 추가": [
     "Add from folder",
     "フォルダーから追加"
-  ],
-  "동영상 파일에서 추가": [
-    "Add from video files",
-    "動画ファイルから追加"
   ],
   "먼저 곡을 선택하세요": [
     "Choose a song first",
@@ -6551,22 +6379,6 @@
     "Getting ready…",
     "再生を準備中…"
   ],
-  "보관함으로 가져오기": [
-    "Import to library",
-    "ライブラリに取り込む"
-  ],
-  "하위 폴더도 함께 검색합니다": [
-    "Subfolders are searched too",
-    "サブフォルダーも検索します"
-  ],
-  "음악만 가져오기": [
-    "Import music only",
-    "音楽のみ取り込む"
-  ],
-  "음악과 동영상 가져오기": [
-    "Import music and videos",
-    "音楽と動画を取り込む"
-  ],
   "보관함": [
     "Library",
     "ライブラリ"
@@ -6587,17 +6399,9 @@
     "The song details have changed",
     "曲情報が変わりました"
   ],
-  "다른 가사 검색": [
-    "Search other lyrics",
-    "ほかの歌詞を検索"
-  ],
   "싱크 가사를 찾지 못했습니다. 기존 가사는 그대로입니다.": [
     "No synced lyrics found. Your lyrics are unchanged.",
     "同期歌詞が見つかりませんでした。今の歌詞はそのままです。"
-  ],
-  "가사 검색 결과": [
-    "Lyrics search result",
-    "歌詞の検索結果"
   ],
   "다른 곳에서도 이 곡에 맞는 가사를 찾지 못했습니다.": [
     "No matching lyrics for this song were found elsewhere either.",
@@ -6659,25 +6463,13 @@
     "This is the license for open source components included in the app, such as AndroidX, Media3 and Guava. It is not the terms of use for Cool Player.",
     "アプリに含まれるAndroidX・Media3・Guavaなどのオープンソースコンポーネントのライセンスです。Cool Player自体の利用規約ではありません。"
   ],
-  "가사 검색 설정": [
-    "Lyrics search settings",
-    "歌詞検索の設定"
-  ],
   "완전히 검은 배경": [
     "Pure black background",
     "完全な黒の背景"
   ],
-  "다크 화면에서만 적용됩니다. OLED 화면에서는 배터리를 아낄 수 있습니다.": [
-    "Applies only to the dark theme. It can save battery on OLED screens.",
-    "ダーク画面でのみ適用されます。OLED画面ではバッテリーを節約できます。"
-  ],
   "화면 꾸미기": [
     "Customize appearance",
     "画面のカスタマイズ"
-  ],
-  "강조색 · 앨범 표지": [
-    "Accent color · album art",
-    "アクセントカラー · アルバムアート"
   ],
   "음악 알람": [
     "Music alarm",
@@ -6715,10 +6507,6 @@
     "Albums · folders",
     "アルバム · フォルダー"
   ],
-  "음악 · 동영상": [
-    "Music · videos",
-    "音楽 · 動画"
-  ],
   "어두운 위젯": [
     "Dark widget",
     "ダークウィジェット"
@@ -6731,9 +6519,9 @@
     "Listening to music\nTap a song to play it, and tap the song title at the bottom to open the player. Add a widget to your home screen to play music without opening the app.\n\nViewing lyrics\nTap the album art to see the lyrics. Lyrics with a time on each line move along with playback. From Lyric tools you can search yourself or import an LRC or TXT file.\n\nSound effects\nOpen the equalizer in Settings to change the sound. Available effects vary by device.\n\nDeleting files\nRemoving a song from the library keeps the original. If you confirm deleting the original file, the audio and its linked lyrics file may be deleted.",
     "音楽を聴く\n曲をタップすると再生され、画面下の曲名をタップするとプレーヤーが開きます。ホーム画面にウィジェットを追加すると、アプリを開かずに再生できます。\n\n歌詞を見る\nアルバムアートをタップすると歌詞が表示されます。行ごとに時間がある歌詞は再生に合わせて動きます。歌詞ツールから自分で検索したり、LRC・TXTファイルを読み込んだりできます。\n\n音響効果\n設定でイコライザーを開くと音色を変えられます。使える効果は端末によって異なります。\n\nファイルの削除\nライブラリから削除しても元のファイルは残ります。元のファイルの削除を確認すると、音源と関連する歌詞ファイルも削除されることがあります。"
   ],
-  "기기에 저장하는 정보\n음량 분석 결과와 청취 기록은 이 기기에 저장합니다. 청취 통계에서 기록을 지울 수 있습니다.\n\n온라인 검색\n앨범아트나 가사를 찾을 때 필요한 곡명, 가수, 앨범명, 녹음 ID를 iTunes, LRCLIB, 벅스, MusicBrainz에 보냅니다.\n\n원본 파일\n보관함에서 곡을 빼도 원본은 남습니다. 원본 파일 삭제를 확인하면 음원과 연결된 가사 파일이 함께 지워질 수 있습니다.\n\n앱을 삭제하기 전에\n재생목록, 설정, 앱에 저장한 가사와 앨범아트는 앱을 삭제하면 사라집니다. 파일 관리에서 백업하거나 가사 파일 내보내기로 LRC, TXT 파일을 따로 저장하세요.": [
-    "Information stored on your device\nVolume analysis results and listening history are stored on this device. You can clear the history in Listening stats.\n\nOnline search\nWhen searching for album art or lyrics, the song title, artist, album name and recording ID needed are sent to iTunes, LRCLIB, Bugs and MusicBrainz.\n\nOriginal files\nRemoving a song from the library keeps the original. If you confirm deleting the original file, the audio and its linked lyrics file may be deleted together.\n\nBefore you uninstall\nPlaylists, settings, and lyrics and album art saved in the app are lost when you uninstall it. Back them up in File management, or save LRC and TXT files separately with Export lyrics.",
-    "端末に保存する情報\n音量の分析結果と再生履歴はこの端末に保存します。再生統計で履歴を消去できます。\n\nオンライン検索\nアルバムアートや歌詞を探すときは、必要な曲名・アーティスト・アルバム名・録音IDをiTunes、LRCLIB、Bugs、MusicBrainzに送ります。\n\n元のファイル\nライブラリから曲を外しても元のファイルは残ります。元のファイルの削除を確認すると、音源と関連する歌詞ファイルが一緒に削除されることがあります。\n\nアプリを削除する前に\n再生リスト、設定、アプリに保存した歌詞とアルバムアートは、アプリを削除すると消えます。ファイル管理でバックアップするか、歌詞の書き出しでLRC・TXTファイルを別に保存してください。"
+  "기기에 저장하는 정보\n음량 분석 결과와 청취 기록은 이 기기에 저장합니다. 청취 통계에서 기록을 지울 수 있습니다.\n\n온라인 검색\n앨범아트나 가사를 찾을 때 필요한 곡명, 가수, 앨범명, 녹음 ID를 iTunes, LRCLIB, NetEase, 벅스, MusicBrainz에 보냅니다.\n\n원본 파일\n보관함에서 곡을 빼도 원본은 남습니다. 원본 파일 삭제를 확인하면 음원과 연결된 가사 파일이 함께 지워질 수 있습니다.\n\n앱을 삭제하기 전에\n재생목록, 설정, 앱에 저장한 가사와 앨범아트는 앱을 삭제하면 사라집니다. 파일 관리에서 백업하거나 가사 파일 내보내기로 LRC, TXT 파일을 따로 저장하세요.": [
+    "Information stored on your device\nVolume analysis results and listening history are stored on this device. You can clear the history in Listening stats.\n\nOnline search\nWhen searching for album art or lyrics, the song title, artist, album name and recording ID needed are sent to iTunes, LRCLIB, NetEase, Bugs and MusicBrainz.\n\nOriginal files\nRemoving a song from the library keeps the original. If you confirm deleting the original file, the audio and its linked lyrics file may be deleted together.\n\nBefore you uninstall\nPlaylists, settings, and lyrics and album art saved in the app are lost when you uninstall it. Back them up in File management, or save LRC and TXT files separately with Export lyrics.",
+    "端末に保存する情報\n音量の分析結果と再生履歴はこの端末に保存します。再生統計で履歴を消去できます。\n\nオンライン検索\nアルバムアートや歌詞を探すときは、必要な曲名・アーティスト・アルバム名・録音IDをiTunes、LRCLIB、NetEase、Bugs、MusicBrainzに送ります。\n\n元のファイル\nライブラリから曲を外しても元のファイルは残ります。元のファイルの削除を確認すると、音源と関連する歌詞ファイルが一緒に削除されることがあります。\n\nアプリを削除する前に\n再生リスト、設定、アプリに保存した歌詞とアルバムアートは、アプリを削除すると消えます。ファイル管理でバックアップするか、歌詞の書き出しでLRC・TXTファイルを別に保存してください。"
   ],
   "월": [
     "Mon",
@@ -7007,18 +6795,6 @@
     "Covers changed: %d",
     "%d曲のカバーを変更しました"
   ],
-  "읽기 권한이 있는 파일에서 새 음악을 찾습니다. 검색 결과를 확인한 뒤 보관함에 추가할 수 있습니다. 동영상을 선택하면 직접 촬영한 영상도 포함될 수 있습니다.": [
-    "Finds new music in the files the app can read. You can review the results before adding them to your library. If you include videos, ones you recorded may appear too.",
-    "読み取り権限のあるファイルから新しい音楽を探します。検索結果を確認してからライブラリに追加できます。動画を選ぶと、自分で撮影した映像も含まれることがあります。"
-  ],
-  "음악만 찾기": [
-    "Find music only",
-    "音楽のみ探す"
-  ],
-  "음악과 동영상 찾기": [
-    "Find music and videos",
-    "音楽と動画を探す"
-  ],
   "파일을 읽을 권한이 없습니다": [
     "No permission to read files",
     "ファイルを読み取る権限がありません"
@@ -7054,14 +6830,6 @@
   "검색 결과": [
     "Search results",
     "検索結果"
-  ],
-  "새 음악 %1$d개 · 새 동영상 %2$d개": [
-    "New music: %1$d · new videos: %2$d",
-    "新しい音楽 %1$d件 · 新しい動画 %2$d件"
-  ],
-  "이미 등록됨 %d개": [
-    "Already added: %d",
-    "登録済み %d件"
   ],
   "일부 저장소를 읽지 못했습니다. 권한을 확인해 주세요.": [
     "Some storage couldn’t be read. Check the permissions.",
@@ -7151,10 +6919,6 @@
     "File missing",
     "音源なし"
   ],
-  "가사 직접 검색": [
-    "Search lyrics yourself",
-    "歌詞を手動で検索"
-  ],
   "곡을 찾을 수 없습니다": [
     "Song not found",
     "曲が見つかりません"
@@ -7227,10 +6991,6 @@
     "%s connection error",
     "%sの接続エラー"
   ],
-  "%s 검색": [
-    "Searched %s",
-    "%sを検索"
-  ],
   "%s 요청 제한": [
     "%s request limit",
     "%sのリクエスト制限"
@@ -7242,10 +7002,6 @@
   "%1$s 응답 %2$s": [
     "%1$s response %2$s",
     "%1$sの応答 %2$s"
-  ],
-  "벅스": [
-    "Bugs",
-    "Bugs"
   ],
   "가사 서비스": [
     "Lyrics service",
@@ -7262,10 +7018,6 @@
   "제목 추정 · 가수 및 길이 일치": [
     "Guessed title · artist and length match",
     "タイトルは推定 · アーティストと長さが一致"
-  ],
-  "저장한 벅스 연결 확인": [
-    "Check the saved Bugs link",
-    "保存したBugsの紐付けを確認"
   ],
   "연주곡으로 분류됨": [
     "Marked as instrumental",
@@ -7303,21 +7055,9 @@
     "Results: %d",
     "%d件の結果"
   ],
-  "곡명 + 가수": [
-    "Title + artist",
-    "曲名＋アーティスト"
-  ],
-  "곡명만": [
-    "Title only",
-    "曲名のみ"
-  ],
   "가수만": [
     "Artist only",
     "アーティストのみ"
-  ],
-  "곡명과 가수로 검색": [
-    "Search by title and artist",
-    "曲名とアーティストで検索"
   ],
   "곡명으로만 검색": [
     "Search by title only",
@@ -7330,10 +7070,6 @@
   "맞출 재생목록 고르기": [
     "Choose a playlist to sync",
     "同期する再生リストを選ぶ"
-  ],
-  "Mac에서 만든 목록은 새 재생목록으로 받습니다": [
-    "Lists made on the Mac arrive as new playlists",
-    "Macで作ったリストは新しい再生リストとして受け取ります"
   ],
   "곧 시작합니다": [
     "Starting soon",
@@ -7442,14 +7178,6 @@
   "가수 검색": [
     "Search artists",
     "アーティストを検索"
-  ],
-  "폴더 검색": [
-    "Search folders",
-    "フォルダーを検索"
-  ],
-  "장르 검색": [
-    "Search genres",
-    "ジャンルを検索"
   ],
   "표시할 항목이 없습니다": [
     "Nothing to show",
@@ -7563,14 +7291,6 @@
     "Choose a recording",
     "録音ファイルを選択"
   ],
-  "허밍 파일 선택": [
-    "Choose a humming file",
-    "ハミングのファイルを選択"
-  ],
-  "5초 이상 흥얼거린 녹음을 고르세요. 처음 찾을 때는 곡마다 앞부분을 들어 봐야 해서 오래 걸리고, 다음부터는 금방 끝납니다.": [
-    "Choose a recording of at least 5 seconds of humming. The first search takes a while because it listens to the start of every song. Later searches are quick.",
-    "5秒以上ハミングした録音を選んでください。初回は各曲の冒頭を聴くため時間がかかりますが、次回からはすぐに終わります。"
-  ],
   "표지 색상으로 배경 꾸미기": [
     "Tint background from album art",
     "ジャケットの色を背景に使う"
@@ -7606,22 +7326,6 @@
   "직접 입력": [
     "Custom",
     "手入力"
-  ],
-  "HEX 색상 #RRGGBB": [
-    "HEX color #RRGGBB",
-    "HEXカラー #RRGGBB"
-  ],
-  "색상 형식을 확인하세요": [
-    "Check the color format",
-    "色の形式を確認してください"
-  ],
-  "꾸미기 초기화": [
-    "Reset appearance",
-    "外観をリセット"
-  ],
-  "초기화했습니다": [
-    "Reset",
-    "リセットしました"
   ],
   "완료": [
     "Done",
@@ -7714,10 +7418,6 @@
   "자동 동기화 제외 폴더": [
     "Folders excluded from sync",
     "自動同期の除外フォルダー"
-  ],
-  "보관함 탐색": [
-    "Browse library",
-    "ライブラリを探す"
   ],
   "대표 버전": [
     "Main versions",
@@ -7971,29 +7671,9 @@
     "Another video",
     "別の動画"
   ],
-  "먼저 대체 음원을 지정하세요": [
-    "Set alternate audio first",
-    "先に代替音源を指定してください"
-  ],
   "첫 45초를 비교합니다": [
     "Comparing the first 45 seconds",
     "最初の45秒を比較します"
-  ],
-  "싱크 후보": [
-    "Suggested sync",
-    "同期の候補"
-  ],
-  "%d ms · 재생으로 확인하세요": [
-    "%d ms · Play to check",
-    "%d ms · 再生して確認してください"
-  ],
-  "일치도가 낮거나 분석할 수 없습니다": [
-    "The match is too weak or can't be analyzed",
-    "一致度が低いか、解析できません"
-  ],
-  "영상 화면": [
-    "Video display",
-    "動画の画面"
   ],
   "맞춤": [
     "Fit",
@@ -8010,10 +7690,6 @@
   "2배": [
     "2x",
     "2倍"
-  ],
-  "먼저 동영상으로 재생하세요": [
-    "Play it as video first",
-    "先に動画として再生してください"
   ],
   "작은 화면을 사용할 수 없습니다": [
     "Picture-in-picture is unavailable",
@@ -8066,14 +7742,6 @@
   "이 영상에 저장했습니다": [
     "Saved for this video",
     "この動画に保存しました"
-  ],
-  "내장 오디오": [
-    "Embedded audio",
-    "内蔵音声"
-  ],
-  "오디오 %d": [
-    "Audio %d",
-    "音声%d"
   ],
   "선택한 트랙 추출": [
     "Extract selected track",
@@ -8135,10 +7803,6 @@
     "Sends only titles, artists and lengths",
     "タイトル・アーティスト・長さのみ送ります"
   ],
-  "Mac 목록 받기": [
-    "Get list from Mac",
-    "Macのリストを受け取る"
-  ],
   "보관함에 있는 같은 곡을 찾아 목록을 만듭니다": [
     "Builds a playlist from matching songs in your library",
     "ライブラリの同じ曲を探してリストを作ります"
@@ -8167,18 +7831,6 @@
     "Received playlists are kept",
     "受け取ったリストは残ります"
   ],
-  "Mac에서 보낼 목록을 정하지 않았습니다. --exchange 옵션으로 다시 켜세요": [
-    "No playlist is set to send on the Mac. Restart it with --exchange",
-    "Macで送るリストが指定されていません。--exchangeオプションで起動し直してください"
-  ],
-  "Mac에서 분석 결과를 공유하지 않았습니다. --studio 옵션으로 다시 켜세요": [
-    "The Mac isn't sharing analysis results. Restart it with --studio",
-    "Macが解析結果を共有していません。--studioオプションで起動し直してください"
-  ],
-  "Mac과 연결되지 않습니다. Mac에서 연결을 다시 켜고 QR 코드를 새로 찍으세요": [
-    "Can't connect to the Mac. Turn the connection on again on the Mac and scan the new QR code",
-    "Macに接続できません。Macで接続をオンにし直して、新しいQRコードを読み取ってください"
-  ],
   "10초 뒤로": [
     "Back 10 seconds",
     "10秒戻る"
@@ -8195,10 +7847,6 @@
     "The Mac isn't responding. Check that it was started with --remote",
     "Macが応答しません。--remoteオプションで起動したか確認してください"
   ],
-  "Mac 앱의 Android 메뉴에서 CoolPlayer-Control 파일을 한 번 열어 두어야 합니다.": [
-    "Open the CoolPlayer-Control file once from the Android menu in the Mac app.",
-    "MacアプリのAndroidメニューからCoolPlayer-Controlファイルを一度開いておく必要があります。"
-  ],
   "제목 · 가수 · 길이 · 재생 위치 보내기": [
     "Send title · artist · length · position",
     "タイトル · アーティスト · 長さ · 再生位置を送る"
@@ -8210,14 +7858,6 @@
   "Mac으로 보냈습니다": [
     "Sent to Mac",
     "Macに送りました"
-  ],
-  "Mac이 받지 못했습니다. --receive 옵션으로 켰는지 확인하세요": [
-    "The Mac didn't receive it. Check that it was started with --receive",
-    "Macで受け取れませんでした。--receiveオプションで起動したか確認してください"
-  ],
-  "목록 크기를 확인하세요": [
-    "Check the playlist size",
-    "リストのサイズを確認してください"
   ],
   "스트리밍 연결 실패": [
     "Streaming connection failed",
@@ -8335,10 +7975,6 @@
     "Invite with QR",
     "QRで招待"
   ],
-  "파일로 투표 받기": [
-    "Collect votes by file",
-    "ファイルで投票を集める"
-  ],
   "다른 앱의 재생목록 옮겨 오기": [
     "Import playlists from other apps",
     "他のアプリのプレイリストを移行"
@@ -8426,10 +8062,6 @@
   "500곡이 넘지 않는 재생목록을 골라 주세요": [
     "Choose a playlist with 500 songs or fewer",
     "500曲以内のプレイリストを選んでください"
-  ],
-  "같은 Wi-Fi에 있는 사람에게 보여 줄 것": [
-    "What people on your Wi-Fi can see",
-    "同じWi-Fiの人に表示する内容"
   ],
   "곡 제목과 가수": [
     "Song title and artist",
@@ -8722,14 +8354,6 @@
   "앨범아트 찾기": [
     "Find album art",
     "ジャケットを検索"
-  ],
-  "표지가 없는 곡만 찾습니다. 온라인 검색 시 곡명, 가수, 앨범명을 iTunes에 보냅니다.": [
-    "Searches only songs without art. Online search sends the title, artist and album to iTunes.",
-    "ジャケットのない曲だけを検索します。オンライン検索では曲名・アーティスト・アルバム名をiTunesに送ります。"
-  ],
-  "비어 있는 항목만 채웁니다. 검색할 때 곡명, 가수, 앨범명과 녹음 ID를 iTunes와 가사 서비스에 보냅니다. 동영상 표지를 찾지 못하면 영상 속 장면을 사용합니다.": [
-    "Fills only missing items. Searching sends the title, artist, album and recording ID to iTunes and lyrics services. If no video cover is found, a frame from the video is used.",
-    "空の項目だけを入力します。検索時に曲名・アーティスト・アルバム名・録音IDをiTunesと歌詞サービスに送ります。動画のカバーが見つからない場合は動画の場面を使います。"
   ],
   "표지 %d개 저장": [
     "Saved %d covers",
@@ -9575,10 +9199,6 @@
     "File",
     "ファイル"
   ],
-  "자동으로 찾기": [
-    "Find automatically",
-    "自動で検索"
-  ],
   "검색할 곡 정보": [
     "Song details for search",
     "検索する曲情報"
@@ -9603,10 +9223,6 @@
     "Mark as instrumental",
     "演奏曲に指定"
   ],
-  "잘못된 가사 다시 찾기": [
-    "Wrong lyrics? Search again",
-    "間違った歌詞を再検索"
-  ],
   "제외한 가사 다시 표시": [
     "Show rejected lyrics again",
     "除外した歌詞を再表示"
@@ -9614,10 +9230,6 @@
   "가사 연습": [
     "Lyrics practice",
     "歌詞の練習"
-  ],
-  "보관함 전체 가사 관리": [
-    "Manage lyrics for all songs",
-    "ライブラリ全体の歌詞を管理"
   ],
   "기존 보관함": [
     "Existing library",
@@ -9642,10 +9254,6 @@
   "가사 설정을 저장했습니다": [
     "Lyrics settings saved",
     "歌詞設定を保存しました"
-  ],
-  "검색 설정": [
-    "Search settings",
-    "検索設定"
   ],
   "저장된 가사": [
     "Saved lyrics",
@@ -9750,22 +9358,6 @@
   "나중에 다시 검색해 주세요": [
     "Search again later",
     "後でもう一度検索してください"
-  ],
-  "\nLRCLIB 검색 가능": [
-    "\nLRCLIB available",
-    "\nLRCLIB検索可能"
-  ],
-  "\n벅스 검색 가능": [
-    "\nBugs available",
-    "\nBugs検索可能"
-  ],
-  "LRCLIB 검색 가능": [
-    "LRCLIB available",
-    "LRCLIB検索可能"
-  ],
-  "벅스 검색 가능": [
-    "Bugs available",
-    "Bugs検索可能"
   ],
   "저장공간을 확인하고 이어서 실행을 누르세요": [
     "Check storage, then tap Resume",
@@ -10131,10 +9723,6 @@
     "Play a song first",
     "先に曲を再生してください"
   ],
-  "포함할 정보": [
-    "What to include",
-    "含める情報"
-  ],
   "곡 정보와 재생 위치": [
     "Song info and position",
     "曲情報と再生位置"
@@ -10178,10 +9766,6 @@
   "원본 구간  %1$s – %2$s": [
     "Part of original  %1$s – %2$s",
     "元の区間  %1$s – %2$s"
-  ],
-  "파일 권한 또는 형식을 확인하세요.": [
-    "Check the file permission or format.",
-    "ファイルの権限または形式を確認してください。"
   ],
   "파일 읽기 권한이 없습니다. 파일이나 폴더를 다시 선택하세요.": [
     "No permission to read the file. Choose the file or folder again.",
@@ -10515,10 +10099,6 @@
     "If the words match lyrics the app saved automatically, only timing is added. You can compare the rest and then replace them.",
     "アプリが自動保存した歌詞と内容が同じ場合は時間だけを追加します。それ以外は比較してから差し替えられます。"
   ],
-  "자동 검색을 켜면 새로 추가한 곡 중 가사가 없는 곡만 자동으로 찾습니다.\n\n곡명, 가수, 앨범명과 녹음 ID를 LRCLIB, 벅스, MusicBrainz에 보냅니다. 음원 파일은 보내지 않습니다.": [
-    "With automatic search on, lyrics are found only for newly added songs that have none.\n\nSong titles, artists, album names and recording IDs are sent to LRCLIB, Bugs and MusicBrainz. Audio files are not sent.",
-    "自動検索をオンにすると、新しく追加した曲のうち歌詞がない曲だけを自動で探します。\n\n曲名、アーティスト、アルバム名、録音IDをLRCLIB、Bugs、MusicBrainzに送信します。音源ファイルは送信しません。"
-  ],
   "잠근 곡과 연주곡은 건너뜁니다. 검색에 필요한 곡명, 가수, 앨범명과 녹음 ID를 온라인 서비스에 보냅니다.": [
     "Locked and instrumental songs are skipped. Song titles, artists, album names and recording IDs are sent to online services.",
     "ロックした曲と演奏曲はスキップします。検索に必要な曲名、アーティスト、アルバム名、録音IDをオンラインサービスに送信します。"
@@ -10535,14 +10115,6 @@
     "Show this song’s lyrics full screen.",
     "再生中の曲の歌詞を全画面で表示します。"
   ],
-  "현재 곡 가사 검색": [
-    "Search lyrics for this song",
-    "この曲の歌詞を検索"
-  ],
-  "곡명이나 가수로 검색합니다.": [
-    "Search by title or artist.",
-    "曲名やアーティストで検索します。"
-  ],
   "가사가 나오기 시작하는 시간을 앞당기거나 늦춥니다.": [
     "Make lyrics appear earlier or later.",
     "歌詞の表示タイミングを早めたり遅らせたりします。"
@@ -10550,10 +10122,6 @@
   "상세 검색": [
     "Advanced search",
     "詳細検索"
-  ],
-  "가수, 파일 형식, 별점으로 곡을 찾습니다.": [
-    "Find songs by artist, file type or rating.",
-    "アーティスト、ファイル形式、評価で曲を探します。"
   ],
   "멜로디를 흥얼거리면 보관함에서 비슷한 곡을 찾습니다.": [
     "Hum a melody to find similar songs in your library.",
@@ -10667,10 +10235,6 @@
     "Save and restore your library and settings.",
     "ライブラリと設定を保存・復元します。"
   ],
-  "앨범아트 모양과 배경색을 바꿉니다.": [
-    "Change album art shape and background color.",
-    "アルバムアートの形と背景色を変えます。"
-  ],
   "정한 시간에 좋아하는 음악으로 깨웁니다.": [
     "Wake up to your favorite music at a set time.",
     "決めた時間に好きな音楽で起こします。"
@@ -10766,14 +10330,6 @@
   "보관함 변경 되돌리기": [
     "Undo library change",
     "ライブラリの変更を元に戻す"
-  ],
-  "앱을 열 때와 백그라운드에서 매시간 확인합니다. 배터리 상태에 따라 늦어질 수 있습니다. 사라진 파일은 기록을 보존합니다.": [
-    "Checked when the app opens and hourly in the background. Battery conditions may delay it. History is kept for missing files.",
-    "アプリを開いたときと、バックグラウンドで1時間ごとに確認します。電池の状態により遅れることがあります。見つからないファイルの記録は残ります。"
-  ],
-  "해제해도 보관함과 원본 파일은 유지됩니다.": [
-    "Turning sync off keeps your library and original files.",
-    "解除してもライブラリと元のファイルは残ります。"
   ],
   "폴더를 먼저 등록하세요.": [
     "Add a folder first.",
@@ -11099,81 +10655,9 @@
     "Backup failed",
     "バックアップできませんでした"
   ],
-  "전화 벨소리": [
-    "Ringtone",
-    "着信音"
-  ],
-  "알림음": [
-    "Notification sound",
-    "通知音"
-  ],
-  "알람음": [
-    "Alarm sound",
-    "アラーム音"
-  ],
-  "Android 10 이상에서 사용할 수 있습니다": [
-    "Available on Android 10 or later",
-    "Android 10以降で使えます"
-  ],
-  "너무 짧은 곡입니다": [
-    "This song is too short",
-    "曲が短すぎます"
-  ],
-  "벨소리로 설정": [
-    "Set as ringtone",
-    "着信音に設定"
-  ],
-  "쓸 곳": [
-    "Use as",
-    "用途"
-  ],
-  "길이": [
-    "Length",
-    "長さ"
-  ],
-  "이 부분 들어 보기": [
-    "Preview this part",
-    "この部分を試聴"
-  ],
-  "소리 파일은 휴대폰의 벨소리 폴더에 저장되며 설정 앱에서도 고를 수 있습니다.": [
-    "The sound is saved in your phone’s ringtone folders and can also be chosen in Settings.",
-    "音声ファイルはスマートフォンの着信音フォルダに保存され、設定アプリでも選べます。"
-  ],
-  "시작 위치를 앞으로 옮겨 주세요": [
-    "Move the start point earlier",
-    "開始位置を前にずらしてください"
-  ],
-  "소리를 자르는 중입니다": [
-    "Trimming audio",
-    "音声を切り出しています"
-  ],
-  "벨소리를 만들지 못했습니다. 다른 곡으로 해 보세요.": [
-    "Could not create the ringtone. Try another song.",
-    "着信音を作成できませんでした。別の曲でお試しください。"
-  ],
   "파일을 저장했습니다": [
     "File saved",
     "ファイルを保存しました"
-  ],
-  "바로 바꾸려면 다음 화면에서 ‘시스템 설정 변경’을 허용하고 돌아오세요. 허용하지 않아도 휴대폰의 소리 설정에서 직접 고를 수 있습니다.": [
-    "To apply it now, allow “Modify system settings” on the next screen and come back. You can also choose it in your phone’s sound settings.",
-    "すぐに変更するには、次の画面で「システム設定の変更」を許可して戻ってください。許可しなくても、スマートフォンのサウンド設定で選べます。"
-  ],
-  "허용하러 가기": [
-    "Allow",
-    "許可する"
-  ],
-  "휴대폰의 소리 설정에서 골라 주세요": [
-    "Choose it in your phone’s sound settings",
-    "スマートフォンのサウンド設定で選んでください"
-  ],
-  "바꿨습니다": [
-    "Changed",
-    "変更しました"
-  ],
-  "Mac과 휴대폰을 같은 Wi-Fi에 연결하세요. Mac에서 연결을 켜면 나오는 QR 코드를 찍으면 바로 이어집니다.": [
-    "Connect your Mac and phone to the same Wi-Fi. Scan the QR code shown when you turn on the connection on your Mac.",
-    "Macとスマートフォンを同じWi-Fiに接続してください。Macで接続をオンにすると表示されるQRコードを読み取ると、すぐにつながります。"
   ],
   "QR 코드 찍기": [
     "Scan QR code",
@@ -11187,21 +10671,9 @@
     "Open pairing file",
     "接続ファイルを開く"
   ],
-  "Mac에서 만든 CoolPlayer-Pair 파일을 고릅니다": [
-    "Choose the CoolPlayer-Pair file made on your Mac",
-    "Macで作成したCoolPlayer-Pairファイルを選びます"
-  ],
   "Mac에서 만든 연결 파일이 아닙니다": [
     "This is not a pairing file made on a Mac",
     "Macで作成した接続ファイルではありません"
-  ],
-  "Mac에서 켜는 방법": [
-    "How to turn it on from your Mac",
-    "Macで接続をオンにする方法"
-  ],
-  "Mac의 Cool Player 폴더 안 scripts에 있는 coolplayer-bridge.py를 실행하면 QR 코드가 나옵니다. 한 시간 뒤 저절로 꺼집니다.": [
-    "Run coolplayer-bridge.py in the scripts folder of Cool Player on your Mac to show a QR code. It turns off after one hour.",
-    "MacのCool Playerフォルダ内のscriptsにあるcoolplayer-bridge.pyを実行するとQRコードが表示されます。1時間後に自動でオフになります。"
   ],
   "Cool Player Mac 연결 코드가 아닙니다": [
     "This is not a Cool Player Mac code",
@@ -11247,14 +10719,6 @@
     "Some files could not be deleted. The playlist is kept.",
     "一部のファイルを削除できませんでした。プレイリストは残します。"
   ],
-  "파일 내용이 같습니다.": [
-    "The file contents are identical.",
-    "ファイルの内容が同じです。"
-  ],
-  "곡 정보가 비슷합니다. 녹음이나 음질이 다를 수 있습니다.": [
-    "Song details are similar. The recording or quality may differ.",
-    "曲情報が似ています。録音や音質が異なる場合があります。"
-  ],
   "%s 유지": [
     "Keep %s",
     "%sを残す"
@@ -11270,26 +10734,6 @@
   "정리했습니다. 설정에서 마지막 변경을 취소할 수 있습니다.": [
     "Done. You can undo the last change in Settings.",
     "整理しました。設定で直前の変更を元に戻せます。"
-  ],
-  "곡 정보를 비교하고 있습니다.": [
-    "Comparing song details.",
-    "曲情報を比較しています。"
-  ],
-  "일치하는 중복 후보가 없습니다.": [
-    "No duplicates found.",
-    "重複の候補はありません。"
-  ],
-  "동일한 파일을 선택해 정리하세요.": [
-    "Select identical files to clean up.",
-    "同じファイルを選んで整理してください。"
-  ],
-  "정보가 비슷한 곡을 직접 확인하세요.": [
-    "Check songs with similar details yourself.",
-    "情報が似ている曲はご自身で確認してください。"
-  ],
-  "중복 파일 정리": [
-    "Clean up duplicate files",
-    "重複ファイルを整理"
   ],
   "앨범 제거": [
     "Remove album",
@@ -11390,10 +10834,6 @@
   "분석 완료 %1$s곡 · 실패 %2$s곡": [
     "Analyzed: %1$s · Failed: %2$s",
     "分析完了%1$s曲 · 失敗%2$s曲"
-  ],
-  "로컬 음악에 연결": [
-    "Match with local music",
-    "端末の音楽と照合"
   ],
   "CSV · PLS · XSPF 가져오기": [
     "Import CSV · PLS · XSPF",
@@ -11519,21 +10959,9 @@
     "Tap a song to play from there. Use the button to the right of the current song to pause or resume. Play all starts from the first song in the current list. Tap the song playing at the bottom to open the player.",
     "曲名をタップすると、その曲から再生します。再生中の曲の右のボタンで一時停止や再開ができます。「すべて再生」を押すと、現在のリストの最初の曲から再生します。下の再生中の曲を押すとプレーヤーが開きます。"
   ],
-  "곡이나 앨범 화면에서 ＋를 누르세요. 파일 한두 개만 추가하려면 음원 파일 선택을 누르세요. 폴더 선택을 누르면 하위 폴더까지 가져옵니다. 원본을 옮기거나 지우면 재생할 수 없습니다.": [
-    "Tap ＋ on the Songs or Albums screen. To add just a file or two, tap “Choose audio files”. “Add folder and subfolders” includes everything inside. Songs cannot play if the originals are moved or deleted.",
-    "曲やアルバムの画面で＋を押してください。ファイルを1〜2個だけ追加するには「音源ファイルを選択」を押します。「フォルダとサブフォルダを追加」では下位フォルダも読み込みます。元のファイルを移動したり削除したりすると再生できません。"
-  ],
-  "여러 폴더의 음악을 한꺼번에 찾으려면 ＋ → 기기 전체 검색 → 음악만 찾기를 누르세요. 음악과 동영상 찾기를 선택하면 직접 촬영한 영상도 나올 수 있습니다. 앱에 읽기 권한을 준 파일만 검색합니다. 결과를 확인한 뒤 보관함에 추가하세요.": [
-    "To find music in many folders at once, tap ＋ → Scan device → Find music only. “Find music and videos” may also include videos you recorded. Only files the app is allowed to read are searched. Check the results, then add them to your library.",
-    "複数のフォルダの音楽をまとめて探すには、＋ → 端末を検索 → 音楽のみ探す を押してください。「音楽と動画を探す」を選ぶと、自分で撮影した動画も表示されることがあります。アプリに読み取りを許可したファイルだけを検索します。結果を確認してからライブラリに追加してください。"
-  ],
   "음악 찾기": [
     "Finding music",
     "音楽を探す"
-  ],
-  "곡 화면의 검색창에서 곡명·가수·앨범으로 찾을 수 있습니다. 검색창 옆에 표시된 정렬 순서를 누르면 변경할 수 있습니다. 위쪽의 가수, 폴더, 장르를 누르면 묶어서 볼 수 있습니다. 앨범에서는 앨범명이나 가수 이름으로 찾을 수 있고, 즐겨찾기에서는 하트를 누른 곡만 볼 수 있습니다.": [
-    "Search by title, artist or album in the search box on the Songs screen. Tap the sort order next to it to change it. Tap Artist, Folder or Genre at the top to group songs. In Albums you can search by album or artist name, and Favorites shows only songs you gave a heart.",
-    "曲の画面の検索欄で、曲名・アーティスト・アルバムから探せます。検索欄の横の並び順を押すと変更できます。上のアーティスト、フォルダー、ジャンルを押すとまとめて表示します。アルバムではアルバム名やアーティスト名で探せ、お気に入りではハートを付けた曲だけを表示します。"
   ],
   "곡 오른쪽 … 메뉴에서 즐겨찾기, 다음에 재생, 재생목록에 추가 등을 선택합니다. 삭제할 때는 원본 파일도 지우는지 확인하세요.": [
     "In the … menu to the right of a song, choose Favorites, Play next, Add to playlist and more. When deleting, check whether the original file is deleted too.",
@@ -11619,17 +11047,9 @@
     "Finding one song at a time",
     "1曲ずつ探す"
   ],
-  "앨범아트를 누른 뒤 가사 가져오기를 선택하세요. 음악 파일 안이나 같은 폴더에 가사가 있으면 그 가사를 먼저 씁니다. 온라인 검색에는 곡명과 가수 등 곡 정보를 사용합니다. 저장한 가사는 다음에 재생할 때도 볼 수 있습니다.": [
-    "Tap the album art, then choose “Find lyrics”. Lyrics inside the music file or in the same folder are used first. Online search uses song details such as title and artist. Saved lyrics are available the next time you play the song.",
-    "アルバムアートを押してから「歌詞を取得」を選んでください。音楽ファイル内や同じフォルダに歌詞があれば、それを優先して使います。オンライン検索には曲名やアーティストなどの曲情報を使います。保存した歌詞は次の再生でも表示されます。"
-  ],
   "검색 결과가 없을 때": [
     "When nothing is found",
     "検索結果がないとき"
-  ],
-  "플레이어의 … → 가사 직접 검색에서 곡명만 또는 가수만 선택해 보세요. 번역한 제목으로 찾기 어려우면 원제를 입력하세요. 가사 관리에서 검색용 이름을 따로 지정해도 보관함에 표시되는 이름은 바뀌지 않습니다.": [
-    "In the player, open … → Search lyrics yourself and try Title only or Artist only. If a translated title finds nothing, enter the original title. Setting a separate search name in Manage lyrics does not change the name shown in your library.",
-    "プレーヤーの… → 歌詞を手動で検索 で、「曲名のみ」や「アーティストのみ」を試してください。翻訳した曲名で見つからない場合は原題を入力してください。「歌詞の管理」で検索用の名前を指定しても、ライブラリに表示される名前は変わりません。"
   ],
   "여러 곡 한꺼번에 찾기": [
     "Finding many songs at once",
@@ -11646,10 +11066,6 @@
   "싱크 없음은 가사에 시간이 없는 경우입니다. 싱크 오류는 시간 정보에 문제가 있는 경우입니다. 싱크 가사 찾기는 자동으로 저장한 가사와 본문이 일치할 때만 시간을 붙입니다.": [
     "Unsynced means the lyrics have no times. Timing errors means something is wrong with the times. “Find synced lyrics” adds times to automatically saved lyrics only when the text matches.",
     "「同期なし」は歌詞に時間がない状態です。「同期エラー」は時間情報に問題がある状態です。「同期歌詞を検索」は、自動保存した歌詞と本文が一致する場合にのみ時間を付けます。"
-  ],
-  "기본 검색은 가사가 있는 곡을 건너뜁니다. 직접 비교하려면 검색 버튼 옆 … → 기존 가사 포함해 다시 검색을 누르세요. 잠근 곡은 검색하지 않습니다.": [
-    "A basic search skips songs that have lyrics. To compare them, tap … next to the search button → “Search again, including saved lyrics”. Locked songs are not searched.",
-    "通常の検索は歌詞がある曲を飛ばします。自分で比較するには、検索ボタン横の… → 保存済みの歌詞を含めて再検索 を押してください。ロックした曲は検索しません。"
   ],
   "한 곳에서 요청을 제한하면 그곳만 잠시 쉬고 다른 곳에서 계속 찾습니다. 제한된 곡은 최소 15분 후, 제한 시간이 지난 뒤 한 번만 다시 찾습니다. 다시 제한되면 직접 재시도할 때까지 기다립니다. 진행 상황은 앱에서만 표시합니다. 검색 현황에서 실패한 이유를 확인하고 다시 검색하거나 멈춘 작업을 이어서 진행할 수 있습니다. 최근 작업을 되돌리거나 곡별로 이전 가사를 복원할 수도 있습니다.": [
     "If one source limits requests, only that source pauses while the others keep searching. A limited song is retried once, at least 15 minutes later and after the limit has ended. If limited again, it waits until you retry. Progress is shown only in the app. In Search status you can see why searches failed, search again or resume a stopped job. You can also undo the latest job or restore earlier lyrics per song.",
@@ -11682,10 +11098,6 @@
   "자동 검색": [
     "Automatic search",
     "自動検索"
-  ],
-  "설정 → 가사 → 가사 검색 설정에서 새 곡을 자동으로 검색할지, Wi-Fi에서만 검색할지 정하세요.": [
-    "In Settings → Lyrics → Lyrics search settings, choose whether to search new songs automatically and whether to search only on Wi-Fi.",
-    "設定 → 歌詞 → 歌詞検索の設定 で、新しい曲を自動検索するか、Wi-Fiのときだけ検索するかを決めてください。"
   ],
   "재생목록 화면에서 새 재생목록을 만들거나 기존 목록을 여세요. ＋ 곡 추가에서 보관함의 여러 곡을 선택하거나 파일·폴더를 가져올 수 있습니다. 곡의 더보기 → 재생목록에 추가에서도 기존 목록을 선택하거나 새로 만듭니다. 재생 대기열은 현재 들을 순서이며 저장된 재생목록과 구분됩니다.": [
     "Create a new playlist or open one on the Playlists screen. With “＋ Add songs”, pick several songs from your library or import files and folders. From a song’s More → Add to playlist, you can also choose a list or make a new one. The queue is what plays now, separate from saved playlists.",
@@ -11723,18 +11135,6 @@
     "Finding settings",
     "設定を探す"
   ],
-  "설정 맨 위에서 EQ, 백업, 언어처럼 찾고 싶은 단어를 입력하세요. 가사 관리와 이퀄라이저는 바로가기에서 열 수 있습니다.": [
-    "At the top of Settings, type what you are looking for, such as EQ, backup or language. Manage lyrics and Equalizer can be opened from Shortcuts.",
-    "設定の一番上に、EQ、バックアップ、言語など探したい言葉を入力してください。歌詞の管理とイコライザーはショートカットから開けます。"
-  ],
-  "글자 크기와 자동 스크롤을 바꿀 수 있습니다. 여러 곡의 가사를 찾거나 바꾸려면 가사 관리를 여세요.": [
-    "You can change text size and auto-scroll. To find or change lyrics for many songs, open Manage lyrics.",
-    "文字サイズと自動スクロールを変更できます。複数の曲の歌詞を探したり変更したりするには、「歌詞の管理」を開いてください。"
-  ],
-  "언어와 화면 모드를 바꾸거나 홈 화면에 위젯을 추가할 수 있습니다.": [
-    "Change the language and appearance, or add a widget to your home screen.",
-    "言語と外観の変更や、ホーム画面へのウィジェット追加ができます。"
-  ],
   "재생 속도, 취침 타이머, 음악 알람을 설정할 수 있습니다. 취침 타이머는 정한 시간이 지나거나 듣던 곡이 끝나면 재생을 멈춥니다. 이퀄라이저에서 간단을 고르면 저음 강조, 보컬 강조 같은 음색을 고를 수 있고, 고급을 고르면 주파수별로 조절할 수 있습니다. 끔을 고르면 원래 소리로 들립니다.": [
     "Set playback speed, the sleep timer and music alarms. The sleep timer stops playback after a set time or when the current song ends. In the equalizer, Simple offers sounds such as Bass boost and Vocal boost, Advanced adjusts each frequency, and Off plays the original sound.",
     "再生速度、スリープタイマー、音楽アラームを設定できます。スリープタイマーは、指定した時間が過ぎるか、再生中の曲が終わると停止します。イコライザーで「かんたん」を選ぶと低音強調やボーカル強調などの音色を、「詳細」では周波数ごとの調整ができます。「オフ」では元の音で再生します。"
@@ -11770,10 +11170,6 @@
   "2. 직접 가사 가져오기": [
     "2. Get lyrics yourself",
     "2. 自分で歌詞を取得する"
-  ],
-  "같은 재생목록에서 Morning Blue를 선택하세요. 가사 버튼 → 가사 가져오기를 누르면 준비된 동기화 가사를 불러와 저장합니다. 다시 재생해도 저장한 가사를 볼 수 있습니다.": [
-    "Choose Morning Blue in the same playlist. Tap the lyrics button → Find lyrics to load and save the prepared synced lyrics. They stay available when you play it again.",
-    "同じプレイリストで Morning Blue を選んでください。歌詞ボタン → 歌詞を取得 を押すと、用意された同期歌詞を読み込んで保存します。もう一度再生しても保存した歌詞を表示できます。"
   ],
   "3. 내 곡에서도 사용하기": [
     "3. Use it with your own songs",
@@ -11819,10 +11215,6 @@
     "Video playback",
     "動画の再生"
   ],
-  "＋ → 동영상 파일 선택을 누르세요. 음악으로 듣다가 재생 화면 위쪽의 동영상 버튼을 누르면 영상을 볼 수 있습니다. 화면을 닫으면 음악만 재생합니다. 차량 연결이 감지되면 음악 모드로 전환합니다.": [
-    "Tap ＋ → Choose video files. While listening, tap the Video button at the top of the player to watch. Closing the screen plays audio only. It switches to music mode when a car connection is detected.",
-    "＋ → 動画ファイルを選択 を押してください。音楽として聴いている途中で、再生画面上部の動画ボタンを押すと映像を見られます。画面を閉じると音声だけを再生します。車との接続を検知すると音楽モードに切り替わります。"
-  ],
   "긴 음원 나누기": [
     "Splitting long recordings",
     "長い音源を分ける"
@@ -11859,10 +11251,6 @@
     "Register a music folder in Settings → Library → Automatic folder sync, and newly added music appears automatically. It is checked when the app opens and about every hour. Missing songs are not removed on their own, and they reconnect when the same file is found.",
     "設定 → ライブラリ → フォルダの自動同期 で音楽フォルダを登録すると、新しく入れた音楽が自動で追加されます。アプリを開いたときと約1時間ごとに確認します。見つからない曲を勝手に削除せず、同じファイルが見つかると再接続します。"
   ],
-  "파일 내용이나 곡 정보로 같은 곡을 찾아 비교합니다. 보관함에서만 합치면 원본 파일은 그대로 남습니다.": [
-    "Finds duplicate songs by file content or song info so you can compare them. Merging only in the library leaves the original files as they are.",
-    "ファイルの内容や曲情報から同じ曲を探して比較します。ライブラリ内だけで統合すると、元のファイルはそのまま残ります。"
-  ],
   "재생목록, 가사, 표지, 설정, 청취 기록을 파일 하나로 저장합니다. 음악과 영상 파일은 들어가지 않으므로 따로 복사하세요. 암호화하지 않으므로 안전한 곳에 보관하세요. 복원하면 지금 보관함이 백업 내용으로 바뀝니다.": [
     "Saves playlists, lyrics, covers, settings and listening history in one file. Music and video files are not included, so copy them separately. It is not encrypted, so keep it somewhere safe. Restoring replaces your current library with the backup.",
     "プレイリスト、歌詞、ジャケット、設定、再生履歴を1つのファイルに保存します。音楽と動画のファイルは含まれないので、別にコピーしてください。暗号化されないため、安全な場所に保管してください。復元すると、現在のライブラリはバックアップの内容に置き換わります。"
@@ -11874,10 +11262,6 @@
   "고른 음악을 암호화해 따로 보관합니다. 지문이나 얼굴로 열 수 있고, 지문이 바뀔 때를 대비해 복구 비밀번호를 꼭 정해 두세요. 비밀번호를 잊으면 되찾을 방법이 없습니다.": [
     "Keeps chosen music encrypted and separate. Open it with your fingerprint or face, and be sure to set a recovery password in case your fingerprints change. If you forget the password, there is no way to recover it.",
     "選んだ音楽を暗号化して別に保管します。指紋や顔で開けます。指紋が変わる場合に備えて、復元用パスワードを必ず設定してください。パスワードを忘れると取り戻す方法はありません。"
-  ],
-  "Mac에서 연결을 켜면 나오는 QR 코드를 찍으세요. Mac의 음악을 듣고 재생목록을 주고받을 수 있습니다.": [
-    "Scan the QR code shown when you turn on the connection on your Mac. You can play music from your Mac and exchange playlists.",
-    "Macで接続をオンにすると表示されるQRコードを読み取ってください。Macの音楽を聴いたり、プレイリストをやり取りしたりできます。"
   ],
   "이어 듣기": [
     "Resume listening",
@@ -11918,5 +11302,733 @@
   "%1$d/%2$d곡 일치 · %3$s": [
     "%1$d of %2$d songs matched · %3$s",
     "%2$d曲中%1$d曲が一致 · %3$s"
+  ],
+  "다른 언어 제목으로 찾음 · 가수 및 길이 일치": [
+    "Found under another language’s title · Artist and length match",
+    "別の言語の曲名で発見・アーティストと長さが一致"
+  ],
+  "온라인 검색": [
+    "Online search",
+    "オンライン検索"
+  ],
+  "평평하게": [
+    "Flat",
+    "フラット"
+  ],
+  "블루": [
+    "Blue",
+    "ブルー"
+  ],
+  "핑크": [
+    "Pink",
+    "ピンク"
+  ],
+  "지금 부르는 가사는 이렇게 보입니다": [
+    "The line being sung looks like this",
+    "今歌われている歌詞はこう見えます"
+  ],
+  "다음 가사는 조금 흐리게 보입니다": [
+    "The next lines look a little lighter",
+    "次の歌詞は少し薄く見えます"
+  ],
+  "가사를 누르면 그곳부터 들립니다": [
+    "Tap a line to play from there",
+    "歌詞をタップするとそこから再生します"
+  ],
+  "글자 크기": [
+    "Text size",
+    "文字サイズ"
+  ],
+  "작게": [
+    "Small",
+    "小"
+  ],
+  "직접 고른 색": [
+    "Custom color",
+    "選んだ色"
+  ],
+  "다른 색 고르기": [
+    "Choose another color",
+    "別の色を選ぶ"
+  ],
+  "재생 화면": [
+    "Player screen",
+    "再生画面"
+  ],
+  "처음 상태로": [
+    "Reset",
+    "初期状態に戻す"
+  ],
+  "곡 제목": [
+    "Song title",
+    "曲名"
+  ],
+  "Mac 재생목록 받기": [
+    "Get playlists from the Mac",
+    "Macのプレイリストを受け取る"
+  ],
+  "Mac에 보낼 수 있는 재생목록이 없습니다": [
+    "There are no playlists to send to the Mac",
+    "Macに送れるプレイリストがありません"
+  ],
+  "Mac의 도구 모음에서 이 곡을 먼저 분석해 주세요": [
+    "Analyze this song in Tools on the Mac first",
+    "先にMacのツールでこの曲を分析してください"
+  ],
+  "Mac과 연결되지 않습니다. 같은 Wi-Fi인지, Mac에서 휴대폰 연결이 켜져 있는지 확인하세요. 그래도 안 되면 QR 코드를 다시 찍으세요": [
+    "Can’t reach the Mac. Check that both are on the same Wi-Fi and that Phone connection is on in the Mac app. If it still fails, scan the QR code again",
+    "Macに接続できません。同じWi-Fiか、Macでスマートフォン接続がオンか確認してください。それでもつながらない場合は、QRコードをもう一度読み取ってください"
+  ],
+  "Mac이 받지 못했습니다. Mac에서 휴대폰 연결이 켜져 있는지 확인하세요": [
+    "The Mac didn’t receive it. Check that Phone connection is on in the Mac app",
+    "Macが受け取れませんでした。Macでスマートフォン接続がオンか確認してください"
+  ],
+  "이미 나눈 곡 %d개": [
+    "%d songs already split",
+    "分割済みの曲 %d曲"
+  ],
+  "이름과 시간 고치기": [
+    "Edit names and times",
+    "名前と時間を直す"
+  ],
+  "각각 파일로 저장": [
+    "Save each as a file",
+    "1曲ずつファイルに保存"
+  ],
+  "시간표를 텍스트 파일로 저장": [
+    "Save the time list as a text file",
+    "時間表をテキストファイルに保存"
+  ],
+  "나누는 방법": [
+    "How to split",
+    "分け方"
+  ],
+  "다시 나누기": [
+    "Split again",
+    "もう一度分ける"
+  ],
+  "자동으로 나누기": [
+    "Split automatically",
+    "自動で分ける"
+  ],
+  "조용한 곳을 찾아 나눌 곳을 제안합니다": [
+    "Finds quiet spots and suggests where to split",
+    "静かな箇所を探し、分ける位置を提案します"
+  ],
+  "시간표로 나누기": [
+    "Split with a time list",
+    "時間表で分ける"
+  ],
+  "곡이 시작하는 시간과 이름을 적습니다": [
+    "Write when each song starts and its name",
+    "各曲の開始時間と名前を入力します"
+  ],
+  "음반과 함께 받은 .cue 파일을 씁니다": [
+    "Uses the .cue file that came with the album",
+    "アルバムに付いている.cueファイルを使います"
+  ],
+  "한 부분만": [
+    "Just one part",
+    "一部分だけ"
+  ],
+  "하이라이트로 추가": [
+    "Add as a highlight",
+    "ハイライトに追加"
+  ],
+  "좋아하는 부분만 따로 듣습니다": [
+    "Play only the part you like",
+    "好きな部分だけ聴きます"
+  ],
+  "기기에서 찾은 음악": [
+    "Music found on this device",
+    "この端末で見つかった音楽"
+  ],
+  "이 기기에서 음악을 찾지 못했습니다.": [
+    "No music was found on this device.",
+    "この端末で音楽が見つかりませんでした。"
+  ],
+  "새로 추가할 음악이 없습니다.": [
+    "There is no new music to add.",
+    "新しく追加する音楽はありません。"
+  ],
+  "새 음악 %d개": [
+    "%d new songs",
+    "新しい音楽 %d件"
+  ],
+  "새 동영상 %d개": [
+    "%d new videos",
+    "新しい動画 %d件"
+  ],
+  "직접 촬영한 영상도 들어 있을 수 있습니다.": [
+    "This may include videos you recorded yourself.",
+    "自分で撮影した動画も含まれることがあります。"
+  ],
+  "이미 보관함에 있는 파일 %d개는 뺐습니다.": [
+    "Left out %d files that are already in your library.",
+    "すでにライブラリにあるファイル%d件は除きました。"
+  ],
+  "동영상도 찾기": [
+    "Find videos too",
+    "動画も探す"
+  ],
+  "추가할 항목을 켜 주세요": [
+    "Turn on something to add",
+    "追加する項目をオンにしてください"
+  ],
+  "파일로 주고받기": [
+    "Exchange as files",
+    "ファイルでやり取り"
+  ],
+  "무선 연결이 어려울 때 재생목록과 곡 정보를 파일로 옮깁니다. 음악 파일은 옮기지 않습니다.": [
+    "Moves playlists and song details as files when a wireless connection isn’t possible. Music files are not moved.",
+    "無線で接続しにくいときに、プレイリストと曲の情報をファイルで移します。音楽ファイルは移しません。"
+  ],
+  "보낼 재생목록을 고릅니다": [
+    "Choose the playlists to send",
+    "送るプレイリストを選びます"
+  ],
+  "받기": [
+    "Receive",
+    "受け取る"
+  ],
+  "즐겨찾기와 빠진 가사만 받기": [
+    "Get only favorites and missing lyrics",
+    "お気に入りと足りない歌詞だけ受け取る"
+  ],
+  "보낸 위치부터 이어 듣기": [
+    "Continue from where it was sent",
+    "送った位置から続きを聴く"
+  ],
+  "똑같은 파일입니다. 남길 곡을 고르면 나머지는 보관함에서만 빠집니다.": [
+    "These files are identical. Choose the song to keep; the others are only removed from your library.",
+    "同じファイルです。残す曲を選ぶと、ほかの曲はライブラリからだけ外れます。"
+  ],
+  "제목, 가수, 길이가 같습니다. 녹음이나 음질이 다를 수 있으니 들어 보고 남길 곡을 고르세요.": [
+    "Title, artist and length match. The recording or quality may differ, so listen first and choose the song to keep.",
+    "曲名、アーティスト、長さが同じです。録音や音質が違うことがあるので、聴いてから残す曲を選んでください。"
+  ],
+  "원본 파일까지 삭제": [
+    "Delete the original files too",
+    "元のファイルも削除"
+  ],
+  "같은 파일과 비슷한 곡을 함께 찾고 있습니다": [
+    "Looking for identical files and similar songs",
+    "同じファイルと似た曲を一緒に探しています"
+  ],
+  "중복된 곡이 없습니다.": [
+    "No duplicate songs.",
+    "重複した曲はありません。"
+  ],
+  "정리할 곡을 누르세요. 고르기 전에는 아무것도 지우지 않습니다.": [
+    "Tap a song to sort it out. Nothing is removed until you choose.",
+    "整理する曲をタップしてください。選ぶまで何も削除しません。"
+  ],
+  "똑같은 파일": [
+    "Identical files",
+    "まったく同じファイル"
+  ],
+  "제목, 가수, 길이가 같은 곡": [
+    "Same title, artist and length",
+    "曲名・アーティスト・長さが同じ曲"
+  ],
+  "%d개 더 보기": [
+    "Show %d more",
+    "あと%d件表示"
+  ],
+  "재생목록 가져오기": [
+    "Import playlist",
+    "プレイリストを読み込む"
+  ],
+  "등록한 폴더에 새로 생긴 곡을 앱을 열 때와 한 시간마다 보관함에 넣습니다. 폴더에서 사라진 곡의 기록은 남겨 둡니다.": [
+    "Adds new songs from your folders when you open the app and every hour. Songs that disappear from a folder keep their history.",
+    "登録したフォルダに増えた曲を、アプリを開いたときと1時間ごとにライブラリに入れます。フォルダから消えた曲の記録は残します。"
+  ],
+  "이 폴더는 더 확인하지 않습니다. 보관함의 곡은 그대로 있습니다.": [
+    "This folder won’t be checked any more. Its songs stay in your library.",
+    "このフォルダはもう確認しません。ライブラリの曲はそのまま残ります。"
+  ],
+  "폴더 추가": [
+    "Add folder",
+    "フォルダを追加"
+  ],
+  "지금 확인": [
+    "Check now",
+    "今すぐ確認"
+  ],
+  "다른 음악 앱으로 · M3U8": [
+    "For other music apps · M3U8",
+    "ほかの音楽アプリ用・M3U8"
+  ],
+  "오래된 플레이어로 · M3U": [
+    "For older players · M3U",
+    "古いプレイヤー用・M3U"
+  ],
+  "VLC로 · XSPF": [
+    "For VLC · XSPF",
+    "VLC用・XSPF"
+  ],
+  "Winamp로 · PLS": [
+    "For Winamp · PLS",
+    "Winamp用・PLS"
+  ],
+  "표로 보기 · CSV": [
+    "As a table · CSV",
+    "表として見る・CSV"
+  ],
+  "가사가 없는 새 곡만 찾습니다. 곡명, 가수, 앨범만 보내고 음원 파일은 보내지 않습니다.": [
+    "Only looks for new songs without lyrics. Sends the title, artist and album, never the audio file.",
+    "歌詞のない新しい曲だけ探します。曲名、アーティスト、アルバムだけを送り、音源ファイルは送りません。"
+  ],
+  "끄면 모바일 데이터로도 찾습니다.": [
+    "When off, mobile data is used as well.",
+    "オフにするとモバイルデータでも探します。"
+  ],
+  "지금 가사가 틀렸어요": [
+    "These lyrics are wrong",
+    "この歌詞は間違っています"
+  ],
+  "곡명, 가수를 자유롭게 입력": [
+    "Type a title, an artist or both",
+    "曲名やアーティストを自由に入力"
+  ],
+  "검색을 누르면 찾습니다": [
+    "Tap Search to start",
+    "「検索」を押すと探します"
+  ],
+  "QR 코드를 찍을 수 없을 때 CoolPlayer-Pair 파일을 고릅니다": [
+    "Choose a CoolPlayer-Pair file when you can’t scan the QR code",
+    "QRコードを読み取れないときは、CoolPlayer-Pairファイルを選びます"
+  ],
+  "곡, 가수, 앨범, 가사 검색": [
+    "Search songs, artists, albums, lyrics",
+    "曲、アーティスト、アルバム、歌詞を検索"
+  ],
+  "이 안에서 검색": [
+    "Search in here",
+    "この中を検索"
+  ],
+  "가수 %d명": [
+    "%d artists",
+    "アーティスト %d組"
+  ],
+  "장르 %d개": [
+    "%d genres",
+    "ジャンル %d件"
+  ],
+  "예: 출근길 음악": [
+    "E.g. Music for my commute",
+    "例：通勤の音楽"
+  ],
+  "파일에서 추가": [
+    "Add from files",
+    "ファイルから追加"
+  ],
+  "기기에 있는 음악을 모두 찾아 줍니다": [
+    "Finds all the music on this device",
+    "端末にある音楽をすべて探します"
+  ],
+  "하위 폴더까지 가져오고, 나중에 새로 생긴 곡도 찾습니다": [
+    "Includes subfolders and finds songs you add later",
+    "下位フォルダも読み込み、あとから増えた曲も見つけます"
+  ],
+  "파일 선택": [
+    "Choose files",
+    "ファイルを選択"
+  ],
+  "음악이나 동영상을 하나씩 고릅니다": [
+    "Pick music or videos one by one",
+    "音楽や動画を1つずつ選びます"
+  ],
+  "폴더에서 동영상도 가져오기": [
+    "Include videos from folders",
+    "フォルダの動画も読み込む"
+  ],
+  "다른 말로 검색": [
+    "Search with other words",
+    "別の言葉で検索"
+  ],
+  "다른 가사 찾기": [
+    "Find other lyrics",
+    "別の歌詞を探す"
+  ],
+  "가사를 찾지 못했습니다": [
+    "No lyrics found",
+    "歌詞が見つかりませんでした"
+  ],
+  "도구": [
+    "Tools",
+    "ツール"
+  ],
+  "설정과 도구 검색": [
+    "Search settings and tools",
+    "設定とツールを検索"
+  ],
+  "%d곡에서 비어 있는 것만 채웁니다. 온라인에서 찾을 때 곡명, 가수, 앨범명을 보냅니다.": [
+    "Fills in only what is missing for %d songs. Online search sends the title, artist and album.",
+    "%d曲の足りない項目だけを埋めます。オンラインで探すときは曲名、アーティスト、アルバム名を送ります。"
+  ],
+  "동영상 표지": [
+    "Video covers",
+    "動画のカバー"
+  ],
+  "온라인에서 먼저 찾기": [
+    "Look online first",
+    "先にオンラインで探す"
+  ],
+  "영상 장면 쓰기": [
+    "Use a video frame",
+    "動画のフレームを使う"
+  ],
+  "찾을 항목을 켜 주세요": [
+    "Turn on something to find",
+    "探す項目をオンにしてください"
+  ],
+  "고른 목록이 바뀔 때마다 Mac의 복사본도 바뀝니다": [
+    "The copy on the Mac changes whenever the chosen playlist changes",
+    "選んだプレイリストが変わるたびに、Macのコピーも変わります"
+  ],
+  "Mac으로 보냈습니다 · %s": [
+    "Sent to the Mac · %s",
+    "Macに送りました・%s"
+  ],
+  "일부 줄만 시간 옮기기": [
+    "Shift only some lines",
+    "一部の行だけ時間をずらす"
+  ],
+  "중간부터 가사가 어긋날 때": [
+    "When the lyrics drift partway through",
+    "途中から歌詞がずれるとき"
+  ],
+  "같은 Wi-Fi에 있을 때": [
+    "On the same Wi-Fi",
+    "同じWi-Fiにいるとき"
+  ],
+  "친구가 코드를 찍고 다음 곡을 투표합니다": [
+    "Friends scan the code and vote for the next song",
+    "友だちがコードを読み取り、次の曲に投票します"
+  ],
+  "지금 나오는 가사도 보여 주기": [
+    "Show the lyrics playing now as well",
+    "今流れている歌詞も見せる"
+  ],
+  "멀리 있을 때 · 파일로 투표": [
+    "Far apart · Vote by file",
+    "離れているとき・ファイルで投票"
+  ],
+  "투표 목록 보내기": [
+    "Send a voting list",
+    "投票リストを送る"
+  ],
+  "재생목록을 골라 제목과 가수만 파일로 보냅니다": [
+    "Choose a playlist and send only titles and artists as a file",
+    "プレイリストを選び、曲名とアーティストだけをファイルで送ります"
+  ],
+  "받은 파일을 열고 듣고 싶은 곡을 고릅니다": [
+    "Open the file you got and choose the songs you want to hear",
+    "受け取ったファイルを開き、聴きたい曲を選びます"
+  ],
+  "친구가 보낸 답장 파일을 엽니다": [
+    "Open the reply a friend sent",
+    "友だちから届いた返信ファイルを開きます"
+  ],
+  "지금까지 모은 표로 순서를 정합니다": [
+    "Set the order from the votes so far",
+    "これまでの票で順番を決めます"
+  ],
+  "제목, 가수, 가사 한 줄, 듣고 싶은 음악": [
+    "Title, artist, a line of lyrics, or the music you want",
+    "曲名、アーティスト、歌詞の一節、聴きたい音楽"
+  ],
+  "이렇게 적어도 찾습니다": [
+    "You can also write it like this",
+    "こう書いても探せます"
+  ],
+  "모아 보기": [
+    "Collections",
+    "まとめて見る"
+  ],
+  "나누어 보기": [
+    "Group by",
+    "分けて見る"
+  ],
+  "가져온 위치": [
+    "Added from",
+    "読み込んだ場所"
+  ],
+  "자동으로 가져오지 않는 폴더": [
+    "Folders not added automatically",
+    "自動で読み込まないフォルダ"
+  ],
+  "이 조건으로 찾기": [
+    "Find with these conditions",
+    "この条件で探す"
+  ],
+  "찾은 곡이 없습니다. 다른 말로 찾아 보세요.": [
+    "No songs found. Try other words.",
+    "曲が見つかりません。別の言葉で探してみてください。"
+  ],
+  "모두 보기": [
+    "Show all",
+    "すべて表示"
+  ],
+  "아직 표시할 항목이 없습니다.": [
+    "Nothing to show yet.",
+    "まだ表示する項目がありません。"
+  ],
+  "5초 이상 흥얼거려 주세요. 처음 찾을 때는 곡마다 앞부분을 들어 봐야 해서 오래 걸리고, 다음부터는 금방 끝납니다.": [
+    "Hum for at least 5 seconds. The first search takes a while because it listens to the start of every song; later searches are quick.",
+    "5秒以上口ずさんでください。最初は各曲の冒頭を聴くため時間がかかりますが、次からはすぐに終わります。"
+  ],
+  "지금 흥얼거리기 · 20초": [
+    "Hum now · 20 seconds",
+    "今口ずさむ・20秒"
+  ],
+  "녹음해 둔 파일로 찾기": [
+    "Use a recording",
+    "録音したファイルで探す"
+  ],
+  "지금 듣는 곳을 북마크": [
+    "Bookmark what’s playing now",
+    "今聴いている箇所をブックマーク"
+  ],
+  "북마크를 지웠습니다": [
+    "Bookmark deleted",
+    "ブックマークを削除しました"
+  ],
+  "아직 만든 재생목록이 없습니다. 먼저 재생목록을 만들어 주세요.": [
+    "You have no playlists yet. Create one first.",
+    "まだプレイリストがありません。先に作成してください。"
+  ],
+  "받아 적은 가사 보기": [
+    "Show transcribed lyrics",
+    "聞き取った歌詞を見る"
+  ],
+  "영어 번역 보기": [
+    "Show English translation",
+    "英語の翻訳を見る"
+  ],
+  "노래 음역 보기": [
+    "Show vocal range",
+    "歌の音域を見る"
+  ],
+  "코드 진행 보기": [
+    "Show chords",
+    "コード進行を見る"
+  ],
+  "지금 듣는 곡의 가사를 찾아 줍니다.": [
+    "Finds lyrics for the song playing now.",
+    "今聴いている曲の歌詞を探します。"
+  ],
+  "제목이나 가사 한 줄, ‘90년대 신나는 노래’처럼 찾습니다.": [
+    "Find by title, a line of lyrics, or words like “upbeat 90s songs”.",
+    "曲名、歌詞の一節、「90年代の楽しい曲」のような言葉で探します。"
+  ],
+  "다른 음악 앱에서 저장한 재생목록 파일을 엽니다.": [
+    "Opens a playlist file saved by another music app.",
+    "ほかの音楽アプリで保存したプレイリストファイルを開きます。"
+  ],
+  "화면 모드와 색, 앨범아트 모양을 미리 보며 바꿉니다.": [
+    "Change the theme, colors and artwork shape with a live preview.",
+    "画面モード、色、アートワークの形をプレビューしながら変えます。"
+  ],
+  "가사 찾기, 싱크 조절": [
+    "Find lyrics, adjust sync",
+    "歌詞を探す、同期の調整"
+  ],
+  "제목, 가사, 허밍으로 찾기": [
+    "By title, lyrics or humming",
+    "曲名、歌詞、ハミングで探す"
+  ],
+  "도구와 설정 검색": [
+    "Search tools and settings",
+    "ツールと設定を検索"
+  ],
+  "길이": [
+    "Length",
+    "長さ"
+  ],
+  "원본에서 잘라낸 곳": [
+    "Part of the original",
+    "元の音源から切り出した箇所"
+  ],
+  "상태": [
+    "Status",
+    "状態"
+  ],
+  "파일을 열 수 없습니다. 권한이나 저장장치 연결을 확인하세요.": [
+    "Can’t open the file. Check its permission or the storage connection.",
+    "ファイルを開けません。権限やストレージの接続を確認してください。"
+  ],
+  "%d비트": [
+    "%d-bit",
+    "%dビット"
+  ],
+  "1:23.5처럼 분:초로 적어 주세요": [
+    "Write it as minutes:seconds, like 1:23.5",
+    "1:23.5のように分:秒で入力してください"
+  ],
+  "지금 듣는 곳을 %s으로": [
+    "Set %s to the current position",
+    "今聴いている箇所を%sにする"
+  ],
+  "곡이 바뀌었습니다. 다시 열어 주세요": [
+    "The song changed. Open this again",
+    "曲が変わりました。もう一度開いてください"
+  ],
+  "원본 안에서 0.25초보다 긴 구간을 정해 주세요": [
+    "Choose a part longer than 0.25 seconds within the original",
+    "元の音源の中で0.25秒より長い範囲を指定してください"
+  ],
+  "보기": [
+    "View",
+    "表示"
+  ],
+  "원하는 장면으로 바로 갑니다": [
+    "Jump straight to a scene",
+    "見たい場面へすぐ移動します"
+  ],
+  "다른 앱을 쓰면서 봅니다": [
+    "Watch while using other apps",
+    "ほかのアプリを使いながら見ます"
+  ],
+  "다른 영상으로 바꾸기": [
+    "Switch to another video",
+    "別の動画に変える"
+  ],
+  "지금 위치에서 이어 봅니다": [
+    "Continues from the current position",
+    "今の位置から続けて見ます"
+  ],
+  "영상에 든 소리 고르기": [
+    "Choose the video’s audio track",
+    "動画に入っている音声を選ぶ"
+  ],
+  "언어나 해설이 여러 개인 영상에서 씁니다": [
+    "For videos with several languages or commentary",
+    "言語や解説が複数ある動画で使います"
+  ],
+  "다른 음원으로 듣기": [
+    "Listen with other audio",
+    "別の音源で聴く"
+  ],
+  "음질이 더 좋은 곡을 영상에 맞춰 들려줍니다": [
+    "Plays a better-sounding song in time with the video",
+    "音質のよい曲を動画に合わせて再生します"
+  ],
+  "영상과 함께 들을 곡": [
+    "Song to play with the video",
+    "動画と一緒に聴く曲"
+  ],
+  "앞부분 45초를 비교해 시작 시간을 맞춥니다": [
+    "Compares the first 45 seconds to match the start",
+    "冒頭45秒を比べて開始時間を合わせます"
+  ],
+  "이 소리로 영상 저장": [
+    "Save the video with this audio",
+    "この音声で動画を保存"
+  ],
+  "MP4 파일을 새로 만듭니다": [
+    "Creates a new MP4 file",
+    "新しいMP4ファイルを作ります"
+  ],
+  "원래 소리로 되돌리기": [
+    "Go back to the original audio",
+    "元の音声に戻す"
+  ],
+  "소리를 맞췄습니다 · %s": [
+    "Audio matched · %s",
+    "音声を合わせました・%s"
+  ],
+  "두 소리가 많이 달라 자동으로 맞추지 못했습니다. 소리 싱크 조절에서 맞춰 주세요": [
+    "The two sounds differ too much to match automatically. Use Adjust audio sync",
+    "2つの音が大きく違うため自動で合わせられませんでした。「音声のタイミング調整」で合わせてください"
+  ],
+  "소리 %d": [
+    "Audio %d",
+    "音声 %d"
+  ],
+  "이 영상에는 소리가 하나만 들어 있습니다.": [
+    "This video has only one audio track.",
+    "この動画には音声が1つしか入っていません。"
+  ],
+  "고른 소리를 파일로 저장": [
+    "Save the chosen audio as a file",
+    "選んだ音声をファイルに保存"
+  ],
+  "1. Mac과 휴대폰을 같은 Wi-Fi에 연결하세요.\n2. Mac에서 Cool Player를 열고 화면 위 메뉴의 휴대폰 → 휴대폰 연결을 켜세요.\n3. Mac 화면에 나온 QR 코드를 찍으세요.": [
+    "1. Connect the Mac and your phone to the same Wi-Fi.\n2. Open Cool Player on the Mac and turn on “휴대폰 연결” (Phone connection) in the “휴대폰” (Phone) menu at the top of the screen.\n3. Scan the QR code shown on the Mac.",
+    "1. Macとスマートフォンを同じWi-Fiに接続します。\n2. MacでCool Playerを開き、画面上部のメニュー「휴대폰」（スマートフォン）→「휴대폰 연결」（スマートフォン接続）をオンにします。\n3. Macに表示されたQRコードを読み取ります。"
+  ],
+  "아직 북마크가 없습니다.\n\n재생 화면의 더보기에서 ‘지금 위치에 북마크’를 누르면 듣던 곳이 여기에 모입니다.": [
+    "No bookmarks yet.\n\nTap “Bookmark this position” in More on the player, and the places you marked appear here.",
+    "まだブックマークがありません。\n\n再生画面のその他メニューで「今の位置にブックマーク」を押すと、聴いていた箇所がここに集まります。"
+  ],
+  "곡이나 앨범 화면에서 ＋를 누르세요. 기기 전체 검색은 기기에 있는 음악을 한 번에 찾고, 폴더 선택은 하위 폴더까지 가져옵니다. 한두 개만 추가하려면 파일 선택을 누르세요. 원본을 옮기거나 지우면 재생할 수 없습니다.": [
+    "Tap ＋ on the Songs or Albums screen. Scan device finds all the music on your device at once, and Choose folder includes subfolders. To add just one or two, tap Choose files. A song can’t be played if its original file is moved or deleted.",
+    "曲またはアルバムの画面で＋を押してください。「端末を検索」は端末内の音楽を一度に探し、「フォルダを選択」は下位フォルダまで読み込みます。1、2件だけ追加するなら「ファイルを選択」を押します。元のファイルを移動または削除すると再生できません。"
+  ],
+  "＋ → 기기 전체 검색을 누르면 보관함에 없는 음악만 보여 줍니다. 목록을 확인하고 추가하세요. 동영상도 찾기를 켜면 직접 촬영한 영상도 나올 수 있습니다. 앱에 읽기 권한을 준 파일만 검색합니다.": [
+    "Tap ＋ → Scan device to see only music that is not in your library yet. Check the list, then add it. With Find videos too turned on, videos you recorded yourself may appear. Only files the app has permission to read are searched.",
+    "＋→「端末を検索」を押すと、ライブラリにない音楽だけを表示します。リストを確認して追加してください。「動画も探す」をオンにすると、自分で撮影した動画も出ることがあります。アプリに読み取り権限のあるファイルだけを検索します。"
+  ],
+  "곡 화면의 검색창 하나로 곡명, 가수, 앨범, 가사를 모두 찾습니다. ‘아이유 밤편지’처럼 섞어 적거나 가사 한 줄, ‘90년대 신나는 노래’를 적어도 됩니다. 위쪽의 가수, 폴더, 장르를 누르면 묶어서 볼 수 있고, 즐겨찾기에서는 하트를 누른 곡만 볼 수 있습니다.": [
+    "One search box on the Songs screen finds titles, artists, albums and lyrics. Mix them, type a line from a song, or write something like “upbeat 90s songs”. Tap Artists, Folders or Genres at the top to browse in groups. Favorites shows only the songs you gave a heart.",
+    "曲の画面にある1つの検索欄で、曲名、アーティスト、アルバム、歌詞をすべて探せます。組み合わせて入力しても、歌詞の一節や「90年代の楽しい曲」と書いてもかまいません。上のアーティスト、フォルダ、ジャンルを押すとまとめて表示でき、お気に入りではハートを付けた曲だけを表示します。"
+  ],
+  "앨범아트를 누른 뒤 가사 찾기를 선택하세요. 음악 파일 안이나 같은 폴더에 가사가 있으면 그 가사를 먼저 씁니다. 온라인에서 찾을 때는 곡명과 가수 등 곡 정보만 보냅니다. 저장한 가사는 다음에 재생할 때도 볼 수 있습니다.": [
+    "Tap the artwork, then choose Find lyrics. Lyrics inside the music file or in the same folder are used first. Online search sends only song details such as the title and artist. Saved lyrics are there the next time you play the song.",
+    "アートワークを押して「歌詞を探す」を選びます。音楽ファイルの中や同じフォルダに歌詞があれば、それを先に使います。オンラインで探すときは曲名やアーティストなどの曲情報だけを送ります。保存した歌詞は次に再生するときも表示されます。"
+  ],
+  "플레이어의 … → 다른 가사 찾기에서 검색어를 바꿔 보세요. 곡명, 가수, 또는 둘 다 자유롭게 적으면 됩니다. 번역한 제목으로 찾기 어려우면 원제를 입력하세요. 가사 관리에서 검색용 이름을 따로 지정해도 보관함에 표시되는 이름은 바뀌지 않습니다.": [
+    "In the player, tap … → Find other lyrics and change the words. Type the title, the artist or both. If a translated title finds nothing, enter the original title. A search name set in Manage lyrics does not change the name shown in your library.",
+    "プレイヤーの…→「別の歌詞を探す」で検索語を変えてみてください。曲名、アーティスト、または両方を自由に入力できます。翻訳された曲名で見つからないときは原題を入力してください。歌詞の管理で検索用の名前を指定しても、ライブラリに表示される名前は変わりません。"
+  ],
+  "기본 검색은 가사가 있는 곡을 건너뜁니다. 직접 비교하려면 필터 옆 … → 가사가 있는 곡도 다시 검색해 비교를 누르세요. 잠근 곡은 검색하지 않습니다.": [
+    "The basic search skips songs that already have lyrics. To compare for yourself, tap … next to the filter → Search and compare, including songs with lyrics. Locked songs are not searched.",
+    "基本の検索では、歌詞のある曲を飛ばします。自分で比べるには、フィルターの横の…→「歌詞がある曲も再検索して比較」を押してください。ロックした曲は検索しません。"
+  ],
+  "설정 → 가사 → 가사 설정에서 새 곡을 자동으로 검색할지, Wi-Fi에서만 검색할지 정하세요.": [
+    "In Settings → Lyrics → Lyrics settings, choose whether to search new songs automatically and whether to search only on Wi-Fi.",
+    "設定→歌詞→「歌詞設定」で、新しい曲を自動で検索するか、Wi-Fiのときだけ検索するかを選びます。"
+  ],
+  "설정 맨 위에서 EQ, 백업, 언어처럼 찾고 싶은 단어를 입력하세요. 설정뿐 아니라 도구도 함께 찾아 줍니다. 가사 관리와 이퀄라이저는 바로가기에서 열 수 있습니다.": [
+    "At the top of Settings, type what you are looking for, such as EQ, backup or language. It finds tools as well as settings. Manage lyrics and Equalizer open from the shortcuts.",
+    "設定の一番上で、EQ、バックアップ、言語のように探したい言葉を入力してください。設定だけでなくツールも一緒に探します。歌詞の管理とイコライザーはショートカットから開けます。"
+  ],
+  "글자 크기는 실제 크기의 예시를 보면서 바꿉니다. 자동 스크롤도 여기에서 켜고 끕니다. 여러 곡의 가사를 찾거나 바꾸려면 가사 관리를 여세요.": [
+    "Change the text size while looking at a sample in the real size. Auto-scroll is here as well. To find or change lyrics for many songs, open Manage lyrics.",
+    "文字サイズは、実際の大きさの見本を見ながら変えられます。自動スクロールのオン・オフもここにあります。複数の曲の歌詞を探したり変えたりするには、歌詞の管理を開いてください。"
+  ],
+  "언어를 바꾸거나 홈 화면에 위젯을 추가할 수 있습니다. 화면 꾸미기에서는 밝기, 색, 앨범아트 모양을 미리 보며 바꿉니다.": [
+    "Change the language or add a widget to your home screen. Customize appearance changes the theme, color and artwork shape with a live preview.",
+    "言語を変えたり、ホーム画面にウィジェットを追加したりできます。「画面のカスタマイズ」では、明るさ、色、アートワークの形をプレビューしながら変えられます。"
+  ],
+  "같은 재생목록에서 Morning Blue를 선택하세요. 가사 버튼 → 가사 찾기를 누르면 준비된 동기화 가사를 불러와 저장합니다. 다시 재생해도 저장한 가사를 볼 수 있습니다.": [
+    "Choose Morning Blue in the same playlist. Tap the lyrics button → Find lyrics to load and save the synced lyrics prepared for it. They are there when you play it again.",
+    "同じプレイリストでMorning Blueを選んでください。歌詞ボタン→「歌詞を探す」を押すと、用意された同期歌詞を読み込んで保存します。もう一度再生しても、保存した歌詞を見られます。"
+  ],
+  "＋ → 파일 선택에서 동영상을 고르세요. 음악으로 듣다가 재생 화면 위쪽의 동영상 버튼을 누르면 영상을 볼 수 있습니다. 화면을 닫으면 음악만 재생합니다. 차량 연결이 감지되면 음악 모드로 전환합니다.": [
+    "Tap ＋ → Choose files and pick a video. While listening, tap the video button at the top of the player to watch. Close the screen to keep only the music. When a car connection is detected, it switches to music mode.",
+    "＋→「ファイルを選択」で動画を選びます。音楽として聴きながら、再生画面の上にある動画ボタンを押すと映像を見られます。画面を閉じると音楽だけを再生します。車との接続を検出すると音楽モードに切り替わります。"
+  ],
+  "똑같은 파일과 제목, 가수, 길이가 같은 곡을 한 번에 찾아 줍니다. 남길 곡을 고르면 나머지는 보관함에서만 빠지고 원본 파일은 남습니다. 똑같은 파일이면 원본까지 지울 수도 있습니다.": [
+    "Finds identical files and songs with the same title, artist and length in one go. Choose the song to keep; the others leave only your library and their files stay. For identical files you can delete the originals too.",
+    "まったく同じファイルと、曲名・アーティスト・長さが同じ曲を一度に探します。残す曲を選ぶと、ほかの曲はライブラリからだけ外れ、元のファイルは残ります。まったく同じファイルなら、元のファイルも削除できます。"
+  ],
+  "Mac의 Cool Player에서 화면 위 메뉴의 휴대폰 → 휴대폰 연결을 켜고, 나온 QR 코드를 찍으세요. 같은 Wi-Fi에서 Mac의 음악을 듣고 재생목록을 주고받을 수 있습니다. 한 번 연결하면 다음부터는 저절로 이어집니다.": [
+    "In Cool Player on the Mac, turn on “휴대폰 연결” (Phone connection) in the “휴대폰” (Phone) menu at the top of the screen and scan the QR code. On the same Wi-Fi you can play the Mac’s music and exchange playlists. After the first time it reconnects by itself.",
+    "MacのCool Playerで、画面上部のメニュー「휴대폰」（スマートフォン）→「휴대폰 연결」（スマートフォン接続）をオンにし、表示されたQRコードを読み取ってください。同じWi-FiでMacの音楽を聴き、プレイリストをやり取りできます。一度接続すると、次からは自動でつながります。"
+  ],
+  "이 이름의 곡은 없습니다. 위에서 골라 보세요.": [
+    "No song has this name. Choose from the results above.",
+    "この名前の曲はありません。上から選んでください。"
+  ],
+  "큰 글자": [
+    "Large",
+    "大"
+  ],
+  "아주 큰 글자": [
+    "Extra large",
+    "特大"
   ]
 }

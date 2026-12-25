@@ -120,7 +120,7 @@ final class Discovery {
       if (seed == null) panel.note("곡을 재생하면 그 곡과 어울리는 음악을 골라 줍니다.");
       else pick(panel, RADIO, this::radio);
       panel.section("더 보기");
-      panel.action("search", "문장으로 곡 찾기", () -> MusicQuery.show(s));
+      panel.action("search", "곡 찾기", s::browse);
       panel.action("history", "청취 통계", () -> new StatsPage(s).show());
     };
     draw[0].run();

@@ -182,7 +182,7 @@ public class PlaybackService extends MediaLibraryService {
   }
 
   final Handler handler = new Handler(Looper.getMainLooper());
-  static final String SLEEP = "com.coolplayer.android.SLEEP";
+  static final String SLEEP = BuildConfig.APPLICATION_ID + ".SLEEP";
   final Runnable sleep =
       () -> {
         if (player != null) {
@@ -439,10 +439,9 @@ public class PlaybackService extends MediaLibraryService {
                     : player.getMediaMetadata().title))
         .putString(
             "artist",
-            String.valueOf(
-                player.getMediaMetadata().artist == null
-                    ? "음악을 선택하세요"
-                    : player.getMediaMetadata().artist))
+            player.getMediaMetadata().artist == null
+                ? ""
+                : String.valueOf(player.getMediaMetadata().artist))
         .apply();
   }
 

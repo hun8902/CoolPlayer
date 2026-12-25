@@ -241,6 +241,11 @@ final class Panel {
     return flow;
   }
 
+  /** Lights the choice that a slider beside it has reached. */
+  void mark(Flow flow, IntPredicate chosen) {
+    for (int i = 0; i < flow.getChildCount(); i++) paint((TextView) flow.getChildAt(i), chosen.test(i));
+  }
+
   private void paint(TextView key, boolean on) {
     key.setSelected(on);
     key.setTextColor(on ? a.bg : a.ink);

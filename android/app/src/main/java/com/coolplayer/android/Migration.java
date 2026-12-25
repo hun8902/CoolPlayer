@@ -16,50 +16,43 @@ final class Migration {
     a = s.a;
   }
 
-  void show() {
-    s.menu(
-        "로컬 음악에 연결",
-        Studio.parts("CSV · PLS · XSPF 가져오기|CSV 내보내기|PLS 내보내기|XSPF 내보내기"),
-        i -> {
-          if (i == 0)
-            s.readText(
-                raw -> {
-                  List<Track> all = new ArrayList<>(a.library.tracks);
-                  a.io.execute(
-                      () -> {
-                        try {
-                          List<String> labels = parse(raw.replace("\ufeff", ""));
-                          Map<String, List<Track>> index = new HashMap<>();
-                          for (Track t : all) {
-                            index
-                                .computeIfAbsent(
-                                    Exchange.key(t.title, t.artist), k -> new ArrayList<>())
-                                .add(t);
-                            index
-                                .computeIfAbsent(Exchange.key(t.title, ""), k -> new ArrayList<>())
-                                .add(t);
-                          }
-                          ArrayList<Track> picks = new ArrayList<>();
-                          for (String key : labels) {
-                            List<Track> hits = index.get(key);
-                            if (hits != null && hits.size() == 1) picks.add(hits.get(0));
-                          }
-                          a.organizer.ui(
-                              () ->
-                                  s.preview(
-                                      String.format(
-                                          a.tr("일치 %1$d · 제외 %2$d"),
-                                          picks.size(),
-                                          labels.size() - picks.size()),
-                                      picks));
-                        } catch (Exception ex) {
-                          a.toast("재생목록 형식을 확인하세요");
-                        }
-                      });
-                });
-          else
-            s.pickList(
-                name -> {
+  /** Lists written as a table, XSPF or PLS. M3U names files and is read by {@link PlaylistIO}. */
+  static boolean reads(byte[] raw) {
+    String head = new String(raw, 0, Math.min(raw.length, 2000), java.nio.charset.StandardCharsets.UTF_8)
+        .replace("\ufeff", "").trim().toLowerCase(Locale.ROOT);
+    if (head.startsWith("<") || head.startsWith("[playlist]")) return true;
+    String first = head.split("\n", 2)[0];
+    return !first.startsWith("#") && first.contains(",")
+        && first.matches(".*(title|track|song|곡명|제목).*") && !first.matches(".*\\.(mp3|m4a|flac|wav|ogg|opus|aac)\\s*");
+  }
+
+  void receive(String raw) {
+    List<Track> all = new ArrayList<>(a.library.tracks);
+    a.io.execute(() -> {
+      try {
+        List<String> labels = parse(raw.replace("\ufeff", ""));
+        Map<String, List<Track>> index = new HashMap<>();
+        for (Track t : all) {
+          index.computeIfAbsent(Exchange.key(t.title, t.artist), k -> new ArrayList<>()).add(t);
+          index.computeIfAbsent(Exchange.key(t.title, ""), k -> new ArrayList<>()).add(t);
+        }
+        ArrayList<Track> picks = new ArrayList<>();
+        for (String key : labels) {
+          List<Track> hits = index.get(key);
+          if (hits != null && hits.size() == 1) picks.add(hits.get(0));
+        }
+        a.organizer.ui(() -> {
+          if (picks.isEmpty()) a.toast("보관함에 일치하는 곡이 없습니다.");
+          else s.preview(String.format(a.tr("일치 %1$d · 제외 %2$d"), picks.size(), labels.size() - picks.size()), picks);
+        });
+      } catch (Exception ex) {
+        a.toast("재생목록 형식을 확인하세요");
+      }
+    });
+  }
+
+  void export(String name, String kind) {
+    int i = kind.equals("csv") ? 1 : kind.equals("pls") ? 2 : 3;
                   List<Track> songs = a.library.playlist(name);
                   a.io.execute(
                       () -> {
@@ -115,8 +108,6 @@ final class Migration {
                                     name + new String[] {"", ".csv", ".pls", ".xspf"}[i],
                                     b.toString()));
                       });
-                });
-        });
   }
 
   static List<String> row(String raw) {

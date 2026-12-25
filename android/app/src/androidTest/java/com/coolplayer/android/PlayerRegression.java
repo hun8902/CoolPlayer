@@ -82,9 +82,9 @@ public final class PlayerRegression extends Instrumentation {
     android.widget.GridView grid = find(a.body, android.widget.GridView.class);
     check(grid != null && grid.getCount() > 0, "album grid");
     find(a.body, android.widget.EditText.class).setText("ZZZ-no-match-327");
-    check(grid.getCount() == 0, "empty album search");
+    check(a.visible.isEmpty() && a.query.equals("ZZZ-no-match-327"), "empty album search");
     a.navigateBack();
-    check(a.albumQuery.isEmpty() && !a.isFinishing(), "album search back");
+    check(a.query.isEmpty() && !a.isFinishing(), "album search back");
     a.tab = "설정";
     a.render();
     find(a.body, android.widget.EditText.class).setText("EQ");
@@ -163,11 +163,11 @@ public final class PlayerRegression extends Instrumentation {
                   && key.isClickable() && key.getContentDescription() != null, "icon-only footer " + i);
             }
             check(tools.getChildAt(0).isLongClickable(), "keep lyric shortcut");
-            check(actions.containsAll(Arrays.asList("가사 직접 검색", "가사 편집", "이퀄라이저",
+            check(actions.containsAll(Arrays.asList("다른 가사 찾기", "가사 편집", "이퀄라이저",
                 "A–B 구간 반복", "재생목록에 추가", "곡 정보", "보관함 가사 관리")), "player actions");
             check(actions.stream().filter(k -> !menu.collapsed.contains(menu.sections.get(k))).count() <= 10,
                 "compact first view");
-            check(Arrays.asList("가사 직접 검색", "가사 편집", "이퀄라이저", "재생목록에 추가", "곡 정보")
+            check(Arrays.asList("다른 가사 찾기", "가사 편집", "이퀄라이저", "재생목록에 추가", "곡 정보")
                 .stream().noneMatch(k -> menu.collapsed.contains(menu.sections.get(k))), "direct player actions");
             MainActivity.Actions missing = a.new Actions();
             Library.Track emptySong = a.current().copy();
@@ -175,7 +175,7 @@ public final class PlayerRegression extends Instrumentation {
             a.addLyricShortcuts(missing, emptySong);
             check(!a.lyricOptions(emptySong, false).entries.containsKey("가사 파일 내보내기"),
                 "do not export empty lyrics");
-            check(!missing.entries.containsKey("가사 싱크 조절") && missing.entries.containsKey("가사 자동 검색"),
+            check(!missing.entries.containsKey("가사 싱크 조절") && missing.entries.containsKey("가사 찾기"),
                 "no time adjustment when no lyrics exist");
             ToolDirectory directory = new ToolDirectory(a.studio);
             check(directory.items.stream().filter(item -> item.matches("EQ")).count() == 1,
@@ -268,6 +268,17 @@ public final class PlayerRegression extends Instrumentation {
                   && a.player.getDuration() > 1000
                   && a.player.isPlaying(),
           "next");
+      await(() -> a.now && a.nowTitle != null && a.nowTitle.isAttachedToWindow()
+          && a.current().title.contentEquals(a.nowTitle.getText()), "open player shows the next song");
+      runOnMainSync(() -> a.player.seekToPreviousMediaItem());
+      runOnMainSync(() -> check(a.current() != null && !a.current().id.equals("cool-player-experience-morning-blue"),
+          "a song asked for here is known at once"));
+      await(() -> a.nowTitle != null && a.nowTitle.isAttachedToWindow()
+          && a.current().title.contentEquals(a.nowTitle.getText())
+          && !"Morning Blue".contentEquals(a.nowTitle.getText()), "open player shows the song gone back to");
+      runOnMainSync(() -> a.player.seekToNextMediaItem());
+      await(() -> a.current().id.equals("cool-player-experience-morning-blue") && a.player.getDuration() > 1000
+          && a.player.isPlaying() && "Morning Blue".contentEquals(a.nowTitle.getText()), "and forward again");
       runOnMainSync(() -> a.player.seekTo(a.player.getDuration() - 240));
       await(() -> a.player.getPlaybackState() == Player.STATE_ENDED, "track ended");
       runOnMainSync(a::toggle);

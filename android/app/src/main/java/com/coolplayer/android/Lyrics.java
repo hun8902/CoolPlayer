@@ -35,11 +35,19 @@ final class Lyrics {
     }
 
     String detail() {
-      return source
-          + (seconds > 0 ? " · " + Library.time((long) (seconds * 1000)) : "")
-          + (text.isEmpty()
-              ? ""
-              : " · " + LyricData.inspect(text, (long) (seconds * 1000)).label());
+      List<String> parts = new ArrayList<>();
+      if (!online(source)) parts.add(source);
+      if (seconds > 0) parts.add(Library.time((long) (seconds * 1000)));
+      if (!text.isEmpty()) parts.add(LyricData.inspect(text, (long) (seconds * 1000)).label());
+      return String.join(" · ", parts);
+    }
+
+    private static boolean online(String source) {
+      return source.matches("(LRCLIB|NetEase|Bugs)(:.*)?");
+    }
+
+    static String where(String source) {
+      return online(source) ? "온라인 검색" : source;
     }
 
     static Result of(
@@ -62,7 +70,7 @@ final class Lyrics {
     }
 
     public String toString() {
-      return title + "\n" + artist + " · " + source + (album.trim().isEmpty() ? "" : " · " + album);
+      return title + "\n" + artist + (album.trim().isEmpty() ? "" : " · " + album);
     }
   }
 
@@ -70,13 +78,17 @@ final class Lyrics {
     ArrayList<Result> results = new ArrayList<>();
     boolean more;
     String notice = "";
-    final Set<String> providers = new LinkedHashSet<>();
     private final Map<String, Function<UnaryOperator<String>, String>> warnings = new LinkedHashMap<>();
 
-    void warn(String provider, Exception e) {
+    void clear() {
+      warnings.clear();
+      notice = "";
+    }
+
+    void warn(Exception e) {
       Function<UnaryOperator<String>, String> line = e instanceof HttpFailure && ((HttpFailure) e).cooling()
           ? ((HttpFailure) e)::availableAfter
-          : words -> String.format(words.apply("%s 연결 오류"), words.apply(provider));
+          : words -> String.format(words.apply("%s 연결 오류"), words.apply(SERVICE));
       warnings.put(line.apply(UnaryOperator.identity()), line);
       notice = String.join(" · ", warnings.keySet());
     }
@@ -87,13 +99,9 @@ final class Lyrics {
 
     /** The same summary in the language of the screen. */
     String summary(UnaryOperator<String> words) {
-      List<String> names = new ArrayList<>();
-      for (String name : providers) names.add(words.apply(name));
-      String checked = names.isEmpty() ? "" : String.format(words.apply("%s 검색"), String.join(", ", names));
       List<String> lines = new ArrayList<>();
       for (Function<UnaryOperator<String>, String> line : warnings.values()) lines.add(line.apply(words));
-      String said = String.join(" · ", lines);
-      return said.isEmpty() ? checked : checked.isEmpty() ? said : checked + "\n" + said;
+      return String.join(" · ", lines);
     }
   }
 
@@ -294,7 +302,7 @@ final class Lyrics {
     boolean cooling() { return status == 429 || status == 503; }
 
     private static String what(int status, String host, UnaryOperator<String> words) {
-      String provider = words.apply(provider(host));
+      String provider = words.apply(SERVICE);
       return status == 429 || status == 503
           ? String.format(words.apply(status == 429 ? "%s 요청 제한" : "%s 일시 장애"), provider)
           : String.format(words.apply("%1$s 응답 %2$s"), provider, status);
@@ -302,13 +310,6 @@ final class Lyrics {
 
     String shown(UnaryOperator<String> words) {
       return what(status, host, words);
-    }
-
-    private static String provider(String host) {
-      if (host.equals("lrclib.net")) return "LRCLIB";
-      if (host.equals("music.bugs.co.kr")) return "벅스";
-      if (host.equals("musicbrainz.org")) return "MusicBrainz";
-      return "가사 서비스";
     }
 
     String availableAfter() {
@@ -337,6 +338,15 @@ final class Lyrics {
     }
   }
 
+  static final String STORE = "itunes.apple.com", BUGS = "music.bugs.co.kr", NETEASE = "music.163.com";
+  /** Where lyrics come from is no concern of the listener. The privacy page names the services. */
+  static final String SERVICE = "가사 서비스";
+
+  /** The store allows about twenty questions a minute, MusicBrainz one a second. */
+  static long pace(String host) {
+    return host.equals(STORE) ? 3100 : host.equals("musicbrainz.org") || host.equals(BUGS) ? 1200 : 600;
+  }
+
   private static String requestLocked(String address) throws Exception {
     URL url = new URL(address);
     String host = url.getHost();
@@ -355,6 +365,8 @@ final class Lyrics {
     c.setRequestProperty("Accept", "application/json,text/html");
     try {
       int code = c.getResponseCode();
+      // The store answers "forbidden" when it is asked too often.
+      if (code == 403 && host.equals(STORE)) code = 429;
       if (code == 429 || code == 503) {
         long retry = code == 429 ? 60_000 : 5000;
         String header = c.getHeaderField("Retry-After");
@@ -381,11 +393,18 @@ final class Lyrics {
       }
       if (code != 200) throw new HttpFailure(code, host, 0);
       try (InputStream in = c.getInputStream()) {
-        return new String(Library.readBytes(in, 4_000_000), StandardCharsets.UTF_8);
+        String body = new String(Library.readBytes(in, 4_000_000), StandardCharsets.UTF_8);
+        // This one says no inside an answer that looks fine.
+        if (host.equals(NETEASE) && !body.contains("\"code\":200")) {
+          HttpFailure failure = new HttpFailure(429, host, System.currentTimeMillis() + 60_000);
+          blockedUntil.put(host, failure);
+          throw failure;
+        }
+        return body;
       }
     } finally {
       nextRequest.put(
-          host, System.currentTimeMillis() + (host.equals("musicbrainz.org") || host.equals("music.bugs.co.kr") ? 1200 : 600));
+          host, System.currentTimeMillis() + pace(host));
       c.disconnect();
     }
   }
@@ -403,38 +422,86 @@ final class Lyrics {
     return m.find() ? html(m.group(1)) : "";
   }
 
+  /**
+   * The one search box: a title, an artist, both in any order, or any other words.
+   *
+   * @param song what the lyrics are for; results that fit it come first
+   */
+  static Page find(String typed, Library.Track song, int page, LyricsAuto.Fetcher fetch) {
+    String words = typed.trim().replaceAll("\\s+", " "), all = LyricData.norm(words);
+    if (words.isEmpty()) return new Page();
+    String title = song.title.trim(), artist = song.artist.equals("알 수 없는 아티스트") ? "" : song.artist.trim();
+    String t = LyricData.norm(title), a = LyricData.norm(artist), low = words.toLowerCase(Locale.ROOT);
+    Page out;
+    if (all.equals(t + a) || all.equals(a + t)) out = search(title, artist, page, fetch);
+    else if (all.equals(a)) out = search("", artist, page, fetch);
+    else if (all.equals(t)) out = search(title, "", page, fetch);
+    else if (!artist.isEmpty() && low.endsWith(" " + artist.toLowerCase(Locale.ROOT)))
+      out = search(words.substring(0, words.length() - artist.length()).trim(), artist, page, fetch);
+    else if (!artist.isEmpty() && low.startsWith(artist.toLowerCase(Locale.ROOT) + " "))
+      out = search(words.substring(artist.length()).trim(), artist, page, fetch);
+    else out = loose(words, page, fetch);
+    out.results.sort(Comparator.comparingInt((Result r) ->
+        (LyricsAuto.sameTitle(title, r.title, r.artist) ? 0 : 4)
+            + (artist.isEmpty() || LyricsAuto.sameArtist(artist, r.artist) ? 0 : 2)
+            + (r.seconds <= 0 || song.duration <= 0 || Math.abs(r.seconds - song.duration / 1000d) <= 3 ? 0 : 1)));
+    return out;
+  }
+
+  private static Page loose(String words, int page, LyricsAuto.Fetcher fetch) {
+    String[] parts = words.split(" ");
+    // A name known in another script tells which part is the artist.
+    for (int cut = 1; cut < parts.length; cut++) {
+      String left = String.join(" ", Arrays.copyOfRange(parts, 0, cut));
+      String right = String.join(" ", Arrays.copyOfRange(parts, cut, parts.length));
+      if (LyricsAuto.artists(right).size() > 1) return search(left, right, page, fetch);
+      if (LyricsAuto.artists(left).size() > 1) return search(right, left, page, fetch);
+    }
+    if (parts.length == 1 && LyricsAuto.artists(words).size() > 1) return search("", words, page, fetch);
+    Page out = new Page();
+    if (page == 0) {
+      HashSet<String> ids = new HashSet<>();
+      for (String term : new String[] {"q=", "track_name=", "artist_name="}) {
+        if (parts.length > 1 && !term.equals("q=") || Thread.currentThread().isInterrupted()) break;
+        try {
+          JSONArray array = new JSONArray(fetch.get("https://lrclib.net/api/search?" + term + enc(words)));
+          for (int i = 0; i < array.length(); i++) {
+            Result r = LyricResolver.from(array.getJSONObject(i));
+            if (!r.text.trim().isEmpty() && ids.add(r.id)) out.results.add(r);
+          }
+        } catch (Exception e) {
+          out.warn(e);
+          if (e instanceof HttpFailure && ((HttpFailure) e).cooling()) break;
+        }
+      }
+    }
+    try {
+      JSONArray songs = LyricsAuto.netease(words, "", page, fetch);
+      for (int i = 0; i < songs.length(); i++) {
+        JSONObject j = songs.getJSONObject(i);
+        out.more |= j.optBoolean("more");
+        Result r = Result.of("NetEase", j.optString("id"), j.optString("trackName"), j.optString("artistName"),
+            j.optString("albumName"), j.optDouble("duration", 0), "");
+        String shown = LyricData.norm(r.title + r.artist + r.album);
+        // It answers with anything that sounds alike.
+        if (Arrays.stream(parts).allMatch(part -> shown.contains(LyricData.norm(part)))) out.results.add(r);
+      }
+    } catch (Exception e) {
+      out.warn(e);
+    }
+    if (page == 0 && out.results.isEmpty()) {
+      if (parts.length > 1)
+        return search(String.join(" ", Arrays.copyOf(parts, parts.length - 1)), parts[parts.length - 1], 0, fetch);
+      bugs(out, words, fetch);
+    }
+    if (!out.results.isEmpty()) out.clear();
+    return out;
+  }
+
   static Page search(String title, String artist, int page, LyricsAuto.Fetcher fetch) {
     Page out = new Page();
     String query = (title + " " + artist).trim();
     if (query.isEmpty()) return out;
-    try {
-      String raw =
-          fetch.get(
-              "https://music.bugs.co.kr/search/track?q="
-                  + enc(query)
-                  + "&target=ARTIST_TRACK_ALBUM&page="
-                  + (page + 1));
-      Matcher rows =
-          Pattern.compile(
-                  "<tr\\b[^>]*trackId=\"([0-9]+)\"[^>]*>(.*?)</tr>",
-                  Pattern.CASE_INSENSITIVE | Pattern.DOTALL)
-              .matcher(raw);
-      while (rows.find()) {
-        String body = rows.group(2);
-        Result r = new Result();
-        r.source = "Bugs";
-        r.id = rows.group(1);
-        r.title = match("track_title=\"([^\"]*)\"", body);
-        r.artist = match("artist_disp_nm=\"([^\"]*)\"", body);
-        r.album = match("class=\"album\"[^>]*title=\"([^\"]*)\"", body);
-        if (!r.title.trim().isEmpty()) out.results.add(r);
-      }
-      out.providers.add("벅스");
-      Matcher pages = Pattern.compile("retriveTrackPage\\(([0-9]+)\\)").matcher(raw);
-      while (pages.find()) if (Integer.parseInt(pages.group(1)) > page + 1) out.more = true;
-    } catch (Exception e) {
-      out.warn("벅스", e);
-    }
     if (page == 0) {
       LinkedHashSet<String> titles = new LinkedHashSet<>(), names = new LinkedHashSet<>();
       titles.add(title);
@@ -461,18 +528,37 @@ final class Lyrics {
         if (++attempts > 7 || Thread.currentThread().isInterrupted()) break;
         try {
           JSONArray array = new JSONArray(fetch.get("https://lrclib.net/api/search?" + term));
-          out.providers.add("LRCLIB");
           for (int i = 0; i < array.length(); i++) {
             Result r = LyricResolver.from(array.getJSONObject(i));
             if (!r.text.trim().isEmpty() && ids.add(r.id)) out.results.add(r);
           }
         } catch (Exception e) {
-          out.warn("LRCLIB", e);
+          out.warn(e);
           if (e instanceof HttpFailure && ((HttpFailure) e).cooling()) break;
         }
       }
     }
+    netease(out, title, artist, page, fetch);
     out.results.removeIf(r -> !included(r, title, artist));
+    if (page == 0 && out.results.isEmpty() && !title.isEmpty() && !artist.isEmpty()) {
+      try {
+        String[] name = released(title, artist, 0, fetch);
+        if (name != null) {
+          JSONArray array = new JSONArray(fetch.get(
+              "https://lrclib.net/api/search?track_name=" + enc(name[0]) + "&artist_name=" + enc(name[1])));
+          for (int i = 0; i < array.length(); i++) {
+            Result r = LyricResolver.from(array.getJSONObject(i));
+            if (!r.text.trim().isEmpty()) out.results.add(r);
+          }
+          netease(out, name[0], name[1], 0, fetch);
+          out.more = false;
+        }
+      } catch (Exception ignored) {
+        // A better title was only a hope.
+      }
+    }
+    if (page == 0 && out.results.isEmpty()) bugs(out, query, fetch);
+    if (!out.results.isEmpty()) out.clear();
     out.results.sort(
         Comparator.comparingInt(
                 (Result r) ->
@@ -481,6 +567,38 @@ final class Lyrics {
                         : LyricsAuto.sameTitle(title, r.title, r.artist) ? 1 : 2)
             .thenComparingInt(r -> !parse(r.text).isEmpty() ? 0 : 1));
     return out;
+  }
+
+  private static void netease(Page out, String title, String artist, int page, LyricsAuto.Fetcher fetch) {
+    try {
+      JSONArray songs = LyricsAuto.netease(title, artist, page, fetch);
+      for (int i = 0; i < songs.length(); i++) {
+        JSONObject j = songs.getJSONObject(i);
+        out.more |= j.optBoolean("more");
+        Result r = Result.of("NetEase", j.optString("id"), j.optString("trackName"), j.optString("artistName"),
+            j.optString("albumName"), j.optDouble("duration", 0), "");
+        // It answers with anything that sounds alike.
+        if ((title.isEmpty() || included(r, title, "") || LyricsAuto.sameTitle(title, r.title, artist))
+            && (artist.isEmpty() || included(r, "", artist))) out.results.add(r);
+      }
+    } catch (Exception e) {
+      out.warn(e);
+    }
+  }
+
+  private static void bugs(Page out, String query, LyricsAuto.Fetcher fetch) {
+    try {
+      Matcher rows = Pattern.compile("<tr\\b[^>]*trackId=\"([0-9]+)\"[^>]*>(.*?)</tr>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL)
+          .matcher(fetch.get("https://" + BUGS + "/search/track?q=" + enc(query) + "&target=ARTIST_TRACK_ALBUM&page=1"));
+      while (rows.find()) {
+        String body = rows.group(2);
+        Result r = Result.of("Bugs", rows.group(1), match("track_title=\"([^\"]*)\"", body),
+            match("artist_disp_nm=\"([^\"]*)\"", body), match("class=\"album\"[^>]*title=\"([^\"]*)\"", body), 0, "");
+        if (!r.title.trim().isEmpty()) out.results.add(r);
+      }
+    } catch (Exception refused) {
+      // It often turns apps away. The others have already answered.
+    }
   }
 
   static boolean included(Result r, String title, String artist) {
@@ -497,6 +615,7 @@ final class Lyrics {
 
   static String resolve(Result r, LyricsAuto.Fetcher fetch) throws Exception {
     if (!r.text.isEmpty()) return r.text;
+    if (r.source.equals("NetEase")) return LyricsAuto.neteaseLyrics(r.id, fetch);
     if (r.source.equals("Bugs")) {
       try {
         r.seconds = LyricsAuto.bugsDuration(r.id, fetch);
@@ -531,6 +650,39 @@ final class Lyrics {
     if (normalForms.size() >= 4096) normalForms.clear();
     normalForms.put(s, normalized);
     return normalized;
+  }
+
+  static String bareTitle(String title) {
+    String bare = title.replaceAll("[（(\\[][^）)\\]]*[）)\\]]", "").trim();
+    return bare.isEmpty() || !LyricsAuto.versions(title).isEmpty() ? title.trim() : bare;
+  }
+
+  /** @return the title and singer a store uses abroad, or null if that is nothing new */
+  static String[] released(String title, String artist, long duration, LyricsAuto.Fetcher fetch) throws Exception {
+    List<String> singers = LyricsAuto.artists(artist);
+    if (singers.isEmpty() || !(title + artist).matches("(?s).*[가-힣ぁ-ヿ一-鿿].*")) return null;
+    String term = enc(bareTitle(title) + " " + singers.get(0));
+    for (String country : new String[] {"US", "JP"}) {
+      JSONArray songs;
+      try {
+        songs = new JSONObject(fetch.get("https://" + STORE + "/search?media=music&entity=song&limit=5&country="
+            + country + "&lang=en_us&term=" + term)).optJSONArray("results");
+      } catch (org.json.JSONException e) {
+        continue;
+      }
+      // Further down the list come other songs of the same singer.
+      for (int i = 0; songs != null && i < Math.min(2, songs.length()); i++) {
+        JSONObject song = songs.getJSONObject(i);
+        String name = song.optString("trackName").trim(), singer = song.optString("artistName").trim();
+        if (name.isEmpty() || singer.isEmpty() || name.matches("(?i).*\\bMR\\b.*")
+            || !LyricsAuto.versions(name).equals(LyricsAuto.versions(title))
+            || duration > 0 && Math.abs(song.optLong("trackTimeMillis") - duration) > 2500) continue;
+        if (norm(name).equals(norm(title)) && LyricsAuto.sameArtist(singer, artist)) return null;
+        // Some singers are spelled in kana there; the song's own spelling is the better guess.
+        return new String[] {name, singer.matches(".*[ぁ-ヿ].*") ? singers.get(singers.size() - 1) : singer};
+      }
+    }
+    return null;
   }
 
   static String originalTitle(Library.Track t, LyricsAuto.Fetcher fetch) throws Exception {

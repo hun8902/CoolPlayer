@@ -44,11 +44,4 @@ final class LyricsCatalog {
     {"펀치 (Punch)", "아픈 추억은 사랑이 아니었기를", "I Hope the Painful Memories Weren′t Love"},
     {"펀치 (Punch)", "이 밤이 가면 그대 올까요", "Memory"},
   };
-  // Stable public recording IDs for providers whose search endpoint can be unavailable.
-  // These hints are used only when title, artist and recording duration match.
-  static final String[][] BUGS = {
-    {"벤", "있을 때 잘할걸", "2775600", "234"},
-    {"린", "내 마음은 빛을 닮아", "6221221", "171"},
-    {"Sondia", "사랑이 될까요 (Possible Love)", "33277522", "231.613"}
-  };
 }

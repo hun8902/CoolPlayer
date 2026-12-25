@@ -1,6 +1,8 @@
 package com.coolplayer.android;
 
-import android.graphics.Typeface;
+import android.animation.*;
+import android.graphics.*;
+import android.os.Build;
 import android.text.*;
 import android.text.style.*;
 import android.view.*;
@@ -15,6 +17,9 @@ final class LyricsPanel {
   private long lyricTouchUntil;
   private ArrayList<Lyrics.Line> lines = new ArrayList<>();
   private final ArrayList<TextView> lyricViews = new ArrayList<>();
+  private ObjectAnimator glide;
+  /** Once the finger has been away for a while, the song takes the lines back. */
+  private final Runnable settle = () -> focus(true);
 
   LyricsPanel(MainActivity host, LinearLayout pane) {
     this.host = host;
@@ -25,13 +30,24 @@ final class LyricsPanel {
           @Override
           public boolean dispatchTouchEvent(MotionEvent event) {
             lyricTouchUntil = System.currentTimeMillis() + 4000;
+            if (glide != null) glide.cancel();
+            // Under a finger every line is there to be read.
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) focus(true);
+            host.handler.removeCallbacks(settle);
+            host.handler.postDelayed(settle, 4100);
             return super.dispatchTouchEvent(event);
           }
         };
     lyricScroll.setVerticalScrollBarEnabled(false);
     lyricScroll.setFillViewport(true);
+    // Lines come out of the dark at the top and sink back into it at the bottom.
+    lyricScroll.setVerticalFadingEdgeEnabled(true);
+    lyricScroll.setFadingEdgeLength(host.dp(56));
+    // On a low screen the fade must not take the lines themselves.
+    lyricScroll.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
+        lyricScroll.setFadingEdgeLength(Math.min(host.dp(56), (b - t) / 8)));
     lyricContent = host.column();
-    lyricContent.setPadding(host.dp(8), host.dp(44), host.dp(8), host.dp(100));
+    lyricContent.setPadding(0, host.dp(44), 0, host.dp(140));
     lyricScroll.addView(lyricContent);
     pane.addView(lyricScroll, new LinearLayout.LayoutParams(-1, 0, 1));
   }
@@ -39,6 +55,8 @@ final class LyricsPanel {
   void loadLyrics(Library.Track t) {
 
     lyricTouchUntil = 0;
+    host.handler.removeCallbacks(settle);
+    if (glide != null) glide.cancel();
     lyricScroll.scrollTo(0, 0);
     lyricContent.removeAllViews();
     lyricViews.clear();
@@ -46,6 +64,7 @@ final class LyricsPanel {
     activeLine = -1;
 
     lyricContent.setGravity(Gravity.TOP);
+    lyricContent.setPadding(host.dp(8), host.dp(44), host.dp(8), host.dp(140));
     if (t == null || t.lyrics.trim().isEmpty()) {
 
       lyricContent.setGravity(Gravity.CENTER);
@@ -54,9 +73,9 @@ final class LyricsPanel {
       lyricContent.addView(empty);
       host.space(lyricContent, 20);
       if (t != null) {
-        TextView fetch = host.button("가사 가져오기", () -> host.autoLyrics(t));
+        TextView fetch = host.button("가사 찾기", () -> host.findLyrics(t));
         fetch.setTag("guide-fetch-lyrics");
-        PlayerGlyph glyph = new PlayerGlyph("download", host.accent, host.dp(18));
+        PlayerGlyph glyph = new PlayerGlyph("search", host.accent, host.dp(18));
         glyph.setBounds(0, 0, host.dp(18), host.dp(18));
         fetch.setCompoundDrawablesRelative(glyph, null, null, null);
         fetch.setCompoundDrawablePadding(host.dp(8));
@@ -64,7 +83,7 @@ final class LyricsPanel {
         placement.gravity = Gravity.CENTER_HORIZONTAL;
         lyricContent.addView(fetch, placement);
         host.space(lyricContent, 8);
-        lyricContent.addView(host.pages.link("search", "가사 직접 검색", () -> host.searchLyrics(t)));
+        lyricContent.addView(host.pages.link("edit", "직접 입력", () -> host.editLyrics(t)));
         inside(t);
       }
       return;
@@ -73,10 +92,10 @@ final class LyricsPanel {
       TextView note = host.text("이 가사는 재생에 맞춰 움직이지 않습니다.", 13, host.muted);
       note.setGravity(Gravity.CENTER);
       lyricContent.addView(note);
-      lyricContent.addView(host.pages.link("clock", "싱크 가사 찾기", () -> host.autoLyrics(t)));
+      lyricContent.addView(host.pages.link("search", "싱크 가사 찾기", () -> host.findLyrics(t)));
       host.space(lyricContent, 12);
       TextView plain = host.text(t.lyrics,
-          host.fullLyrics ? Math.max(24, host.lyricFontSize()) : host.lyricFontSize(), host.ink);
+          host.lyricFontSize(), host.ink);
       plain.setLineSpacing(host.dp(8), 1.1f);
       lyricContent.addView(plain);
 
@@ -84,6 +103,8 @@ final class LyricsPanel {
     }
 
     lines = Lyrics.parse(t.lyrics, true);
+    // The lines bring their own margin: a softened line needs room around it.
+    lyricContent.setPadding(0, host.dp(44), 0, host.dp(140));
     boolean times = LyricFiles.settings(host).getBoolean("lyricTimes", false);
     Map<String, String> meanings = LyricTranslate.saved(host, t.lyrics);
     List<String> foreign = new ArrayList<>();
@@ -97,8 +118,8 @@ final class LyricsPanel {
           host.text(
               (times ? Library.time(line.time) + "   " : "")
                   + (line.text.trim().isEmpty() ? "♪" : line.text) + (under.isEmpty() ? "" : "\n" + under),
-              host.fullLyrics ? Math.max(24, host.lyricFontSize()) : host.lyricFontSize(),
-              host.muted);
+              host.lyricFontSize(),
+              host.ink);
       v.setTypeface(null, Typeface.BOLD);
       if (!under.isEmpty()) {
         SpannableString words = new SpannableString(v.getText());
@@ -106,8 +127,8 @@ final class LyricsPanel {
         v.setText(words, TextView.BufferType.SPANNABLE);
       }
       if (line.wordTimes != null) v.setText(v.getText(), TextView.BufferType.SPANNABLE);
-      v.setAlpha(.72f);
-      v.setPadding(0, host.dp(12), 0, host.dp(12));
+      v.setAlpha(.6f);
+      v.setPadding(host.dp(8), host.dp(12), host.dp(8), host.dp(12));
       v.setOnClickListener(
           view -> {
             if (host.player != null)
@@ -176,24 +197,50 @@ final class LyricsPanel {
         && lyricViews.get(activeLine).getText() instanceof Spannable) ((Spannable) lyricViews.get(activeLine).getText()).removeSpan(rest);
     words(current, at);
     if (current != activeLine) {
-      int previous = activeLine;
+      boolean first = activeLine == -1 && lyricViews.size() > 0 && lyricViews.get(0).getTag() == null;
       activeLine = current;
-      for (int i : new int[] {previous, current}) {
-        if (i < 0 || i >= lyricViews.size()) continue;
-        TextView line = lyricViews.get(i);
-        line.setTextColor(i == current ? host.ink : host.muted);
-        line.animate().alpha(i == current ? 1f : .72f).setDuration(200).start();
-      }
-      if (current >= 0
-          && host.getSharedPreferences("settings", 0).getBoolean("follow", true)
-          && System.currentTimeMillis() > lyricTouchUntil) {
+      focus(!first);
+      if (current >= 0 && follows() && System.currentTimeMillis() > lyricTouchUntil) {
         TextView line = lyricViews.get(current);
-
-        lyricScroll.post(
-            () ->
-                lyricScroll.smoothScrollTo(
-                    0, Math.max(0, line.getTop() - lyricScroll.getHeight() / 3)));
+        lyricScroll.post(() -> glide(Math.max(0, line.getTop() - lyricScroll.getHeight() / 3), !first));
       }
     }
+  }
+
+  private boolean follows() { return host.getSharedPreferences("settings", 0).getBoolean("follow", true); }
+
+  /** The line being sung is clear; the others step back the further away they are, until a finger asks for them. */
+  private void focus(boolean animate) {
+    boolean reading = activeLine < 0 || !follows() || System.currentTimeMillis() <= lyricTouchUntil;
+    animate &= ValueAnimator.areAnimatorsEnabled();
+    for (int i = 0; i < lyricViews.size(); i++) {
+      TextView line = lyricViews.get(i);
+      int away = Math.abs(i - activeLine);
+      float alpha = i == activeLine ? 1 : reading ? .6f : Math.max(.3f, .56f - .08f * (away - 1));
+      // The lines next to this one stay sharp, for those who sing along.
+      int soft = reading || away < 2 ? 0 : Math.min(3, away - 1);
+      boolean near = away < 9;
+      line.animate().cancel();
+      if (animate && near && line.getAlpha() != alpha) line.animate().alpha(alpha).setDuration(320).start();
+      else line.setAlpha(alpha);
+      if (!Integer.valueOf(soft).equals(line.getTag())) {
+        line.setTag(soft);
+        if (Build.VERSION.SDK_INT >= 31)
+          line.setRenderEffect(soft == 0 ? null
+              : RenderEffect.createBlurEffect(host.dp(1) * soft * .85f, host.dp(1) * soft * .85f, Shader.TileMode.DECAL));
+      }
+    }
+  }
+
+  private void glide(int to, boolean animate) {
+    if (glide != null) glide.cancel();
+    if (!animate || !ValueAnimator.areAnimatorsEnabled()) {
+      lyricScroll.scrollTo(0, to);
+      return;
+    }
+    glide = ObjectAnimator.ofInt(lyricScroll, "scrollY", lyricScroll.getScrollY(), to);
+    glide.setDuration(640);
+    glide.setInterpolator(new android.view.animation.PathInterpolator(.22f, .9f, .16f, 1f));
+    glide.start();
   }
 }

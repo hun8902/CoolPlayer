@@ -36,7 +36,7 @@ final class SheetRow {
     keys.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
     for (int step : new int[] {-500, -100, 100, 500}) {
       String size = (step < 0 ? "−" : "+") + (Math.abs(step) == 500 ? "0.5" : "0.1");
-      TextView key = a.button(size, () -> moved.accept(step));
+      TextView key = a.button(String.format(a.tr("%s초"), size), () -> moved.accept(step));
       key.setPadding(a.dp(14), a.dp(8), a.dp(14), a.dp(8));
       key.setMinWidth(a.dp(64));
       key.setContentDescription(a.tr(what) + " " + String.format(

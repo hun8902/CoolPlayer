@@ -18,6 +18,7 @@ final class LyricResolver {
   Lyrics.HttpFailure limited;
   final Set<String> unavailable = new HashSet<>();
   int count, rejected;
+  boolean silent;
 
   LyricResolver(Track t, Fetcher f) {
     song = t;
@@ -130,7 +131,7 @@ final class LyricResolver {
 
   Result search(String title, String artist, boolean approximate) throws Exception {
     if (unavailable.contains("lrclib.net")) return null;
-    if (queries.size() >= 8 || tried.size() >= 5 || !queries.add(title + "\n" + artist))
+    if (queries.size() >= 6 || tried.size() >= 5 || !queries.add(title + "\n" + artist))
       return null;
     if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException();
     ArrayList<JSONObject> ranked = new ArrayList<>();
@@ -177,28 +178,105 @@ final class LyricResolver {
     return null;
   }
 
-  Result bugs(String id, double seconds, boolean trusted) throws Exception {
-    if (unavailable.contains("music.bugs.co.kr")) return null;
-    if (!id.matches("\\d+") || LyricData.rejected(song, "Bugs:" + id)) return null;
+  /**
+   * Every service after the first is a bonus. If one is down or turns apps away, that says nothing
+   * about the song: the search goes on, and nothing is held back for it.
+   */
+  private void aside(Exception e) throws Exception {
+    if (Thread.currentThread().isInterrupted() || e instanceof InterruptedException
+        || e instanceof InterruptedIOException && !(e instanceof java.net.SocketTimeoutException)) throw new InterruptedIOException();
+    // Waiting for Wi-Fi is the queue's own answer, not the service's.
+    if (!(e instanceof Lyrics.HttpFailure) && String.valueOf(e.getMessage()).startsWith("Wi-Fi")) throw e;
+    if (!(e instanceof Lyrics.HttpFailure) || ((Lyrics.HttpFailure) e).status != 404) silent = true;
+  }
+
+  Result netease(String title, String artist) throws Exception {
+    if (song.duration <= 0) return null;
     try {
-      Result r =
-          Result.of(
-              "Bugs",
-              id,
-              song.title,
-              song.artist,
-              song.album,
-              seconds,
-              LyricsAuto.bugsLyrics(id, fetch));
-      if (!trusted) {
-        r.review = true;
-        r.reason = "저장한 벅스 연결 확인";
+      JSONArray songs = LyricsAuto.netease(title, artist, 0, fetch);
+      List<JSONObject> same = new ArrayList<>();
+      for (int i = 0; i < songs.length(); i++) {
+        JSONObject j = songs.getJSONObject(i);
+        if (plausible(j) && LyricsAuto.matches(j, song) && !LyricData.rejected(song, "NetEase:" + j.optString("id"))) same.add(j);
+        else rejected++;
       }
-      return consider(r) ? r : null;
+      count += songs.length();
+      same.sort(Comparator.comparingInt(
+          j -> LyricData.norm(song.album).equals(LyricData.norm(j.optString("albumName"))) ? 0 : 1));
+      for (JSONObject j : same.subList(0, Math.min(3, same.size()))) {
+        String id = j.optString("id");
+        if (!id.matches("[0-9]+") || !tried.add("NetEase:" + id)) continue;
+        Result r = Result.of("NetEase", id, j.optString("trackName"), j.optString("artistName"), j.optString("albumName"),
+            j.optDouble("duration"), LyricsAuto.neteaseLyrics(id, fetch));
+        if (consider(r)) return r;
+      }
     } catch (Exception e) {
-      failure(e);
+      aside(e);
+    }
+    return null;
+  }
+
+  /** Bugs often turns apps away, so it is asked last and only for what nobody else has. */
+  Result bugs() throws Exception {
+    Result kept = song.match;
+    try {
+      if (LyricsAuto.searchBugs(song, fetch) != null && consider(song.match)) return song.match;
+    } catch (Exception e) {
+      aside(e);
+    }
+    song.match = kept;
+    return null;
+  }
+
+  /**
+   * A song tagged in Korean or Japanese is often listed under its international title. The store says
+   * which one that is; the lyrics still have to match the singer and the length.
+   */
+  Result released() throws Exception {
+    if (song.duration <= 0) return null;
+    String[] name;
+    try {
+      name = Lyrics.released(song.title, song.artist, song.duration, fetch);
+    } catch (Exception e) {
+      aside(e);
       return null;
     }
+    if (name == null) return null;
+    Track named = song.copy();
+    named.title = name[0];
+    named.artist = name[1];
+    named.alias = song.artist;
+    named.lyricSource = named.lyricSearchTitle = "";
+    LyricResolver other = new LyricResolver(named, fetch);
+    other.tried.addAll(tried);
+    other.unavailable.addAll(unavailable);
+    Result r = other.exact(name[0], name[1]);
+    if (r == null) r = other.search(name[0], name[1], false);
+    if (r == null) r = other.netease(name[0], name[1]);
+    if (r == null) r = other.plain != null ? other.plain : other.review;
+    count += other.count;
+    unavailable.addAll(other.unavailable);
+    if (other.limited != null) limited = other.limited;
+    if (other.error != null) error = other.error;
+    silent |= other.silent;
+    if (r == null) return null;
+    if (!r.review && !names(r)) {
+      r.review = true;
+      r.reason = "다른 언어 제목으로 찾음 · 가수 및 길이 일치";
+    }
+    return consider(r) ? r : null;
+  }
+
+  /** The words themselves, or the listing, carry the title this song is tagged with. */
+  boolean names(Result r) {
+    String title = letters(Lyrics.bareTitle(song.title)), body = letters(LyricData.body(r.text));
+    boolean korean = title.matches(".*[가-힣].*");
+    return title.length() > 1 && (!korean || body.matches("(?s).*[가-힣].*"))
+        && (body.contains(title) || letters(r.title).contains(title) || letters(r.album).contains(title));
+  }
+
+  private static String letters(String s) {
+    return s.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", "");
   }
 
   /** Messages with a count stay Korean where they are thrown; this words them for the screen. */
@@ -221,28 +299,6 @@ final class LyricResolver {
       } catch (Exception e) {
         failure(e);
       }
-    for (String[] hint : LyricsCatalog.BUGS) {
-      double d = Double.parseDouble(hint[3]);
-      if (LyricsAuto.artistMatches(song, hint[0])
-          && LyricsAuto.sameTitle(song.title, hint[1], song.artist)
-          && Math.abs(song.duration / 1000d - d) <= 2.5) {
-        Result r = bugs(hint[2], d, true);
-        if (r != null) return r;
-      }
-    }
-    if (!unavailable.contains("music.bugs.co.kr") && song.lyricSource.startsWith("Bugs:")) {
-      String id = song.lyricSource.substring(5);
-      if (id.matches("[0-9]+"))
-        try {
-          double d = LyricsAuto.bugsDuration(id, fetch);
-          if (d > 0 && Math.abs(song.duration / 1000d - d) <= 2.5) {
-            Result saved = bugs(id, d, true);
-            if (saved != null) return saved;
-          }
-        } catch (Exception e) {
-          failure(e);
-        }
-    }
     LinkedHashSet<String> artists = new LinkedHashSet<>(LyricsAuto.artists(song.artist));
     if (!song.alias.isEmpty()) artists.addAll(LyricsAuto.artists(song.alias));
     if (artists.isEmpty()) throw new IOException("가수 정보 없음 · 곡명으로만 검색해 주세요");
@@ -258,6 +314,11 @@ final class LyricResolver {
         Result r = search(title, artist, false);
         if (r != null) return r;
       }
+    // One title is enough here: this service knows songs by all of their names.
+    Result elsewhere = netease(Lyrics.bareTitle(song.title), artists.iterator().next());
+    if (elsewhere != null) return elsewhere;
+    Result renamed = released();
+    if (renamed != null) return renamed;
     if (plain == null && review == null) {
       // Unverified edits stay in the review list. Do not change tags or assume a recording.
       String a = artists.iterator().next();
@@ -279,21 +340,12 @@ final class LyricResolver {
                   a,
                   true);
       }
-      if (review == null && !song.album.isEmpty() && !song.album.equals("앨범 없음")) {
-        if (fallback == null) fallback = search("", a, true);
-      }
       if (fallback != null) return fallback;
     }
-    if (!unavailable.contains("music.bugs.co.kr")) {
-      try {
-        String text = LyricsAuto.searchBugs(song, fetch);
-        if (text != null && consider(song.match)) return song.match;
-      } catch (Exception e) {
-        failure(e);
-      }
-    }
+    Result last = bugs();
+    if (last != null) return last;
     // A valid timed match wins immediately. Never settle for incomplete timing
-    // solely because the other provider asked us to wait.
+    // solely because the service asked us to wait.
     if (limited != null) {
       // Keep partial results local to this query. Never attach a song to the shared host cooldown.
       Result candidate = plain != null ? plain : review;
@@ -306,6 +358,8 @@ final class LyricResolver {
     if (error instanceof IOException)
       throw new IOException("가사 서비스 연결 실패 · 후보 " + count + "개", error);
     if (error != null) throw new IOException("가사 서비스 응답 오류", new IOException(error));
-    throw new IOException(count == 0 ? "맞는 가사가 없습니다" : "비슷한 곡 " + count + "개 가운데 같은 곡이 없습니다");
+    // With a service missing this is no final answer, and the next search may ask again.
+    throw new IOException(count == 0 ? "맞는 가사가 없습니다" : "비슷한 곡 " + count + "개 가운데 같은 곡이 없습니다",
+        silent ? new IllegalStateException("a service did not answer") : null);
   }
 }

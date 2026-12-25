@@ -18,6 +18,52 @@ final class TrackDetails {
     }
   }
 
+  /** What the file holds, each value under its name. */
+  static Map<String, String> facts(MainActivity a, Library.Track t) {
+    Map<String, String> out = new LinkedHashMap<>();
+    out.put("가수", t.artist);
+    out.put("앨범", t.album + (t.year.isEmpty() ? "" : " · " + t.year));
+    out.put("장르", t.genre);
+    out.put("길이", Library.time(t.duration));
+    if (t.clip()) out.put("원본에서 잘라낸 곳", Chapters.time(t.startMs) + " – " + Chapters.time(t.endMs));
+    Uri uri = Uri.parse(t.uri);
+    String size = "";
+    try (android.os.ParcelFileDescriptor fd = a.getContentResolver().openFileDescriptor(uri, "r")) {
+      if (fd != null && fd.getStatSize() >= 0) size = " · " + Formatter.formatFileSize(a, fd.getStatSize());
+    } catch (Exception e) {
+      out.put("상태", a.tr("파일을 열 수 없습니다. 권한이나 저장장치 연결을 확인하세요."));
+    }
+    out.put("파일", t.format + size);
+    MediaExtractor extractor = new MediaExtractor();
+    try {
+      extractor.setDataSource(a, uri, null);
+      for (int i = 0; i < extractor.getTrackCount(); i++) {
+        MediaFormat f = extractor.getTrackFormat(i);
+        String mime = f.getString(MediaFormat.KEY_MIME);
+        if (mime == null) continue;
+        List<String> parts = new ArrayList<>();
+        if (mime.startsWith("audio/")) {
+          int rate = number(f, MediaFormat.KEY_SAMPLE_RATE), channels = number(f, MediaFormat.KEY_CHANNEL_COUNT),
+              bits = number(f, MediaFormat.KEY_BIT_RATE);
+          if (rate == 0) rate = t.sampleRate;
+          if (rate > 0) parts.add(new java.text.DecimalFormat("0.#").format(rate / 1000d) + " kHz");
+          if (t.bitDepth > 0) parts.add(String.format(a.tr("%d비트"), t.bitDepth));
+          if (channels > 0) parts.add(a.tr(channels == 1 ? "모노" : channels == 2 ? "스테레오" : channels + " ch"));
+          if (bits > 0) parts.add(bits / 1000 + " kbps");
+          if (!parts.isEmpty()) out.putIfAbsent("소리", String.join(" · ", parts));
+        } else if (mime.startsWith("video/"))
+          out.putIfAbsent("화면", number(f, MediaFormat.KEY_WIDTH) + " × " + number(f, MediaFormat.KEY_HEIGHT));
+      }
+    } catch (Exception ignored) {
+      // The rest is still worth showing.
+    } finally {
+      extractor.release();
+    }
+    out.put("위치", place(t));
+    out.values().removeIf(v -> v.trim().isEmpty());
+    return out;
+  }
+
   static String describe(MainActivity a, Library.Track t) throws Exception {
     Uri uri = Uri.parse(t.uri);
     StringBuilder msg =
@@ -63,33 +109,29 @@ final class TrackDetails {
 
   static void show(MainActivity a, Library.Track t) {
     if (RemoteGuard.details(a, t)) return;
-    a.io.execute(
-        () -> {
-          String description;
-          try {
-            description = describe(a, t);
-          } catch (Exception e) {
-            description =
-                t.artist
-                    + "\n"
-                    + t.album
-                    + "\n"
-                    + t.format
-                    + " · "
-                    + Library.time(t.duration)
-                    + "\n"
-                    + a.tr("파일 권한 또는 형식을 확인하세요.");
-          }
-          String msg = description + "\n\n" + t.uri;
-          a.organizer.ui(
-              () ->
-                  new SheetDialog.Builder(a)
-                      .setTitle(t.title)
-                      .setMessage(msg)
-                      .setPositiveButton("닫기", null)
-                      .setNeutralButton("파일 다시 연결", (d, w) -> a.organizer.relink(t))
-                      .show());
-        });
+    a.io.execute(() -> {
+      Map<String, String> facts = facts(a, t);
+      a.organizer.ui(() -> {
+        Panel panel = new Panel(a, t.title);
+        LinearLayout card = a.pages.card();
+        card.setPadding(a.dp(16), a.dp(8), a.dp(16), a.dp(8));
+        for (Map.Entry<String, String> e : facts.entrySet()) {
+          LinearLayout row = a.row();
+          row.setGravity(android.view.Gravity.TOP);
+          row.setPadding(0, a.dp(8), 0, a.dp(8));
+          row.addView(a.text(e.getKey(), 14, a.muted), new LinearLayout.LayoutParams(a.dp(92), -2));
+          android.widget.TextView value = a.text(e.getValue(), 15, a.ink);
+          value.setTextIsSelectable(true);
+          row.addView(value, new LinearLayout.LayoutParams(0, -2, 1));
+          card.addView(row);
+        }
+        panel.view(card);
+        panel.space(8);
+        panel.action("edit", "곡 정보 편집", () -> { panel.dismiss(); TagEditor.open(a, Collections.singletonList(t)); });
+        panel.action("link", "파일 다시 연결", () -> { panel.dismiss(); a.organizer.relink(t); });
+        panel.show();
+      });
+    });
   }
 
   static String diagnosis(int code) {
@@ -155,6 +197,23 @@ final class TrackDetails {
     t.duration = to - from;
   }
 
+  /** A time to type, or to take from the song while it is being heard. */
+  private static Panel.Field moment(Panel panel, Library.Track t, String name, long at) {
+    MainActivity a = panel.a;
+    Panel.Field field = panel.text(name, Chapters.time(at));
+    field.rule(v -> {
+      try {
+        Chapters.millis(v);
+        return null;
+      } catch (IllegalArgumentException e) {
+        return "1:23.5처럼 분:초로 적어 주세요";
+      }
+    });
+    if (a.current() == t && a.player != null) panel.action("clock", String.format(a.tr("지금 듣는 곳을 %s으로"), a.tr(name)),
+        () -> field.input.setText(Chapters.time(t.startMs + a.player.getCurrentPosition())));
+    return field;
+  }
+
   static void edit(MainActivity a, Library.Track t) {
     a.io.execute(
         () -> {
@@ -165,61 +224,33 @@ final class TrackDetails {
                 Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
             a.organizer.ui(
                 () -> {
-                  LinearLayout box = a.column();
-                  EditText title = new EditText(a);
-                  title.setSingleLine();
-                  title.setText(t.title);
-                  box.addView(title);
-                  EditText start = a.media.time("시작", t.startMs), end = a.media.time("종료", t.endMs);
-                  box.addView(a.text("시작", 13, a.muted));
-                  box.addView(start);
-                  box.addView(a.text("종료", 13, a.muted));
-                  box.addView(end);
-                  new SheetDialog.Builder(a)
-                      .setTitle("구간 편집")
-                      .setMessage(String.format(a.tr("원본 길이 %s"), Chapters.time(duration)))
-                      .setView(box)
-                      .setNegativeButton("취소", null)
-                      .setPositiveButton(
-                          "저장",
-                          (d, w) -> {
-                            try {
-                              if (a.library.find(t.id) != t) return;
-                              Library.Track next = t.copy();
-                              change(
-                                  next,
-                                  title.getText().toString(),
-                                  Chapters.millis(start.getText().toString()),
-                                  Chapters.millis(end.getText().toString()),
-                                  duration);
-                              for (Library.Track other : a.library.tracks)
-                                if (other != t && other.mediaKey().equals(next.mediaKey()))
-                                  throw new IllegalArgumentException("이미 같은 구간이 있습니다.");
-                              long shift = t.startMs - next.startMs;
-                              if (shift != 0 && !t.lyrics.isEmpty()) {
-                                android.content.SharedPreferences p =
-                                    a.getSharedPreferences("settings", 0);
-                                p.edit()
-                                    .putLong(
-                                        "offset:" + t.id, p.getLong("offset:" + t.id, 0) + shift)
-                                    .apply();
-                              }
-                              a.library.replace(next);
-                              a.library.save(
-                                  next,
-                                  ok -> {
-                                    if (ok)
-                                      FolderSync.reload(
-                                          a.getApplicationContext(),
-                                          Collections.singleton(next.id));
-                                  });
-                              a.getSharedPreferences("positions", 0).edit().remove(t.id).apply();
-                              a.render();
-                            } catch (IllegalArgumentException e) {
-                              a.toast(e.getMessage());
-                            }
-                          })
-                      .show();
+                  Panel panel = new Panel(a, "구간 시작과 끝 바꾸기");
+                  panel.note(String.format(a.tr("원본 길이 %s"), Chapters.time(duration)));
+                  Panel.Field title = panel.text("제목", t.title).rule(v -> v.isEmpty() ? "제목을 입력해 주세요" : null);
+                  Panel.Field start = moment(panel, t, "시작", t.startMs), end = moment(panel, t, "끝", t.endMs);
+                  panel.show("저장", () -> {
+                    if (a.library.find(t.id) != t) return "곡이 바뀌었습니다. 다시 열어 주세요";
+                    Library.Track next = t.copy();
+                    try {
+                      change(next, title.text(), Chapters.millis(start.text()), Chapters.millis(end.text()), duration);
+                    } catch (IllegalArgumentException e) {
+                      return "원본 안에서 0.25초보다 긴 구간을 정해 주세요";
+                    }
+                    for (Library.Track other : a.library.tracks)
+                      if (other != t && other.mediaKey().equals(next.mediaKey())) return "이미 같은 구간이 있습니다.";
+                    long shift = t.startMs - next.startMs;
+                    if (shift != 0 && !t.lyrics.isEmpty()) {
+                      android.content.SharedPreferences p = a.getSharedPreferences("settings", 0);
+                      p.edit().putLong("offset:" + t.id, p.getLong("offset:" + t.id, 0) + shift).apply();
+                    }
+                    a.library.replace(next);
+                    a.library.save(next, ok -> {
+                      if (ok) FolderSync.reload(a.getApplicationContext(), Collections.singleton(next.id));
+                    });
+                    a.getSharedPreferences("positions", 0).edit().remove(t.id).apply();
+                    a.render();
+                    return null;
+                  });
                 });
           } catch (Exception e) {
             a.toast("원본 길이를 확인할 수 없습니다.");

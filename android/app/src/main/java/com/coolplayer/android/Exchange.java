@@ -7,18 +7,21 @@ import org.json.*;
 /** Portable playlist. Paths, identifiers and permissions never cross the device boundary. */
 final class Exchange {
   static void menu(Studio s) {
-    s.menu(
-        "Mac과 곡 정보 주고받기",
-        Studio.parts("재생목록 보내기|지금 듣는 곡과 위치 보내기|받은 파일 열기"),
-        i -> {
-          MainActivity a = s.a;
-          if (i == 0) s.pickList(name -> send(s, name, a.library.playlist(name)));
-          else if (i == 1) {
-            Track t = a.current();
-            if (t != null) send(s, t.title, Collections.singletonList(t));
-            else a.toast("먼저 곡을 재생하세요");
-          } else s.readText(raw -> receive(s, raw));
-        });
+    MainActivity a = s.a;
+    Panel panel = new Panel(a, "파일로 주고받기");
+    panel.note("무선 연결이 어려울 때 재생목록과 곡 정보를 파일로 옮깁니다. 음악 파일은 옮기지 않습니다.");
+    Bridge.row(panel, "playlist", "재생목록 보내기", "보낼 재생목록을 고릅니다", () -> s.pickList(name -> send(s, name, a.library.playlist(name))));
+    Track now = a.current();
+    if (now != null) Bridge.row(panel, "clock", "지금 듣는 곡과 위치 보내기", now.title, () -> send(s, now.title, Collections.singletonList(now)));
+    lyrics(s, panel);
+    panel.section("받기");
+    Bridge.row(panel, "download", "받은 파일 열기", "", () -> s.readText(raw -> receive(s, raw)));
+    panel.show();
+  }
+
+  /** What is sent besides titles, asked in the same place as the sending itself. */
+  static void lyrics(Studio s, Panel panel) {
+    panel.toggle("가사와 즐겨찾기도 함께 보내기", s.on("sendLyrics"), on -> s.put("sendLyrics", on ? "1" : ""));
   }
 
   static String key(String title, String artist) {
@@ -56,24 +59,13 @@ final class Exchange {
   }
 
   static void send(Studio s, String name, List<Track> songs) {
-    s.menu(
-        "포함할 정보",
-        Studio.parts("곡 정보와 재생 위치|가사와 즐겨찾기도 포함"),
-        i -> {
-          try {
-            MainActivity a = s.a;
-            String raw =
-                encode(
-                    name,
-                    songs,
-                    a.current(),
-                    a.player == null ? 0 : a.player.getCurrentPosition(),
-                    i == 1);
-            s.writeText("CoolPlayer.json", raw);
-          } catch (Exception e) {
-            s.a.toast("최대 5천 곡 · 2MB 이내의 목록을 선택하세요");
-          }
-        });
+    try {
+      MainActivity a = s.a;
+      s.writeText("CoolPlayer.json", encode(name, songs, a.current(),
+          a.player == null ? 0 : a.player.getCurrentPosition(), s.on("sendLyrics")));
+    } catch (Exception e) {
+      s.a.toast("최대 5천 곡 · 2MB 이내의 목록을 선택하세요");
+    }
   }
 
   static Track match(List<Track> choices, long ms) {
@@ -118,7 +110,8 @@ final class Exchange {
       long pos = data.optLong("position", 0);
       s.menu(
           String.format(a.tr("%1$d곡 일치 · %2$d곡 제외"), hits.size(), items.length() - hits.size()),
-          Studio.parts("목록 미리보기 · 저장|즐겨찾기 추가 · 빈 가사만 채우기" + (at < 0 ? "" : "|재생 위치 이어받기")),
+          Studio.parts("재생목록으로 저장|즐겨찾기와 빠진 가사만 받기" + (at < 0 ? "" : "|보낸 위치부터 이어 듣기")),
+          Studio.parts("playlist|heart" + (at < 0 ? "" : "|play")),
           op -> {
             if (op == 0) s.preview(data.optString("name", "Mac"), hits);
             else if (op == 1) {

@@ -134,7 +134,7 @@ final class RemoteMusic {
       line(box, "link", l.name, l.kind() + " · " + Nas.readable(l.address), () -> {
         sheet[0].dismiss();
         new RemoteBrowser(nas, l).show();
-      }, () -> s.menu(l.name, Studio.parts("열기|연결 정보 편집|서버 삭제"), i -> {
+      }, () -> s.menu(l.name, Studio.parts("열기|연결 정보 편집|서버 삭제"), Studio.parts("folder|edit|trash"), i -> {
         sheet[0].dismiss();
         if (i == 0) new RemoteBrowser(nas, l).show();
         else if (i == 1) nas.edit(l, null, null);
@@ -156,7 +156,7 @@ final class RemoteMusic {
     List<RemoteSaver.Item> left = RemoteSaver.running() ? Collections.emptyList() : RemoteSaver.unfinished(a);
     if (!left.isEmpty())
       a.pages.row(more, "history", "중단된 저장 이어받기", String.format(a.tr("노래 %d곡"), left.size()), a.accent, () ->
-          s.menu("중단된 저장 이어받기", Studio.parts("이어받기|남은 저장 목록 비우기"), i -> {
+          s.menu("중단된 저장 이어받기", Studio.parts("이어받기|남은 저장 목록 비우기"), Studio.parts("download|trash"), i -> {
             sheet[0].dismiss();
             if (i == 0) RemoteSaver.begin(a, left);
             else RemoteLogins.work.execute(() -> RemoteSaver.forget(a));
@@ -335,7 +335,8 @@ final class RemoteMusic {
 
   private void saved(File f, Track t, SheetDialog sheet) {
     String title = title(f, t);
-    s.menu(title, Studio.parts(t == null ? "보관함에 추가|파일로 내보내기|저장한 파일 삭제" : "재생|파일로 내보내기|저장한 파일 삭제"), i -> {
+    s.menu(title, Studio.parts(t == null ? "보관함에 추가|파일로 내보내기|저장한 파일 삭제" : "재생|파일로 내보내기|저장한 파일 삭제"),
+        Studio.parts((t == null ? "add" : "play") + "|export|trash"), i -> {
       if (i == 0 && t != null) a.play(Collections.singletonList(t), 0);
       else if (i == 0) {
         sheet.dismiss();

@@ -89,9 +89,9 @@ final class Practice {
       if (words) {
         keys.addView(a.button("들으면서 맞추기", () -> tap(t)));
         keys.addView(a.button("자동으로 맞추기", () -> LyricTiming.draft(a, t.copy())));
-        keys.addView(a.button("시간 있는 가사 찾기", () -> a.searchLyrics(t)));
+        keys.addView(a.button("싱크 가사 찾기", () -> a.findLyrics(t)));
       } else {
-        keys.addView(a.button("가사 찾기", () -> a.searchLyrics(t)));
+        keys.addView(a.button("가사 찾기", () -> a.findLyrics(t)));
         keys.addView(a.button("직접 적기", () -> editor("가사 적기", "", v -> commit(t, v))));
       }
       card.addView(keys);
@@ -100,7 +100,7 @@ final class Practice {
     panel.section("싱크 만들기");
     LinearLayout make = a.pages.card();
     row(make, "clock", "들으면서 싱크 맞추기", "노래를 들으며 줄이 시작할 때마다 누릅니다", words, () -> tap(t));
-    row(make, "history", "가사 시간 당기기·늦추기", "가사가 노래보다 빠르거나 느릴 때", ready, () -> move(t));
+    row(make, "history", "일부 줄만 시간 옮기기", "중간부터 가사가 어긋날 때", ready, () -> move(t));
     row(make, "tools", "자동으로 맞추기", "소리 크기로 시간을 짐작합니다. 저장 전에 확인할 수 있습니다", words,
         () -> LyricTiming.draft(a, t.copy()));
     row(make, "edit", "가사 직접 고치기", "", true, () -> editor("가사 고치기", t.lyrics, v -> commit(t, v)));
@@ -275,9 +275,9 @@ final class Practice {
       return;
     }
     Line[] chosen = {lines.get(0)};
-    int[] scope = {ALL};
+    int[] scope = {ONWARD};
     long[] total = {0};
-    Panel panel = new Panel(a, "가사 시간 당기기·늦추기");
+    Panel panel = new Panel(a, "일부 줄만 시간 옮기기");
     LinearLayout stage = a.column();
     stage.setBackground(a.dockSurface(18));
     stage.setPadding(a.dp(16), a.dp(12), a.dp(8), a.dp(14));
@@ -304,7 +304,7 @@ final class Practice {
     amount.setTypeface(null, Typeface.BOLD);
     amount.setPadding(a.dp(4), a.dp(12), a.dp(4), a.dp(8));
     amount.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-    panel.choice("옮길 가사", new String[] {"전체", "고른 줄부터 끝까지", "고른 줄만"}, 0, i -> {
+    panel.choice("옮길 가사", new String[] {"전체", "고른 줄부터 끝까지", "고른 줄만"}, ONWARD, i -> {
       scope[0] = i;
       list.setVisibility(i == ALL ? View.GONE : View.VISIBLE);
       draw[0].run();
@@ -315,7 +315,6 @@ final class Practice {
       draw[0].run();
     }));
     panel.note("앞으로 옮기면 가사가 더 빨리 나옵니다.");
-    list.setVisibility(View.GONE);
     TextView[] rows = new TextView[Math.min(lines.size(), 400)];
     for (int i = 0; i < rows.length; i++) {
       int index = i;

@@ -79,6 +79,7 @@ final class StatsPage {
   /** Short enough to stand above a column. */
   private String brief(long ms) {
     long minutes = ms / 60000;
+    if (ms > 0 && minutes == 0) return "<" + String.format(a.tr("%d분"), 1);
     return minutes < 60 ? String.format(a.tr("%d분"), minutes)
         : String.format(a.tr("%s시간"), minutes >= 600 ? String.valueOf(Math.round(minutes / 60.))
             : String.format(Locale.ROOT, "%.1f", minutes / 60.).replace(".0", ""));

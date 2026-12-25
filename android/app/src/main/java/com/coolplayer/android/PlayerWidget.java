@@ -68,7 +68,10 @@ public class PlayerWidget extends AppWidgetProvider {
     if (ids.length == 0) return;
     RemoteViews v = new RemoteViews(c.getPackageName(), layout);
     String title = c.getSharedPreferences("playback", 0).getString("title", "Cool Player"),
-        artist = c.getSharedPreferences("playback", 0).getString("artist", "음악을 선택하세요");
+        artist = c.getSharedPreferences("playback", 0).getString("artist", "");
+    // Nothing chosen yet. Earlier versions stored these words themselves, in Korean.
+    if ("음악을 선택하세요".equals(artist) || artist.isEmpty() && "Cool Player".equals(title))
+      artist = AppLanguage.text(c, "음악을 선택하세요");
     if ("1".equals(c.getSharedPreferences("settings", 0).getString("studio.widgetDark", ""))) {
       v.setInt(R.id.widget_open, "setBackgroundColor", 0xff17191e);
       v.setTextColor(R.id.widget_title, Color.WHITE);

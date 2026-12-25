@@ -5,7 +5,7 @@ import android.media.audiofx.Equalizer;
 
 /** Applies app presets only to this player's audio session. Gains are millibels. */
 final class AppEqualizer {
-  static final String[] NAMES = {"끔", "플랫", "어쿠스틱", "저음 강조", "저음 줄이기", "클래식", "댄스", "일렉트로닉", "힙합", "재즈", "록", "보컬 강조"};
+  static final String[] NAMES = {"끔", "평평하게", "어쿠스틱", "저음 강조", "저음 줄이기", "클래식", "댄스", "일렉트로닉", "힙합", "재즈", "록", "보컬 강조"};
   static final int[][] GAINS = {
       {0,0,0,0,0}, {0,0,0,0,0}, {200,100,0,150,200}, {500,300,0,-100,-100},
       {-500,-300,0,0,0}, {200,0,-100,100,300}, {400,200,-100,200,300},

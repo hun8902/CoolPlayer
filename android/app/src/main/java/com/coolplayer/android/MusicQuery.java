@@ -35,6 +35,15 @@ final class MusicQuery {
     return true;
   }
 
+  /** What the words ask for, or null when they are only a name. */
+  static MusicQuery of(String words) {
+    try {
+      return new MusicQuery(words, System.currentTimeMillis());
+    } catch (IllegalArgumentException onlyAName) {
+      return null;
+    }
+  }
+
   MusicQuery(String text, long now) {
     if (text.length() > 300) throw new IllegalArgumentException();
     String q = Studio.compact(text);
@@ -49,6 +58,9 @@ final class MusicQuery {
           "‘%s’", word);
     }
     q = keywords.replaceAll("").replace("목록", "").replace("기록", "");
+    // "90년대" and "00년대" as people say them.
+    Matcher decade = Pattern.compile("(?<![0-9])([0-9])0년대").matcher(q);
+    if (decade.find()) q = decade.replaceFirst((Integer.parseInt(decade.group(1)) < 4 ? "20" : "19") + "$10년대");
     int year = number(q, "((?:19|20)[0-9]{2})년");
     if (year > 0) {
       int end = year + (q.contains(year + "년대") ? 9 : 0);
@@ -143,48 +155,18 @@ final class MusicQuery {
     return total;
   }
 
-  static void show(Studio s) {
-    show(s, "");
+  String describe(MainActivity a) {
+    return summary.stream()
+        .map(part -> String.format(a.tr((String) part[0]), Arrays.copyOfRange(part, 1, part.length)))
+        .collect(java.util.stream.Collectors.joining(" · "));
   }
 
-  static void show(Studio s, String input) {
-    MainActivity a = s.a;
-    Panel panel = new Panel(a, "문장으로 곡 찾기");
-    panel.note("듣고 싶은 음악을 말하듯이 적어 주세요. 기기 안에서만 찾습니다.");
-    Panel.Field field = panel.text("찾을 내용", input).hint("2000년대 발라드 중 가사가 있는 곡 30분");
-    field.rule(v -> {
-      if (v.isEmpty()) return "찾을 내용을 입력해 주세요";
-      try {
-        new MusicQuery(v, 0);
-        return null;
-      } catch (IllegalArgumentException e) {
-        return "알아듣지 못했습니다. 연도, 장르, 들은 때를 적거나 가수·제목을 큰따옴표로 묶어 주세요";
-      }
-    });
-    a.space(panel.box, 10);
-    Panel.Flow keys = new Panel.Flow(a);
-    for (String example : new String[] {"비 오는 날 조용한 곡", "운전하면서 자주 들은 신나는 곡 1시간", "최근 한 달 동안 안 들은 즐겨찾기",
-        "별점 4 이상 발라드"})
-      keys.addView(a.button(example, () -> field.input.setText(example)));
-    panel.view(keys);
-    panel.note("가수나 제목은 큰따옴표로 묶어 주세요.");
-    panel.show("찾기", () -> {
-      MusicQuery query = new MusicQuery(field.text(), System.currentTimeMillis());
-      List<Track> songs = new ArrayList<>(a.library.tracks);
-      s.report(songs, r -> {
-        long ms = query.select(songs, r);
-        Panel found = new Panel(a, "이렇게 찾았습니다");
-        found.note(query.summary.stream()
-            .map(part -> String.format(a.tr((String) part[0]), Arrays.copyOfRange(part, 1, part.length)))
-            .collect(java.util.stream.Collectors.joining(" · ")) + "\n\n" + String.format(a.tr("%d곡"), songs.size()) + " · "
-            + Library.time(ms));
-        found.also("다시 입력", () -> show(s, field.text()));
-        found.show("결과 보기", () -> {
-          s.preview(a.tr("문장으로 곡 찾기"), songs);
-          return null;
-        });
-      });
-      return null;
+  static void run(Studio s, String words) {
+    MusicQuery query = new MusicQuery(words, System.currentTimeMillis());
+    List<Track> songs = new ArrayList<>(s.a.library.tracks);
+    s.report(songs, r -> {
+      query.select(songs, r);
+      s.preview(query.describe(s.a), songs);
     });
   }
 }

@@ -559,31 +559,5 @@
       "instrumental": false
     },
     "source": "LRCLIB"
-  },
-  {
-    "local": {
-      "title": "내 마음은 빛을 닮아",
-      "artist": "린",
-      "album": "내 마음은 빛을 닮아",
-      "duration": 171000
-    },
-    "record": {
-      "id": 6221221,
-      "duration": 171
-    },
-    "source": "Bugs"
-  },
-  {
-    "local": {
-      "title": "사랑이 될까요 (Possible Love)",
-      "artist": "Sondia",
-      "album": "No Gain No Love (Original Soundtrack)",
-      "duration": 231613
-    },
-    "record": {
-      "id": 33277522,
-      "duration": 231.613
-    },
-    "source": "Bugs"
   }
 ]

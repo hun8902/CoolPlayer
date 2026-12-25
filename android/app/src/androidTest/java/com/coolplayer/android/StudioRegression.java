@@ -109,7 +109,7 @@ public final class StudioRegression extends Instrumentation {
         a.navigateBack();
         check(!a.pages.active() && a.current() == first, "back to library with same track");
       });
-      dialog(() -> MusicQuery.show(s));
+      dialog(() -> SongFinder.show(s, ""));
       Library.Track qaSong = first.copy();
       qaSong.genre = "Ballad";
       qaSong.year = "2009";
@@ -141,6 +141,14 @@ public final class StudioRegression extends Instrumentation {
               && mix.size() == 1
               && mix.get(0) == qaSong,
           "time budget");
+      String[][] decades = {{"90년대", "1995"}, {"00년대 노래", "2003"}, {"1980년대", "1988"}, {"2010년대", "2010"}};
+      for (String[] d : decades) {
+        Library.Track old = qaSong.copy();
+        old.year = d[1];
+        check(new MusicQuery(d[0], 0).matches(old, row), "decade " + d[0]);
+        old.year = "1971";
+        check(!new MusicQuery(d[0], 0).matches(old, row), "other decade " + d[0]);
+      }
       check(new MusicQuery("\"비 오는 날\"", 0).matches(qaSong, row), "quoted tag");
       Quality quality = new Quality();
       quality.open(48000, 2);

@@ -13,13 +13,13 @@ final class LibraryCleanup {
   LibraryCleanup(MainActivity a) { this.a = a; }
 
   void menu() {
-    new SheetDialog.Builder(a).setTitle("보관함 정리")
-        .setNavigationItems(new String[]{"폴더별로 제거", "연결 끊긴 파일 찾기", "앨범별로 제거", "폴더 자동 동기화"},
+    new SheetDialog.Builder(a).setTitle("보관함 정리").setIcons("search", "repeat", "folder", "album")
+        .setNavigationItems(new String[]{"연결 끊긴 파일 찾기", "폴더 자동 동기화", "폴더별로 제거", "앨범별로 제거"},
             (d,w) -> {
-              if (w == 0) folders();
-              if (w == 1) a.organizer.check();
-              if (w == 2) albums();
-              if (w == 3) a.organizer.folders();
+              if (w == 0) a.organizer.check();
+              if (w == 1) a.organizer.folders();
+              if (w == 2) folders();
+              if (w == 3) albums();
             }).show();
   }
 

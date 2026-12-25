@@ -69,6 +69,8 @@ abstract class ScreenTest extends Instrumentation {
     if (v == null) v = seen(words);
     if (v == null) throw new AssertionError("not on screen: " + words);
     while (v != null && !v.hasOnClickListeners()) v = v.getParent() instanceof View ? (View) v.getParent() : null;
+    // performClick() also works on a control that a finger cannot press.
+    if (v != null && !v.isEnabled()) throw new AssertionError("switched off: " + words);
     if (v == null) throw new AssertionError("not a button: " + words);
     v.performClick();
   }

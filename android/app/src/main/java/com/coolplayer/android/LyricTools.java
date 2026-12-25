@@ -126,6 +126,7 @@ final class LyricTools {
     s.menu(
         "가사 검색 범위",
         Studio.parts("보관함 전체|폴더|앨범|재생목록|여러 곡 직접 선택"),
+        Studio.parts("music|folder|album|playlist|edit"),
         i -> {
           if (i == 0) {
             home();
@@ -155,17 +156,12 @@ final class LyricTools {
   void options() {
     LinearLayout box = a.column();
     SharedPreferences p = LyricJob.prefs(a);
-    box.addView(
-        a.text(
-            "자동 검색을 켜면 새로 추가한 곡 중 가사가 없는 곡만 자동으로 찾습니다.\n\n"
-                + "곡명, 가수, 앨범명과 녹음 ID를 LRCLIB, 벅스, MusicBrainz에 보냅니다. 음원 파일은 보내지 않습니다.",
-            14,
-            a.muted));
     a.settingSwitch(
         box,
         "새 곡 가사 자동 검색",
         p.getBoolean("auto", false),
         b -> p.edit().putBoolean("auto", b).apply());
+    about(box, "가사가 없는 새 곡만 찾습니다. 곡명, 가수, 앨범만 보내고 음원 파일은 보내지 않습니다.");
     a.settingSwitch(
         box,
         "Wi-Fi에서만 여러 곡 검색",
@@ -175,6 +171,7 @@ final class LyricTools {
           if (a.getSystemService(android.app.job.JobScheduler.class).getPendingJob(LyricJob.ID)
               != null) LyricJob.schedule(a);
         });
+    about(box, "끄면 모바일 데이터로도 찾습니다.");
     a.settingSwitch(
         box,
         "가사 앞에 시간 표시",
@@ -189,6 +186,12 @@ final class LyricTools {
       a.settingRow(box, "history", "최근 가사 변경 되돌리기", "", () -> { d.dismiss(); undo(); });
       d.show();
     } else new SheetDialog.Builder(a).setTitle("가사 설정").setView(box).show();
+  }
+
+  private void about(LinearLayout box, String words) {
+    android.widget.TextView note = a.text(words, 13, a.muted);
+    note.setPadding(a.dp(4), 0, a.dp(64), a.dp(14));
+    box.addView(note);
   }
 
   void offer(List<Track> list, int op) {
@@ -703,24 +706,22 @@ final class LyricTools {
     if (t == null) return;
     Track before = t.copy();
     String[] actions = {
-      "자동으로 찾기",
-      "직접 검색",
+      "가사 찾기",
+      "가사 편집",
       "검색할 곡 정보",
       "저장한 검색 정보 지우기",
       LyricData.locked(t) ? "가사 잠금 해제" : "가사 잠금",
       LyricData.instrumental(t) ? "연주곡 해제" : "연주곡으로 지정",
-      "잘못된 가사 다시 찾기",
+      "지금 가사가 틀렸어요",
       "제외한 가사 다시 표시",
       "이전 가사 복원",
       "싱크 자동 맞춤",
-      "가사 연습",
-      "가사 설정",
-      "보관함 전체 가사 관리"
+      "가사 연습"
     };
     LinearLayout box = a.column();
     SheetDialog dialog = new SheetDialog.Builder(a).setTitle(t.title)
         .setMessage(LyricJob.shown(a, LyricData.inspect(t.lyrics, t.duration).label() + " · "
-            + (t.lyricSource.isEmpty() ? "기존 보관함" : t.lyricSource))
+            + (t.lyricSource.isEmpty() ? "기존 보관함" : Result.where(t.lyricSource)))
             + (t.lyricSearchTitle.isEmpty() ? "" : "\n" + t.lyricSearchTitle + "  " + t.lyricArtist))
         .setView(box).create();
     java.util.function.IntConsumer choose = i -> {
@@ -731,10 +732,10 @@ final class LyricTools {
       }
       switch (i) {
         case 0:
-          a.autoLyrics(t);
+          a.findLyrics(t);
           return;
         case 1:
-          a.searchLyrics(t);
+          a.editLyrics(t);
           return;
         case 2:
           s.form(
@@ -792,41 +793,28 @@ final class LyricTools {
         case 10:
           new Practice(s).show(t);
           return;
-        case 11:
-          options();
-          return;
-        case 12:
-          home();
-          return;
       }
       a.library.save(t);
       a.pages.lyrics.changed();
       a.toast("가사 설정을 저장했습니다");
     };
-    java.util.function.BiConsumer<LinearLayout, Integer> row = (group, i) ->
-        a.settingRow(group, SheetDialog.menuIcon(actions[i]), actions[i], "", () -> choose.accept(i));
-    if (!optionsOnly) {
-      row.accept(box, 0);
-      row.accept(box, 1);
-      row.accept(box, 6);
-    }
-    LinearLayout search = a.fold(box, "검색 설정", optionsOnly);
-    row.accept(search, 2);
-    if (!t.lyricSearchTitle.isEmpty() || !t.lyricArtist.isEmpty() || !t.lyricRecording.isEmpty() || !t.lyricSource.isEmpty())
-      row.accept(search, 3);
-    if (!t.lyricRejected.isEmpty()) row.accept(search, 7);
-    if (optionsOnly) row.accept(search, 6);
-    LinearLayout editing = a.fold(box, "가사 편집", false);
-    a.settingRow(editing, "edit", "가사 편집", "", () -> { dialog.dismiss(); a.editLyrics(t); });
-    row.accept(editing, 9);
-    row.accept(editing, 10);
-    LinearLayout protect = a.fold(box, "저장된 가사", false);
-    for (int i : new int[]{4, 5, 8}) row.accept(protect, i);
-    if (!optionsOnly) {
-      LinearLayout settings = a.fold(box, "가사 관리", false);
-      row.accept(settings, 11);
-      if (!a.pages.inLyrics) row.accept(settings, 12);
-    }
+    java.util.function.BiConsumer<LinearLayout, Integer> row = (card, i) ->
+        a.settingRow(card,
+            new String[] {"search", "edit", "info", "close", "lock", "music", "remove", "back", "history", "clock", "repeat"}[i],
+            actions[i], "", () -> choose.accept(i));
+    java.util.function.Consumer<int[]> group = list -> {
+      if (box.getChildCount() > 0) a.space(box, 12);
+      LinearLayout card = a.column();
+      card.setBackground(a.shape(a.darkTheme ? 0xff2c2c2e : android.graphics.Color.WHITE, 18));
+      card.setClipToOutline(true);
+      for (int i : list) if (i >= 0) row.accept(card, i);
+      box.addView(card);
+    };
+    boolean words = !t.lyrics.trim().isEmpty();
+    if (!optionsOnly) group.accept(new int[] {0, 1, words && !LyricData.inspect(t.lyrics, t.duration).valid() ? 9 : -1, 10});
+    boolean searched = !(t.lyricSearchTitle + t.lyricArtist + t.lyricRecording + t.lyricSource).isEmpty();
+    group.accept(new int[] {words ? 6 : -1, 2, searched ? 3 : -1, t.lyricRejected.isEmpty() ? -1 : 7});
+    group.accept(new int[] {4, 5, 8});
     dialog.show();
   }
 }

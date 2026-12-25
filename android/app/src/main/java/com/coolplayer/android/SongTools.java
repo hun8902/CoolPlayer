@@ -23,7 +23,6 @@ final class SongTools {
     menu.item("wave", "녹음과 악기 연습실", () -> s.rehearsal.show(t));
     if (android.os.Build.VERSION.SDK_INT >= 34) menu.item("link", "USB DAC로 재생 (실험 기능)", () -> UsbOutput.show(s, t));
     menu.section("만들기");
-    if (!t.video && !t.missing) menu.item("bell", "벨소리로 설정", () -> Ringtone.show(a, t));
     if (!LyricData.missing(t)) menu.item("album", "가사 이미지 공유", () -> ShareCards.lyrics(a, t));
     if (!t.clip()) menu.item("queue", "긴 음원을 곡별로 나누기", () -> Concert.show(s, t));
     if (android.os.Build.VERSION.SDK_INT >= 28 && !t.clip() && !t.missing)

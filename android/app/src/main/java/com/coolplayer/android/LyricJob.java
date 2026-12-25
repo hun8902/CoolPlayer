@@ -27,7 +27,7 @@ public final class LyricJob extends JobService {
 
   static class Journal extends SQLiteOpenHelper {
     Journal(Context c) {
-      super(c, "lyricJobs.db", null, 4);
+      super(c, "lyricJobs.db", null, 5);
     }
 
     public void onCreate(SQLiteDatabase db) {
@@ -48,6 +48,12 @@ public final class LyricJob extends JobService {
             + " WHERE status='waiting' AND op IN (?,?)", new Object[]{UPGRADE, CHECK});
       }
       if (from < 4 && to >= 4) d.execSQL("ALTER TABLE work ADD COLUMN at INTEGER NOT NULL DEFAULT 0");
+      // Songs were held back for a service that never answers apps, and misses did not know
+      // the international titles yet. Both may be asked again.
+      if (from < 5 && to >= 5) {
+        d.execSQL("UPDATE work SET retryAt=0,limited=0,note='대기' WHERE status='waiting' AND limited>0");
+        d.execSQL("UPDATE work SET at=0 WHERE status='none'");
+      }
     }
   }
 
@@ -127,7 +133,10 @@ public final class LyricJob extends JobService {
           // A lost reservation should be resumable, never silently restarted on launch.
           edit.putBoolean("paused", true).putString("status", "검색이 중단되었습니다. 이어서 실행을 눌러 주세요");
         }
-        edit.apply();
+        boolean held = p.contains(RETIRED + ":code");
+        edit.remove(RETIRED).remove(RETIRED + ":code").remove(RETIRED + ":strikes").apply();
+        // The reservation is still timed for that service's pause. Its songs are free to go now.
+        if (held && left > 0 && !p.getBoolean("paused", false)) submit(c, 0);
       } catch (Exception e) {
         // Never cancel a reservation or discard rows if storage cannot be read.
         android.util.Log.w("LyricJob", "Could not reconcile lyric queue", e);
@@ -136,6 +145,14 @@ public final class LyricJob extends JobService {
         if (result != null) result.finish();
       }
     });
+  }
+
+  // Earlier versions held songs back under this name.
+  private static final String RETIRED = "cooldown:" + Lyrics.BUGS;
+
+  /** Bugs is left alone for some hours after it turned the app away. Nothing ever waits for it. */
+  private static String pauseKey(String host) {
+    return (host.equals(Lyrics.BUGS) ? "rest:" : "cooldown:") + host;
   }
 
   static final String IDLE = "대기 중인 가사 검색이 없습니다";
@@ -148,6 +165,8 @@ public final class LyricJob extends JobService {
 
   /** Statuses and notes are stored and compared as written; this is how they read on screen. */
   static String shown(Context c, String stored) {
+    // Earlier versions wrote the names of the services into their notes.
+    stored = stored.replaceAll("(LRCLIB|벅스|MusicBrainz|iTunes) (요청 제한|일시 장애|응답|연결 오류)", Lyrics.SERVICE + " $2");
     if (stored.isEmpty() || AppLanguage.language(c).equals("ko")) return stored;
     if (stored.contains("\n")) return shownParts(c, stored, "\n");
     String whole = AppLanguage.text(c, stored);
@@ -407,18 +426,19 @@ public final class LyricJob extends JobService {
       return false;
     }
     long at = Math.max(limit.until,
-        System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(15L << Math.min(4, item.limited)));
+        System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(1L << Math.min(4, item.limited)));
     db.execSQL("UPDATE work SET note=?,retryAt=?,limited=limited+1 WHERE id IS ? AND run IS ? AND status='waiting'",
         new Object[] {limit.getMessage() + " · " + retryTime(at) + " 이후 재시도", at, item.id, item.run});
     return true;
   }
 
-  /** While the services rest, nothing is asked and no song is charged for it. */
+  /** While the service rests, nothing is asked and no song is charged for it. */
   static long resting(Context c) {
-    Lyrics.HttpFailure main = cooldown(c, "lrclib.net"), other = cooldown(c, "music.bugs.co.kr");
-    if (main == null) return 0;
-    if (other != null) return Math.min(main.until, other.until);
-    return main.until - System.currentTimeMillis() < TimeUnit.MINUTES.toMillis(20) ? main.until : 0;
+    Lyrics.HttpFailure pause = cooldown(c, "lrclib.net");
+    if (pause == null) return 0;
+    // As long as another one answers, songs go on.
+    Lyrics.HttpFailure other = cooldown(c, Lyrics.NETEASE);
+    return other == null ? 0 : Math.min(pause.until, other.until);
   }
 
   static void hold(SQLiteDatabase db, long until) {
@@ -428,18 +448,15 @@ public final class LyricJob extends JobService {
 
   static Lyrics.HttpFailure cooldown(Context c, String host) {
     SharedPreferences p = prefs(c);
-    String key = "cooldown:" + host;
+    String key = pauseKey(host);
     long until = p.getLong(key, 0);
     if (until <= System.currentTimeMillis()) return null;
     return new Lyrics.HttpFailure(p.getInt(key + ":code", 429), host, until);
   }
 
   static String providerStatus(Context c) {
-    Lyrics.HttpFailure bugs = cooldown(c, "music.bugs.co.kr"), lrc = cooldown(c, "lrclib.net");
-    if (bugs != null && lrc != null) return bugs.availableAfter() + "\n" + lrc.availableAfter();
-    if (bugs != null) return bugs.availableAfter() + "\nLRCLIB 검색 가능";
-    if (lrc != null) return lrc.availableAfter() + "\n벅스 검색 가능";
-    return "";
+    Lyrics.HttpFailure pause = cooldown(c, "lrclib.net");
+    return pause == null ? "" : pause.availableAfter();
   }
 
   static String fetch(Context c, String url, LyricsAuto.Fetcher network) throws Exception {
@@ -455,7 +472,7 @@ public final class LyricJob extends JobService {
       if (known.isEmpty()) throw new Lyrics.HttpFailure(404, host, 0);
       return known;
     }
-    String key = "cooldown:" + host;
+    String key = pauseKey(host);
     Lyrics.HttpFailure restricted = cooldown(c, host);
     if (restricted != null) throw restricted;
     try {
@@ -468,7 +485,7 @@ public final class LyricJob extends JobService {
       long now = System.currentTimeMillis();
       // Being turned away again soon after a pause means the pause was too short.
       int strikes = now - p.getLong(key, 0) < TimeUnit.HOURS.toMillis(1) ? p.getInt(key + ":strikes", 0) + 1 : 1;
-      long wait = strikes == 1 ? 0 : TimeUnit.MINUTES.toMillis(Math.min(60, 1L << 2 * (strikes - 1)));
+      long wait = host.equals(Lyrics.BUGS) ? TimeUnit.HOURS.toMillis(3) : strikes == 1 ? 0 : TimeUnit.MINUTES.toMillis(Math.min(60, 1L << 2 * (strikes - 1)));
       Lyrics.HttpFailure pause = new Lyrics.HttpFailure(e.status, host, Math.max(e.until, now + wait), e.candidate);
       p.edit().putLong(key, pause.until).putInt(key + ":code", e.status).putInt(key + ":strikes", strikes).apply();
       throw pause;

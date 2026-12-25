@@ -91,7 +91,7 @@ final class SoundLab {
     return out;
   }
 
-  static final String[] CURVES = {"플랫", "저음 강조", "보컬 강조", "고음 강조"};
+  static final String[] CURVES = {"평평하게", "저음 강조", "보컬 강조", "고음 강조"};
   static final int[][] TEN = {
     new int[10],
     {5, 5, 4, 2, 0, 0, 0, 0, 0, 0},

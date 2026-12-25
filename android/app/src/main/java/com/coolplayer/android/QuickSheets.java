@@ -125,15 +125,18 @@ final class QuickSheets {
     if (a.player == null) { a.toast("재생 준비 중입니다. 잠시 후 다시 눌러 주세요."); return; }
     Panel panel = new Panel(a, "재생 속도");
     float now = a.player.getPlaybackParameters().speed;
-    Panel.Dial dial = panel.slider("속도", Math.round(now * 20), 10, 60, v -> speed(v / 20f),
-        v -> { if (a.player != null) a.player.setPlaybackSpeed(v / 20f); });
+    float[] presets = {.75f, 1, 1.25f, 1.5f, 2};
+    Panel.Flow[] keys = new Panel.Flow[1];
+    Panel.Dial dial = panel.slider("속도", Math.round(now * 20), 10, 60, v -> speed(v / 20f), v -> {
+      if (a.player != null) a.player.setPlaybackSpeed(v / 20f);
+      panel.mark(keys[0], i -> Math.round(presets[i] * 20) == v);
+    });
     // A speed set elsewhere may lie between two steps; show what is really heard.
     dial.readout.setText(speed(now));
-    float[] presets = {.75f, 1, 1.25f, 1.5f, 2};
     String[] names = new String[presets.length];
     for (int i = 0; i < names.length; i++) names[i] = speed(presets[i]);
     panel.space(6);
-    panel.chips(names, i -> false, false, (i, on) -> dial.bar.setProgress(Math.round(presets[i] * 20) - 10));
+    keys[0] = panel.chips(names, i -> Math.abs(presets[i] - now) < .001f, true, (i, on) -> dial.bar.setProgress(Math.round(presets[i] * 20) - 10));
     panel.note("");
     panel.note("바꾼 속도는 다시 바꿀 때까지 모든 곡에 적용됩니다. 음높이는 그대로입니다.");
     panel.onClose(a::render).show();
@@ -146,7 +149,7 @@ final class QuickSheets {
     if (lines.isEmpty()) {
       boolean none = t.lyrics.trim().isEmpty();
       MainActivity.Actions menu = a.new Actions();
-      menu.add("싱크 가사 찾기", () -> a.autoLyrics(t));
+      menu.add(none ? "가사 찾기" : "싱크 가사 찾기", () -> a.findLyrics(t));
       if (!none) menu.add("싱크 자동 맞춤", () -> LyricTiming.draft(a, t.copy()));
       menu.show(none ? "아직 가사가 없습니다" : "이 가사에는 시간 정보가 없습니다");
       return;
@@ -173,6 +176,7 @@ final class QuickSheets {
     panel.view(row);
     panel.note("");
     panel.note("노래보다 가사가 먼저 나오면 늦게, 뒤처지면 빠르게 옮기세요. 이 곡에만 적용됩니다.");
+    panel.action("lyrics", "일부 줄만 시간 옮기기", () -> { panel.dismiss(); new Practice(a.studio).move(t); });
     SheetDialog sheet = panel.show();
     a.handler.post(new Runnable() {
       public void run() {

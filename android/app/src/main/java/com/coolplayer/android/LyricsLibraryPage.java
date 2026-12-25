@@ -97,6 +97,10 @@ final class LyricsLibraryPage {
     options.setAlpha(.55f);
     filterOptions = options;
     actions.addView(options);
+    more = a.icon("more", a.tr("가사 검색 옵션"), this::searchOptions);
+    more.setTooltipText(a.tr("가사 검색 옵션"));
+    more.setVisibility(View.GONE);
+    actions.addView(more);
     controls.addView(actions);
     filters = a.row();
     controls.addView(filters);
@@ -108,13 +112,7 @@ final class LyricsLibraryPage {
     bulk.setTextColor(a.bg);
     bulk.setCompoundDrawablePadding(a.dp(6));
     bulk.setVisibility(View.GONE);
-    LinearLayout searchActions = a.row();
-    searchActions.addView(bulk, new LinearLayout.LayoutParams(0, -2, 1));
-    more = a.icon("more", a.tr("가사 검색 옵션"), this::searchOptions);
-    more.setTooltipText(a.tr("가사 검색 옵션"));
-    more.setVisibility(View.GONE);
-    searchActions.addView(more);
-    controls.addView(searchActions);
+    controls.addView(bulk, new LinearLayout.LayoutParams(-1, -2));
     a.space(controls, 8);
     spinner = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
     spinner.setIndeterminate(true);
@@ -236,12 +234,15 @@ final class LyricsLibraryPage {
     if (audit == null) return;
     List<Track> unknown = settled("none"), found = settled("review");
     List<String> names = new ArrayList<>();
+    List<String> icons = new ArrayList<>();
     List<Runnable> runs = new ArrayList<>();
     if (!found.isEmpty()) {
+      icons.add("lyrics");
       names.add(String.format(a.tr("찾은 가사 비교 · %d곡"), found.size()));
       runs.add(a.lyricTools::compareFound);
     }
     if (!unknown.isEmpty()) {
+      icons.add("history");
       names.add(String.format(a.tr("못 찾은 곡 다시 검색 · %d곡"), unknown.size()));
       runs.add(() -> {
         Map<String, Track> songs = new LinkedHashMap<>();
@@ -250,10 +251,11 @@ final class LyricsLibraryPage {
       });
     }
     if (canCompare) {
+      icons.add("search");
       names.add("가사가 있는 곡도 다시 검색해 비교");
       runs.add(() -> a.lyricTools.offer(adapter.rows, LyricJob.CHECK));
     }
-    a.studio.menu("가사 검색 옵션", names.toArray(new String[0]), i -> runs.get(i).run());
+    a.studio.menu("가사 검색 옵션", names.toArray(new String[0]), icons.toArray(new String[0]), i -> runs.get(i).run());
   }
 
   private boolean canCompare;
@@ -296,21 +298,16 @@ final class LyricsLibraryPage {
     message.setVisibility(filter.isEmpty() && text.isEmpty() && !tracks.isEmpty() && found + unknown == 0
         ? View.GONE : View.VISIBLE);
     clearFilter.setVisibility(filter.isEmpty() ? View.GONE : View.VISIBLE);
-    bulk.setVisibility(tracks.isEmpty() ? View.GONE : View.VISIBLE);
+    bulk.setVisibility(eligible == 0 ? View.GONE : View.VISIBLE);
+    bulk.setEnabled(eligible > 0);
+    bulk.setAlpha(1f);
     boolean options = canCompare || found + unknown > 0;
     more.setVisibility(options ? View.VISIBLE : View.GONE);
     more.setEnabled(options);
-    bulk.setEnabled(eligible > 0);
-    bulk.setAlpha(eligible > 0 ? 1f : .55f);
     String action = timing() ? "싱크 가사 찾기" : "빠진 가사 찾기";
-    bulk.setText(eligible == 0 ? a.tr("검색할 곡이 없습니다")
-        : String.format(Locale.getDefault(), "%s · %d%s", a.tr(action), eligible, a.tr("곡")));
-    if (eligible == 0) {
-      bulk.setCompoundDrawablesRelative(null, null, null, null);
-    } else {
-      bulk.setCompoundDrawablesRelativeWithIntrinsicBounds(new PlayerGlyph("download", a.bg, a.dp(18)), null, null, null);
-      PlayerGlyph.centerStartIcon(bulk);
-    }
+    bulk.setText(String.format(Locale.getDefault(), "%s · %d%s", a.tr(action), eligible, a.tr("곡")));
+    bulk.setCompoundDrawablesRelativeWithIntrinsicBounds(new PlayerGlyph("download", a.bg, a.dp(18)), null, null, null);
+    PlayerGlyph.centerStartIcon(bulk);
     list.setSelectionFromTop(first, top);
     list.setOnScrollListener(new AbsListView.OnScrollListener() {
       public void onScrollStateChanged(AbsListView v, int state) {}
@@ -372,7 +369,7 @@ final class LyricsLibraryPage {
       labels.addView(a.text(t.artist + " · " + state, 12, a.darkTheme ? a.muted : 0xff58677c));
       row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
       boolean review = candidates.contains(t.id);
-      row.addView(a.icon(review ? "lyrics" : "search", a.tr(review ? "가사 비교" : "가사 직접 검색"), () -> {
+      row.addView(a.icon(review ? "lyrics" : "search", a.tr(review ? "가사 비교" : "가사 찾기"), () -> {
         Track live = a.library.find(t.id);
         if (live == null) { a.toast("곡을 찾을 수 없습니다"); return; }
         if (review) a.lyricTools.review(live);

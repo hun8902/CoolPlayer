@@ -13,7 +13,7 @@ public final class ArtworkProvider extends ContentProvider {
   static Uri uri(String trackId) {
     return new Uri.Builder()
         .scheme("content")
-        .authority("com.coolplayer.android.artwork")
+        .authority(BuildConfig.APPLICATION_ID + ".artwork")
         .appendPath("track")
         .appendPath(trackId)
         .build();

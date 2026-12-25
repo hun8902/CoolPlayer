@@ -16,6 +16,7 @@ final class LyricsAuto {
   }
 
   private static final String[][] ARTISTS = {
+    {"아이유", "IU"},
     {"TWICE", "트와이스"},
     {"WOODZ", "우즈"},
     {"Kenshi Yonezu", "米津玄師", "요네즈 켄시"},
@@ -314,15 +315,10 @@ final class LyricsAuto {
         return twin.lyrics;
       }
     }
-    Lyrics.HttpFailure metadataWait = null;
     if (!source.clip() && !track.lyricRecording.isEmpty()) {
-      try {
-        String resolved = Lyrics.originalTitle(track, fetch);
-        if (!resolved.isEmpty() && !LyricData.differentVersion(track, resolved, ""))
-          track.title = resolved;
-      } catch (Lyrics.HttpFailure e) {
-        if (e.cooling()) metadataWait = e;
-      }
+      String resolved = originalTitle(track, fetch);
+      if (!resolved.isEmpty() && !LyricData.differentVersion(track, resolved, ""))
+        track.title = resolved;
     }
     if (!track.clip() && "FLAC".equalsIgnoreCase(track.format)) {
       byte[] hash = null;
@@ -346,10 +342,9 @@ final class LyricsAuto {
             || track.clip()
             || track.match != null) throw missing;
         if (missing.getCause() instanceof IOException) throw missing;
-        if (metadataWait != null) throw metadataWait;
         if (!track.lyricRecording.isEmpty()) throw missing;
         RecordingLookup.identify(context, track);
-        String original = Lyrics.originalTitle(track, fetch);
+        String original = originalTitle(track, fetch);
         if (!original.isEmpty()
             && !sameTitle(track.title, original, track.artist)
             && !LyricData.differentVersion(track, original, "")) {
@@ -361,6 +356,19 @@ final class LyricsAuto {
     } finally {
       source.match = track.match;
     }
+  }
+
+  /** Only a hint: when its source is busy or down, the lyrics search has still been answered. */
+  private static String originalTitle(Library.Track track, Fetcher fetch) throws Exception {
+    try {
+      return Lyrics.originalTitle(track, fetch);
+    } catch (InterruptedException | InterruptedIOException e) {
+      if (!(e instanceof java.net.SocketTimeoutException)) throw e;
+    } catch (IOException e) {
+      // A paused or offline queue says so in Korean; that must not count as a miss.
+      if (!(e instanceof Lyrics.HttpFailure) && String.valueOf(e.getMessage()).startsWith("Wi-Fi")) throw e;
+    }
+    return "";
   }
 
   static JSONArray search(String title, String artist, Fetcher fetch) throws Exception {
@@ -409,6 +417,42 @@ final class LyricsAuto {
 
   static String remote(Library.Track track, Fetcher fetch) throws Exception {
     return LyricResolver.resolve(track, fetch);
+  }
+
+  /** @return songs in the form LRCLIB uses, without their lyrics */
+  static JSONArray netease(String title, String artist, int page, Fetcher fetch) throws Exception {
+    JSONObject answer = new JSONObject(fetch.get("https://" + Lyrics.NETEASE + "/api/cloudsearch/pc?type=1&limit=20&offset="
+        + page * 20 + "&s=" + Lyrics.enc((title + " " + artist).trim())));
+    JSONObject result = answer.optJSONObject("result");
+    JSONArray songs = result == null ? null : result.optJSONArray("songs"), out = new JSONArray();
+    for (int i = 0; songs != null && i < songs.length(); i++) {
+      JSONObject song = songs.getJSONObject(i), album = song.optJSONObject("al");
+      JSONArray people = song.optJSONArray("ar");
+      List<String> names = new ArrayList<>();
+      String known = "";
+      for (int k = 0; people != null && k < people.length(); k++) {
+        String name = people.getJSONObject(k).optString("name");
+        names.add(name);
+        if (known.isEmpty() && !artist.isEmpty() && sameArtist(artist, name)) known = name;
+      }
+      out.put(new JSONObject().put("id", song.optString("id")).put("trackName", song.optString("name"))
+          .put("artistName", known.isEmpty() ? String.join(", ", names) : known)
+          .put("albumName", album == null ? "" : album.optString("name"))
+          .put("duration", song.optLong("dt") / 1000d).put("more", (page + 1) * 20 < result.optInt("songCount")));
+    }
+    return out;
+  }
+
+  private static final Pattern CREDIT = Pattern.compile(
+      "(?m)^(?:\\s*\\[[^\\]]*\\])*\\s*(?:作词|作詞|作曲|编曲|編曲|制作人|词|曲|混音|母带|监制|出品)[^:：\\n]{0,12}[:：].*(?:\\n|$)|^\\{.*\\}\\s*(?:\\n|$)");
+
+  static String neteaseLyrics(String id, Fetcher fetch) throws Exception {
+    JSONObject words = new JSONObject(fetch.get("https://" + Lyrics.NETEASE + "/api/song/lyric?lv=-1&kv=-1&tv=-1&id=" + id))
+        .optJSONObject("lrc");
+    String raw = words == null || words.isNull("lyric") ? "" : CREDIT.matcher(words.optString("lyric")).replaceAll("");
+    // Lines with a time and no words only mark a pause; before the first words they mean nothing.
+    raw = raw.replaceFirst("^(?:\\s*\\[[^\\]]*\\]\\s*?(?:\\n|$))+", "").trim();
+    return raw.contains("纯音乐") ? "" : raw;
   }
 
   static String bugsLyrics(String id, Fetcher fetch) throws Exception {

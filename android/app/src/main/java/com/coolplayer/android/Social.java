@@ -70,17 +70,19 @@ final class Social {
   }
 
   void show() {
-    s.menu("함께 듣기", Studio.parts("QR로 초대하기|파일로 투표 받기|다른 앱의 재생목록 옮겨 오기"), i -> {
-      if (i == 0) LiveParty.start(s);
-      else if (i == 1) s.menu("파일로 투표 받기", Studio.parts("투표 목록 만들기|받은 투표에 답하기|답장 모으기|득표순으로 듣기"), n -> {
-        if (n == 0) s.pickList(name ->
-            s.confirm("새 투표 시작", "이전 투표 결과는 지워집니다. 제목과 가수만 파일로 공유합니다.", () -> start(name)));
-        if (n == 1) s.readText(this::vote);
-        if (n == 2) s.readText(this::count);
-        if (n == 3) rank();
-      });
-      else new Migration(s).show();
-    });
+    Panel panel = new Panel(a, "함께 듣기");
+    panel.section("같은 Wi-Fi에 있을 때");
+    Bridge.row(panel, "link", "QR로 초대하기", "친구가 코드를 찍고 다음 곡을 투표합니다", () -> LiveParty.start(s));
+    panel.toggle("지금 나오는 가사도 보여 주기", s.on("partyLyrics"), on -> s.put("partyLyrics", on ? "1" : ""));
+    panel.section("멀리 있을 때 · 파일로 투표");
+    Bridge.row(panel, "export", "투표 목록 보내기", "재생목록을 골라 제목과 가수만 파일로 보냅니다", () -> s.pickList(name ->
+        s.confirm("새 투표 시작", "이전 투표 결과는 지워집니다. 제목과 가수만 파일로 공유합니다.", "시작", () -> start(name))));
+    Bridge.row(panel, "edit", "받은 투표에 답하기", "받은 파일을 열고 듣고 싶은 곡을 고릅니다", () -> s.readText(this::vote));
+    if (state().contains("id")) {
+      Bridge.row(panel, "download", "답장 모으기", "친구가 보낸 답장 파일을 엽니다", () -> s.readText(this::count));
+      Bridge.row(panel, "sort", "득표순으로 듣기", "지금까지 모은 표로 순서를 정합니다", this::rank);
+    }
+    panel.show();
   }
 
   SharedPreferences state() {

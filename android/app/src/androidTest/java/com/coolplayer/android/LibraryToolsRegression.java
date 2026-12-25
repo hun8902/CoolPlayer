@@ -147,6 +147,11 @@ public final class LibraryToolsRegression extends Instrumentation {
             .get(0)
             .equals(Exchange.key("T", "A")),
         "XSPF");
+    // One import for every kind of list: the content decides, not the person.
+    for (String raw : new String[] {"Track Name,Artist Name(s)\n\"A, B\",C", "\ufeff[playlist]\nTitle1=C - Song", "<playlist/>", "제목,가수\n가,나"})
+      check(Migration.reads(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8)), "a table: " + raw);
+    for (String raw : new String[] {"#EXTM3U\n#EXTINF:1,Title, Song\na.mp3", "Music/title, one.mp3\n", "a.flac\nb.flac"})
+      check(!Migration.reads(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8)), "a list of files: " + raw);
     check(Social.checked(new org.json.JSONArray("[0,2]"), 3).size() == 2, "votes");
     try {
       Social.checked(new org.json.JSONArray("[0,0]"), 3);

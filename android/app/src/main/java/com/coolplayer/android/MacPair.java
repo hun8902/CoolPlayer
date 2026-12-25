@@ -69,7 +69,8 @@ final class MacPair {
     String pem = "-----BEGIN CERTIFICATE-----\n" + Base64.encodeToString(got.getEncoded(), Base64.DEFAULT)
         + "-----END CERTIFICATE-----\n";
     return new JSONObject().put("schema", SCHEMA).put("url", list.toString()).put("certificate", pem)
-        .put("sync", "1".equals(link.getQueryParameter("s"))).toString();
+        .put("sync", "1".equals(link.getQueryParameter("s")))
+        .put("app", "1".equals(link.getQueryParameter("a"))).toString();
   }
 
   @SuppressLint("CustomX509TrustManager")
@@ -112,12 +113,12 @@ final class MacPair {
 
   static void connect(Studio s) {
     Panel panel = new Panel(s.a, "Mac 무선 연결");
-    panel.note("Mac과 휴대폰을 같은 Wi-Fi에 연결하세요. Mac에서 연결을 켜면 나오는 QR 코드를 찍으면 바로 이어집니다.");
+    panel.note("1. Mac과 휴대폰을 같은 Wi-Fi에 연결하세요.\n2. Mac에서 Cool Player를 열고 화면 위 메뉴의 휴대폰 → 휴대폰 연결을 켜세요.\n3. Mac 화면에 나온 QR 코드를 찍으세요.");
     panel.view(new SheetRow(s.a, "search", "QR 코드 찍기", "카메라 화면은 이 앱에 저장되지 않습니다", () -> {
       panel.dismiss();
       scan(s);
     }).view);
-    panel.view(new SheetRow(s.a, "folder", "연결 파일 열기", "Mac에서 만든 CoolPlayer-Pair 파일을 고릅니다", () -> {
+    panel.view(new SheetRow(s.a, "folder", "연결 파일 열기", "QR 코드를 찍을 수 없을 때 CoolPlayer-Pair 파일을 고릅니다", () -> {
       panel.dismiss();
       s.readText(text -> {
         try {
@@ -127,8 +128,6 @@ final class MacPair {
         }
       });
     }).view);
-    panel.section("Mac에서 켜는 방법");
-    panel.note("Mac의 Cool Player 폴더 안 scripts에 있는 coolplayer-bridge.py를 실행하면 QR 코드가 나옵니다. 한 시간 뒤 저절로 꺼집니다.");
     panel.show();
   }
 
@@ -175,11 +174,12 @@ final class MacPair {
     } catch (Exception e) {
       return;
     }
-    boolean sync = data.optBoolean("sync");
+    boolean sync = data.optBoolean("sync"), app = data.optBoolean("app");
     s.confirm("이 Mac에 연결할까요?",
         host + "\n" + s.a.tr("내 Mac에서 직접 만든 코드나 파일일 때만 연결하세요."), "연결", () -> {
           prefs(s.a).edit().putString("pair", raw).putBoolean("sync", sync).putLong("at", System.currentTimeMillis()).apply();
-          if (sync) PlaylistLink.enable(s, raw);
+          if (PlaylistLink.prefs(s.a).contains("pair")) PlaylistLink.prefs(s.a).edit().putString("pair", raw).apply();
+          if (sync && !app) PlaylistLink.enable(s, raw);
           else new Bridge(s).show(raw);
           s.a.render();
         });

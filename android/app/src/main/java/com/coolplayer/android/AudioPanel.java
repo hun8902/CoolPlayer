@@ -27,7 +27,7 @@ final class AudioPanel {
     SharedPreferences s = prefs();
     a.settingRow(
         group,
-        "settings",
+        "wave",
         "음량 평준화",
         s.getBoolean("normalize", false) ? LOUDNESS[loudness()] : "끔",
         this::normalize);
@@ -37,8 +37,8 @@ final class AudioPanel {
         s.getBoolean("skipSilence", false),
         v -> s.edit().putBoolean("skipSilence", v).apply());
     a.settingRow(group, "repeat", "A–B 구간 반복", "", this::loop);
-    a.settingRow(records, "queue", "스마트 재생목록", "", this::mixes);
-    a.settingRow(records, "settings", "청취 통계", "", () -> report(8));
+    a.settingRow(records, "playlist", "스마트 재생목록", "", this::mixes);
+    a.settingRow(records, "history", "청취 통계", "", () -> report(8));
   }
 
   void loop() {

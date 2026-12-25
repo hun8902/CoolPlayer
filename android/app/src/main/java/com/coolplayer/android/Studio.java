@@ -54,14 +54,18 @@ final class Studio {
     a.settingSwitch(box, title, on(key), v -> put(key, v ? "1" : ""));
   }
 
-  void menu(String title, String[] items, IntConsumer choose) {
+  void menu(String title, String[] items, IntConsumer choose) { menu(title, items, null, choose); }
+
+  /** @param icons one for each item, or null to choose them by what the items say */
+  void menu(String title, String[] items, String[] icons, IntConsumer choose) {
     if (items.length == 0) {
-      a.toast("항목이 없습니다");
+      new SheetDialog.Builder(a).setTitle(title).setMessage("아직 표시할 항목이 없습니다.").setPositiveButton("확인", null).show();
       return;
     }
 
     new SheetDialog.Builder(a)
         .setTitle(title)
+        .setIcons(icons)
         .setItems(items, (d, i) -> choose.accept(i))
         .setNegativeButton("닫기", null)
         .show();
@@ -124,75 +128,23 @@ final class Studio {
   }
 
   void humMenu() {
-    menu(
-        "허밍 검색",
-        parts("지금 녹음 · 20초|기존 녹음 파일 선택"),
-        op -> {
+    new SheetDialog.Builder(a)
+        .setTitle("허밍 검색")
+        .setMessage("5초 이상 흥얼거려 주세요. 처음 찾을 때는 곡마다 앞부분을 들어 봐야 해서 오래 걸리고, 다음부터는 금방 끝납니다.")
+        .setItems(parts("지금 흥얼거리기 · 20초|녹음해 둔 파일로 찾기"), (d, op) -> {
           if (op == 0) rehearsal.hum();
           else
-            confirm(
-                "허밍 파일 선택",
-                "5초 이상 흥얼거린 녹음을 고르세요. 처음 찾을 때는 곡마다 앞부분을 들어 봐야 해서 오래 걸리고, 다음부터는 금방 끝납니다.",
-                () ->
-                    a.startActivityForResult(
-                        new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                            .setType("audio/*")
-                            .addCategory(Intent.CATEGORY_OPENABLE),
-                        311));
-        });
+            a.startActivityForResult(
+                new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .setType("audio/*")
+                    .addCategory(Intent.CATEGORY_OPENABLE),
+                311);
+        })
+        .setIcons("wave", "folder")
+        .show();
   }
 
-  void appearance() {
-    LinearLayout box = a.column();
-    toggle(box, "표지 색상으로 배경 꾸미기", "artback");
-    toggle(box, "원형 앨범 표지", "disc");
-    a.space(box, 12);
-    LinearLayout colors = a.pages.card();
-    box.addView(colors);
-    a.settingRow(colors, "palette", "강조색", "", () ->
-                menu(
-                    "강조색",
-                    parts("기본|민트|바이올렛|코랄|골드|직접 입력"),
-                    i -> {
-                      if (i == 5)
-                        a.prompt(
-                            "HEX 색상 #RRGGBB",
-                            get("accent"),
-                            v -> {
-                              if (v.matches("#[A-Fa-f0-9]{6}")) {
-                                put("accent", v);
-                                a.render();
-                              } else a.toast("색상 형식을 확인하세요");
-                            });
-                      else {
-                        put(
-                            "accent",
-                            new String[] {"", "#149B81", "#9969DD", "#DC6852", "#BB862C"}[i]);
-                        a.render();
-                      }
-                    }));
-    a.settingRow(colors, "history", "꾸미기 초기화", "", () ->
-        confirm("화면 설정을 초기화할까요?", "배경, 앨범 표지 모양, 강조색을 기본값으로 되돌립니다.", () -> {
-          for (String k : parts("artback|disc|accent")) put(k, "");
-          for (int i = 0; i < box.getChildCount(); i++) {
-            View child = box.getChildAt(i);
-            if (child instanceof LinearLayout) {
-              LinearLayout row = (LinearLayout) child;
-              View last = row.getChildAt(row.getChildCount() - 1);
-              if (last instanceof Switch) ((Switch) last).setChecked(false);
-            }
-          }
-          a.render();
-          a.toast("초기화했습니다");
-        }));
-    SheetDialog dialog =
-        new SheetDialog.Builder(a)
-            .setTitle("화면 꾸미기")
-            .setView(box)
-            .setPositiveButton("완료", null)
-            .show();
-    dialog.setOnDismissListener(d -> a.render());
-  }
+  void appearance() { Appearance.look(this); }
 
   void track(Track t) { SongTools.show(this, t); }
 
@@ -250,35 +202,64 @@ final class Studio {
   }
 
   void bookmarks() {
-    Map<String, String> names = new TreeMap<>();
-    for (String k : prefs().getAll().keySet())
-      if (k.startsWith("studio.mark.")) names.put(k.substring(7), get(k.substring(7)));
-    String[] keys = names.keySet().toArray(new String[0]);
-    menu(
-        "북마크",
-        names.values().toArray(new String[0]),
-        i -> {
-          String k = keys[i];
-          menu(
-              names.get(k),
-              parts("이동|이름 변경|삭제"),
-              j -> {
-                if (j == 1) a.prompt("이름 변경", names.get(k), v -> put(k, v));
-                else if (j == 2) put(k, "");
-                else {
-                  int n = k.lastIndexOf('.');
-                  try {
-                    Track t = a.library.find(k.substring(5, n));
-                    if (t != null) {
-                      jump(t, Long.parseLong(k.substring(n + 1)));
-                      return;
-                    }
-                  } catch (RuntimeException ignored) {
-                  }
-                  a.toast("연결된 곡이 없습니다");
-                }
-              });
+    Panel panel = new Panel(a, "북마크");
+    SheetDialog[] sheet = {null};
+    Runnable[] draw = {null};
+    draw[0] = () -> {
+      panel.box.removeAllViews();
+      List<String> keys = new ArrayList<>();
+      for (String k : prefs().getAll().keySet()) if (k.startsWith("studio.mark.")) keys.add(k.substring(7));
+      keys.sort((x, y) -> SongOrder.natural(get(x), get(y)));
+      if (keys.isEmpty()) {
+        panel.note("아직 북마크가 없습니다.\n\n재생 화면의 더보기에서 ‘지금 위치에 북마크’를 누르면 듣던 곳이 여기에 모입니다.");
+        Track now = a.current();
+        if (now != null && a.player != null) panel.action("bookmark", "지금 듣는 곳을 북마크", () -> {
+          panel.dismiss();
+          mark(now);
         });
+      }
+      for (String k : keys) {
+        int n = k.lastIndexOf('.');
+        Track t = a.library.find(k.substring(5, Math.max(5, n)));
+        long at = 0;
+        try {
+          at = Long.parseLong(k.substring(n + 1));
+        } catch (NumberFormatException ignored) {
+        }
+        long pos = at;
+        String name = get(k);
+        panel.view(new SheetRow(a, "bookmark", name,
+            t == null ? "연결된 곡이 없습니다" : (name.startsWith(t.title) ? t.artist : label(t)) + " · " + Library.time(pos), () -> {
+              if (t == null) return;
+              panel.dismiss();
+              jump(t, pos);
+            })
+            .key("edit", name + " " + a.tr("이름 변경"), () -> a.prompt("북마크 이름", name, v -> {
+              if (!v.isEmpty()) put(k, v);
+              draw[0].run();
+            }))
+            .key("trash", name + " " + a.tr("삭제"), () -> {
+              put(k, "");
+              draw[0].run();
+              SheetUndo.show(a, sheet[0], "북마크를 지웠습니다", () -> { put(k, name); draw[0].run(); });
+            }).view);
+      }
+    };
+    draw[0].run();
+    sheet[0] = panel.show();
+  }
+
+  /** Typed words fit when they stand together or are all there, in any order: "artist title" and "title artist". */
+  static java.util.function.Predicate<Track> named(String typed) {
+    String whole = compact(typed);
+    String[] words = Arrays.stream(typed.trim().split("\\s+")).map(Studio::compact).toArray(String[]::new);
+    return t -> {
+      String text = t.searchText();
+      if (text.contains(whole)) return true;
+      if (words.length < 2) return false;
+      for (String word : words) if (!text.contains(word)) return false;
+      return true;
+    };
   }
 
   static String compact(String s) {
@@ -350,15 +331,10 @@ final class Studio {
     return Uri.decode(t.tree);
   }
 
-  void browse() {
-    String[] items =
-        parts(
-            "폴더|가수|앨범 아티스트|장르|작곡가|연도|태그|별점|최근 추가|최근 재생|즐겨찾기|가사 없음|표지 없음|가사 본문 검색|연결 끊김|파일 형식|등록한"
-                + " 보관함|대표 버전만|자동 동기화 제외 폴더");
-    menu(
-        "보관함 탐색",
-        items,
-        i -> {
+  void browse() { SongFinder.show(this, ""); }
+
+  /** The ways to look through the library that have no page of their own. */
+  void browse(int i, String title) {
           List<Track> all = new ArrayList<>(a.library.tracks);
           if (i == 17) {
             preview("대표 버전", representatives(all));
@@ -374,22 +350,7 @@ final class Studio {
                 r -> {
                   all.removeIf(t -> r.get(t.id).last == 0);
                   all.sort(Comparator.comparingLong((Track t) -> r.get(t.id).last).reversed());
-                  preview(items[i], all);
-                });
-            return;
-          }
-          if (i == 13) {
-            a.prompt(
-                items[i],
-                "",
-                v -> {
-                  String q = compact(v);
-                  if (q.isEmpty()) return;
-                  a.searchIo.execute(
-                      () -> {
-                        all.removeIf(t -> !compact(t.lyrics).contains(q));
-                        a.organizer.ui(() -> preview(v, all));
-                      });
+                  preview(title, all);
                 });
             return;
           }
@@ -404,17 +365,14 @@ final class Studio {
                         case 12 -> !t.art.isEmpty();
                         default -> !t.missing;
                       });
-            preview(items[i], all);
+            preview(title, all);
             return;
           }
           Map<String, List<Track>> groups = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
           for (Track t : all) {
             String value =
                 switch (i) {
-                  case 0 -> folder(t);
-                  case 1 -> t.artist;
                   case 2 -> t.albumArtist;
-                  case 3 -> t.genre;
                   case 4 -> t.composer;
                   case 5 -> t.year;
                   case 6 -> t.tags;
@@ -430,9 +388,10 @@ final class Studio {
                       key.trim().isEmpty() ? "미분류" : key.trim(), k -> new ArrayList<>())
                   .add(t);
           }
-          String[] keys = groups.keySet().toArray(new String[0]);
-          menu(items[i], keys, j -> preview(keys[j], groups.get(keys[j])));
-        });
+          String[] keys = groups.keySet().toArray(new String[0]), rows = new String[keys.length];
+          for (int n = 0; n < keys.length; n++)
+            rows[n] = a.tr(keys[n]) + " · " + String.format(a.tr("%d곡"), groups.get(keys[n]).size());
+          menu(title, rows, j -> preview(keys[j], groups.get(keys[j])));
   }
 
   void report(List<Track> songs, Consumer<Listening.Report> done) {
@@ -519,14 +478,14 @@ final class Studio {
         a.tr(shown.isEmpty() ? "검색 결과 없음" : picked.containsAll(shown) ? "표시된 곡 선택 해제" : "표시된 곡 전체 선택"),
         picked.size(), songs.size()));
     Runnable refresh = () -> {
-      String q = compact(filter.getText().toString());
+      java.util.function.Predicate<Track> named = named(filter.getText().toString());
       list.clearChoices();
       shown.clear();
       adapter.setNotifyOnChange(false);
       adapter.clear();
       for (int i = 0; i < songs.size(); i++) {
         Track song = songs.get(i);
-        if (!q.isEmpty() && !song.searchText().contains(q)) continue;
+        if (!named.test(song)) continue;
         shown.add(i);
         adapter.add(label(song));
       }
@@ -723,6 +682,11 @@ final class Studio {
 
   void pickList(Consumer<String> action) {
     String[] keys = a.library.playlists.keySet().toArray(new String[0]);
+    if (keys.length == 0) {
+      new SheetDialog.Builder(a).setTitle("재생목록").setMessage("아직 만든 재생목록이 없습니다. 먼저 재생목록을 만들어 주세요.")
+          .setPositiveButton("새 재생목록", (d, i) -> newList(new ArrayList<>(), null)).setNegativeButton("닫기", null).show();
+      return;
+    }
     menu("재생목록", keys, i -> action.accept(keys[i]));
   }
 

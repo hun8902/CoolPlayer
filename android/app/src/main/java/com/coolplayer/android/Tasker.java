@@ -5,7 +5,7 @@ import android.widget.*;
 import java.util.*;
 
 public final class Tasker extends BroadcastReceiver {
-  static final String ACTION = "com.coolplayer.android.AUTOMATE";
+  static final String ACTION = BuildConfig.APPLICATION_ID + ".AUTOMATE";
 
   static SharedPreferences config(Context c) {
     return c.getSharedPreferences("automation_token", 0);
@@ -68,7 +68,8 @@ public final class Tasker extends BroadcastReceiver {
       }
       context.startForegroundService(task);
     } catch (Exception e) {
-      Toast.makeText(context, "백그라운드 재생 제한을 확인하세요", Toast.LENGTH_SHORT).show();
+      Toast.makeText(context, AppLanguage.text(context, "백그라운드 재생 제한을 확인하세요"), Toast.LENGTH_SHORT)
+          .show();
     }
   }
 }

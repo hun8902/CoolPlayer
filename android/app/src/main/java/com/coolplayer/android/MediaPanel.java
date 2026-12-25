@@ -123,47 +123,28 @@ final class MediaPanel {
   }
 
   void menu(Library.Track t) {
-    ArrayList<String> names = new ArrayList<>();
-    if (t.video) names.add("동영상으로 재생");
-    names.add("긴 음원을 곡별로 나누기");
-    names.add("음원 파일로 저장");
-    names.add("앨범아트와 가사 찾기");
-    if (t.video) names.add("영상 설정");
-    new SheetDialog.Builder(a)
-        .setTitle(t.title)
-        .setItems(
-            names.toArray(new String[0]),
-            (d, i) -> {
-              if (t.video && i == 0) {
-                if (a.vehicle) {
-                  a.toast("차량 연결 중에는 음악 모드만 사용할 수 있습니다.");
-                  return;
-                }
-                if (a.player == null) return;
-                video = true;
-                a.now = true;
-                a.showPhoneLyrics = a.fullLyrics = false;
-                if (a.current() != t) a.play(Collections.singletonList(t), 0);
-                else if (!a.player.isPlaying()) a.toggle();
-                a.render();
-                return;
-              }
-              switch (i - (t.video ? 1 : 0)) {
-                case 0:
-                  Concert.show(a.studio, t);
-                  break;
-                case 1:
-                  range(t);
-                  break;
-                case 3:
-                  lab.show(t);
-                  break;
-                case 2:
-                  offer(Collections.singletonList(t));
-                  break;
-              }
-            })
-        .show();
+    MainActivity.Actions menu = a.new Actions();
+    if (t.video) menu.item("play", "동영상으로 재생", () -> watch(t));
+    if (t.video) menu.item("settings", "영상 설정", () -> lab.show(t));
+    if (!t.clip()) menu.item("queue", "긴 음원을 곡별로 나누기", () -> Concert.show(a.studio, t));
+    menu.item("export", "음원 파일로 저장", () -> range(t));
+    if (t.art.isEmpty() || LyricJob.eligible(t, LyricJob.FILL))
+      menu.item("search", "앨범아트와 가사 찾기", () -> offer(Collections.singletonList(t)));
+    menu.show(t.title);
+  }
+
+  private void watch(Library.Track t) {
+    if (a.vehicle) {
+      a.toast("차량 연결 중에는 음악 모드만 사용할 수 있습니다.");
+      return;
+    }
+    if (a.player == null) return;
+    video = true;
+    a.now = true;
+    a.showPhoneLyrics = a.fullLyrics = false;
+    if (a.current() != t) a.play(Collections.singletonList(t), 0);
+    else if (!a.player.isPlaying()) a.toggle();
+    a.render();
   }
 
   /** The timetable typed as text. The names are looked over once more before anything is saved. */
@@ -698,31 +679,21 @@ final class MediaPanel {
     boolean videoSource = false;
     for (Library.Track t : pending) if (t.video && t.art.isEmpty()) videoSource = true;
     if (!wantCovers) { a.offerBatchLyrics(pending); return; }
-    if (!wantLyrics) {
-      new SheetDialog.Builder(a).setTitle("앨범아트 찾기")
-          .setMessage("표지가 없는 곡만 찾습니다. 온라인 검색 시 곡명, 가수, 앨범명을 iTunes에 보냅니다.")
-          .setItems(videoSource ? new String[] {"표지만 검색", "동영상에서 표지 만들기"}
-              : new String[] {"표지만 검색"}, (d, w) -> match(pending, w + 2))
-          .setNegativeButton("나중에", null).show();
-      return;
+    Panel panel = new Panel(a, wantLyrics ? "앨범아트와 가사 찾기" : "앨범아트 찾기");
+    panel.note(String.format(a.tr("%d곡에서 비어 있는 것만 채웁니다. 온라인에서 찾을 때 곡명, 가수, 앨범명을 보냅니다."), pending.size()));
+    boolean[] want = {true, wantLyrics, false};
+    if (wantLyrics) {
+      panel.toggle("앨범아트", true, on -> want[0] = on);
+      panel.toggle("가사", true, on -> want[1] = on);
     }
-    String[] options =
-        videoSource
-            ? new String[] {"표지와 가사 검색", "가사만", "표지만 검색", "동영상에서 표지 만들기"}
-            : new String[] {"표지와 가사 검색", "가사만", "표지만 검색"};
-    new SheetDialog.Builder(a)
-        .setTitle("앨범아트와 가사 찾기")
-        .setMessage(
-            "비어 있는 항목만 채웁니다. 검색할 때 곡명, 가수, 앨범명과 녹음 ID를 iTunes와 가사 서비스에 보냅니다. "
-                + "동영상 표지를 찾지 못하면 영상 속 장면을 사용합니다.")
-        .setItems(
-            options,
-            (d, w) -> {
-              if (w == 1) a.offerBatchLyrics(pending);
-              else match(pending, w);
-            })
-        .setNegativeButton("나중에", null)
-        .show();
+    if (videoSource) panel.choice("동영상 표지", Studio.parts("온라인에서 먼저 찾기|영상 장면 쓰기"), 0, i -> want[2] = i == 1);
+    panel.also("나중에", () -> {});
+    panel.show("찾기", () -> {
+      if (!want[0] && !want[1]) return "찾을 항목을 켜 주세요";
+      if (!want[0]) a.offerBatchLyrics(pending);
+      else match(pending, want[1], want[2]);
+      return null;
+    });
   }
 
   static String coverUrl(JSONArray matches, Library.Track t) {
@@ -787,7 +758,8 @@ final class MediaPanel {
     }
   }
 
-  void match(ArrayList<Library.Track> items, int mode) {
+  /** @param scenes take covers of videos from the picture itself, without asking online */
+  void match(ArrayList<Library.Track> items, boolean withLyrics, boolean scenes) {
     AtomicBoolean stop = new AtomicBoolean();
     TextView status = a.text("검색 준비 중…", 14, a.ink);
     SheetDialog dialog =
@@ -818,7 +790,7 @@ final class MediaPanel {
             String art = "";
             if (t.art.isEmpty())
               try {
-                byte[] data = mode == 3 ? (t.video ? frame(a, t) : null) : cover(a, t);
+                byte[] data = scenes && t.video ? frame(a, t) : cover(a, t);
                 if (data != null) art = a.writeArt(t, data);
               } catch (Exception ignored) {
               }
@@ -873,7 +845,7 @@ final class MediaPanel {
                   dialog.dismiss();
                   a.render();
                   a.toast(summary);
-                  if (mode == 0) {
+                  if (withLyrics) {
                     List<Library.Track> lyrics = new ArrayList<>();
                     for (Library.Track song : items)
                       if (LyricData.missing(song) && !LyricData.protectedSong(song))

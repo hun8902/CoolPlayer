@@ -278,7 +278,7 @@ public final class SoundRegression extends Instrumentation {
     press("재즈");
     check(AppEqualizer.NAMES[prefs.getInt("eqPreset", 0)].equals("재즈"), "simple preset applies at once");
     press("실행 취소");
-    check(AppEqualizer.NAMES[prefs.getInt("eqPreset", 0)].equals("플랫"), "simple preset undone");
+    check(AppEqualizer.NAMES[prefs.getInt("eqPreset", 0)].equals("평평하게"), "simple preset undone");
     press("고급");
     check(prefs.getBoolean("advancedEq", false), "full mode");
     press("저음 강조");
@@ -421,7 +421,7 @@ public final class SoundRegression extends Instrumentation {
     page("new list", () -> d.edit(""));
     press("저장");
     main(() -> check(SheetDialog.open.size() == 1, "stays open without a name"));
-    page("sentence", () -> MusicQuery.show(s));
+    page("sentence", () -> SongFinder.show(s, ""));
     page("statistics", () -> new StatsPage(s).show());
     for (String unit : new String[] {"하루", "한 달", "한 해", "전체", "한 주"}) press(unit);
     press("이전 기간");

@@ -10,7 +10,7 @@ import java.util.*;
 
 /** Hands songs and pictures to other apps. Files kept inside this app are copied out for the occasion. */
 final class ShareFiles {
-  static final String AUTHORITY = "com.coolplayer.android.share";
+  static final String AUTHORITY = BuildConfig.APPLICATION_ID + ".share";
 
   static File folder(Context c) throws IOException {
     File dir = new File(c.getCacheDir(), "share");

@@ -13,6 +13,9 @@ final class SongBrowser {
   static final int SONGS = 0, ARTISTS = 1, FOLDERS = 2, GENRES = 3;
   private final MainActivity a;
   int kind;
+  private boolean deep;
+  /** The names now in the list of artists, folders or genres. */
+  List<String> shown = new ArrayList<>();
   /** Folders opened one inside the other; artists and genres are one level deep. */
   final ArrayList<String> trail = new ArrayList<>();
 
@@ -72,7 +75,8 @@ final class SongBrowser {
     if (!inside()) return true;
     if (kind == ARTISTS) return artist(t).equalsIgnoreCase(key());
     if (kind == GENRES) return genre(t).equalsIgnoreCase(key());
-    return folder(t).equals(key());
+    // A folder that holds only folders, and any search inside one, reaches the songs further down.
+    return folder(t).equals(key()) || (deep || !a.query.isEmpty()) && folder(t).startsWith(key() + "/");
   }
 
   /** What to list instead of songs: every group, or the folders inside this one. */
@@ -125,11 +129,12 @@ final class SongBrowser {
   }
 
   boolean listing() {
+    deep = false;
     if (!active() || kind == SONGS) return false;
     if (trail.isEmpty()) return true;
     if (kind != FOLDERS) return false;
     for (Track t : a.library.tracks) if (folder(t).equals(key())) return false;
-    return true;
+    return deep = true;
   }
 
   void segments(LinearLayout parent) {
@@ -156,54 +161,21 @@ final class SongBrowser {
     parent.addView(bar);
   }
 
-  void renderGroups() {
+  ListView groupList() {
     TreeMap<String, List<Track>> groups = groups();
-    LinearLayout head = a.row();
-    LinearLayout names = a.column();
-    a.heading(names, trail.isEmpty() ? KINDS[kind] : title(), a.tr("전체") + " " + groups.size());
-    head.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
-    if (trail.isEmpty()) head.addView(a.pages.link("folder", "보관함 정리", a.cleanup::menu));
-    a.body.addView(head);
-    if (trail.isEmpty()) {
-      segments(a.body);
-      a.space(a.body, 8);
-    }
-    List<String> shown = new ArrayList<>(groups.keySet());
-    ListView list = a.list = new ListView(a);
-    a.adapter = null;
-    a.visible.clear();
+    shown = new ArrayList<>(groups.keySet());
+    ListView list = new ListView(a);
     list.setDivider(null);
-    BaseAdapter rows = new BaseAdapter() {
+    list.setAdapter(new BaseAdapter() {
       public int getCount() { return shown.size(); }
       public String getItem(int i) { return shown.get(i); }
       public long getItemId(int i) { return i; }
       public View getView(int i, View old, ViewGroup parent) { return row(shown.get(i), groups.get(shown.get(i))); }
-    };
-    list.setAdapter(rows);
-    a.pages.search(a.body, kind == ARTISTS ? "가수 검색" : kind == FOLDERS ? "폴더 검색" : "장르 검색", a.query, value -> {
-      a.query = value;
-      String term = Studio.compact(value);
-      shown.clear();
-      for (String key : groups.keySet())
-        if (term.isEmpty() || Studio.compact(key).contains(term) || Studio.initials(Studio.compact(key)).contains(term)) shown.add(key);
-      rows.notifyDataSetChanged();
     });
-    a.space(a.body, 6);
-    SongStack stack = new SongStack(a, list);
-    a.body.addView(stack, new LinearLayout.LayoutParams(-1, 0, 1));
-    TextView empty = a.text("표시할 항목이 없습니다", 15, a.muted);
-    empty.setGravity(Gravity.CENTER);
-    stack.empty(empty);
-    if (kind != FOLDERS) stack.index(() -> shown);
-    if (!a.query.isEmpty()) {
-      String term = Studio.compact(a.query);
-      shown.removeIf(key -> !Studio.compact(key).contains(term) && !Studio.initials(Studio.compact(key)).contains(term));
-      rows.notifyDataSetChanged();
-    }
-    a.restorePosition(list, "groups:" + state());
+    return list;
   }
 
-  private Track cover(List<Track> songs) {
+  Track cover(List<Track> songs) {
     for (Track t : songs) if (!t.art.isEmpty()) return t;
     return songs.isEmpty() ? null : songs.get(0);
   }
@@ -224,7 +196,7 @@ final class SongBrowser {
     LinearLayout labels = a.column();
     labels.setPadding(a.dp(12), 0, a.dp(8), 0);
     TextView title = a.text(a.tr(kind == FOLDERS ? name(key) : key), 15, a.ink);
-    title.setSingleLine();
+    title.setMaxLines(2);
     title.setEllipsize(TextUtils.TruncateAt.END);
     labels.addView(title);
     String detail = String.format(a.tr("%d곡"), songs.size());

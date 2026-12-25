@@ -48,7 +48,8 @@ final class StudioResult {
   void show() {
     s.menu(
         t.title + " · " + a.tr("Mac 분석 결과"),
-        Studio.parts("가사 초안 검토|영어 번역 검토|단어별 따라 부르기|음역 · 스펙트럼|추정 코드 진행|하이라이트 듣기|하이라이트 저장"),
+        Studio.parts("받아 적은 가사 보기|영어 번역 보기|단어별 따라 부르기|노래 음역 보기|코드 진행 보기|하이라이트 듣기|하이라이트 저장"),
+        Studio.parts("lyrics|language|heart|wave|music|play|bookmark"),
         i -> {
           if (i < 2) {
             ArrayList<Lyrics.Line> lines =

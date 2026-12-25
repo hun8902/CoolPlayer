@@ -324,7 +324,7 @@ public final class MediaRegression extends Instrumentation {
       PlaybackService service = PlaybackService.active();
       runOnMainSync(
           () -> {
-            a.media.match(new ArrayList<>(Collections.singletonList(clip)), 3);
+            a.media.match(new ArrayList<>(Collections.singletonList(clip)), false, true);
           });
       waitFor("offline video artwork", () -> !clip.art.isEmpty() && new File(clip.art).isFile());
       waitFor("art stored", () -> Library.catalog(a).find(clip.id).art.equals(clip.art));

@@ -64,16 +64,156 @@ public final class LyricManagerRegression extends Instrumentation {
     long until = System.currentTimeMillis() + 300000;
     boolean wifi = p.getBoolean("wifi", false);
     p.edit().putBoolean("wifi", false).putBoolean("paused", false).putLong("cooldown:lrclib.net", until)
-        .putLong("cooldown:music.bugs.co.kr", until + 60000).apply();
+        .putLong("cooldown:" + Lyrics.NETEASE, until + 60000).apply();
     try {
       db.execSQL(sql, new Object[] {song.id, "rest", LyricJob.FILL, LyricData.signature(song)});
       check(LyricJob.process(c, db, new java.util.concurrent.atomic.AtomicBoolean(false)), "batch waits");
       LyricJob.Item row = LyricJob.waiting(db).get(0);
       check(row.limited == 0 && row.attempt == 0 && row.retryAt == until, "waiting costs the song nothing");
+      p.edit().remove("cooldown:" + Lyrics.NETEASE).apply();
+      check(LyricJob.resting(c) == 0, "songs go on while another service answers");
+      p.edit().remove("cooldown:lrclib.net").putLong("cooldown:music.bugs.co.kr", until).putLong("rest:music.bugs.co.kr", until).apply();
+      check(LyricJob.resting(c) == 0 && LyricJob.providerStatus(c).isEmpty(), "the last service holds nothing");
+      long before = System.currentTimeMillis();
+      LyricJob.defer(db, row, new Lyrics.HttpFailure(429, "lrclib.net", before + 5000));
+      long wait = LyricJob.waiting(db).get(0).retryAt - before;
+      check(wait >= 60000 && wait < 65000, "a short pause does not become a quarter of an hour: " + wait);
+      // What an update finds: songs held for the retired service, and misses from before.
+      db.execSQL("UPDATE work SET limited=3,retryAt=?", new Object[] {until});
+      db.execSQL(sql, new Object[] {"miss", "rest", LyricJob.FILL, "s"});
+      db.execSQL("UPDATE work SET status='none',at=? WHERE id='miss'", new Object[] {before});
+      try (LyricJob.Journal journal = new LyricJob.Journal(c)) { journal.onUpgrade(db, 4, 5); }
+      List<LyricJob.Item> due = LyricJob.waiting(db, before);
+      check(due.size() == 1 && due.get(0).limited == 0, "held songs are free after the update");
+      Track miss = song.copy();
+      miss.id = "miss";
+      check(LyricJob.settled(db, Collections.singletonList(miss), LyricJob.FILL, before).isEmpty(), "old misses may be asked again");
     } finally {
-      p.edit().putBoolean("wifi", wifi).remove("cooldown:lrclib.net").remove("cooldown:music.bugs.co.kr").apply();
+      p.edit().putBoolean("wifi", wifi).remove("cooldown:lrclib.net").remove("cooldown:music.bugs.co.kr")
+          .remove("rest:music.bugs.co.kr").remove("cooldown:" + Lyrics.NETEASE).apply();
       db.execSQL("DELETE FROM work");
     }
+  }
+
+  static final String NOTHING = "{\"result\":{\"songCount\":0},\"code\":200}";
+
+  /** One service after the other, whatever happens to the ones before. */
+  void order() throws Exception {
+    long until = System.currentTimeMillis() + 60000;
+    String second = "{\"result\":{\"songCount\":2,\"songs\":["
+        + "{\"id\":70,\"name\":\"조용한 항구 (Live)\",\"ar\":[{\"name\":\"가수\"}],\"al\":{\"name\":\"\"},\"dt\":160000},"
+        + "{\"id\":71,\"name\":\"조용한 항구\",\"ar\":[{\"name\":\"다른 이\"},{\"name\":\"가수\"}],\"al\":{\"name\":\"\"},\"dt\":160400}]},\"code\":200}";
+    String credits = "[00:00.00] 作词 : 아무개\n[00:00.50] 作曲 : 아무개\n[00:01.00]\n" + KO;
+    boolean[] open = {true, true, true};
+    List<String> asked = new ArrayList<>();
+    LyricsAuto.Fetcher services = url -> {
+      String host = new java.net.URL(url).getHost();
+      asked.add(host);
+      if (host.equals("lrclib.net")) {
+        if (!open[0]) throw new Lyrics.HttpFailure(429, host, until);
+        if (url.contains("/api/get")) throw new Lyrics.HttpFailure(404, host, 0);
+        return "[]";
+      }
+      if (host.equals(Lyrics.NETEASE)) {
+        if (!open[1]) throw new Lyrics.HttpFailure(429, host, until);
+        return url.contains("/lyric") ? new JSONObject().put("code", 200).put("lrc", new JSONObject().put("lyric", credits)).toString() : second;
+      }
+      if (host.equals(Lyrics.BUGS)) {
+        if (!open[2]) throw new Lyrics.HttpFailure(429, host, until);
+        if (url.contains("/lyrics/T/")) return new JSONObject().put("lyrics", "1.0|첫 번째 단위 검사를 위한 가상의 문장입니다＃5.0|두 번째 단위 검사를 위한 문장입니다.").toString();
+        if (url.contains("/track/55")) return "재생 시간</th><td>2:40</td>";
+        return "<tr trackId=\"55\"><span track_title=\"조용한 항구\" artist_disp_nm=\"가수\"></span></tr>";
+      }
+      return "{}";
+    };
+    Track song = song("조용한 항구", "가수", 160000);
+    check(LyricResolver.resolve(song, services).equals(KO) && song.match.key().equals("NetEase:71") && !song.match.review,
+        "the second service fills in, without its credits");
+    check(!asked.contains(Lyrics.BUGS) && !asked.contains(Lyrics.STORE), "later services are not asked: " + asked);
+    open[0] = false;
+    check(LyricResolver.resolve(song("조용한 항구", "가수", 160000), services).equals(KO), "a pause of the first does not stop the second");
+    open[0] = true;
+    open[1] = false;
+    Track third = song("조용한 항구", "가수", 160000);
+    check(LyricData.inspect(LyricResolver.resolve(third, services), 160000).valid() && third.match.source.equals("Bugs"), "the last service fills in");
+    open[2] = false;
+    try {
+      LyricResolver.resolve(song("조용한 항구", "가수", 160000), services);
+      throw new AssertionError("nothing to find");
+    } catch (java.io.IOException miss) {
+      check(!(miss instanceof Lyrics.HttpFailure) && !(miss.getCause() instanceof java.io.IOException) && miss.getCause() != null,
+          "refusals of the others end the search at once, and it may be asked again: " + miss);
+    }
+    Lyrics.Page page = Lyrics.search("조용한 항구", "가수", 0, services);
+    check(page.results.isEmpty() && !page.notice.isEmpty() && !page.summary().matches("(?s).*(LRCLIB|NetEase|벅스|Bugs).*"), "by hand: a plain message");
+    open[1] = true;
+    page = Lyrics.search("조용한 항구", "가수", 0, services);
+    check(page.results.size() == 2 && page.notice.isEmpty() && !page.more && Lyrics.resolve(page.results.get(0), services).equals(KO)
+        && !page.results.get(0).detail().contains("NetEase"), "by hand: results without a word about services");
+    Context c = getTargetContext();
+    android.content.SharedPreferences p = LyricJob.prefs(c);
+    p.edit().remove("rest:" + Lyrics.BUGS).apply();
+    try {
+      int[] hits = {0};
+      for (int k = 0; k < 3; k++)
+        try {
+          LyricJob.fetch(c, "https://" + Lyrics.BUGS + "/none/" + k, u -> { hits[0]++; throw new Lyrics.HttpFailure(429, Lyrics.BUGS, until); });
+        } catch (Lyrics.HttpFailure refused) { }
+      long rest = p.getLong("rest:" + Lyrics.BUGS, 0) - System.currentTimeMillis();
+      check(hits[0] == 1 && rest > 10_000_000 && rest <= 10_800_000 && LyricJob.resting(c) == 0, "left alone for three hours: " + rest);
+    } finally {
+      p.edit().remove("rest:" + Lyrics.BUGS).remove("rest:" + Lyrics.BUGS + ":code").remove("rest:" + Lyrics.BUGS + ":strikes").apply();
+    }
+    check(LyricJob.shown(c, "벅스 요청 제한 · 대기").startsWith(LyricJob.shown(c, "가사 서비스 요청 제한")), "old notes lose the names");
+  }
+
+  /** Listed abroad under another title: the store names it, the words or a person confirm it. */
+  void international() throws Exception {
+    JSONObject store = new JSONObject().put("results", new JSONArray()
+        .put(new JSONObject().put("trackName", "Paper Lantern (Instrumental)").put("artistName", "Hana Kim").put("trackTimeMillis", 200000))
+        .put(new JSONObject().put("trackName", "Paper Lantern").put("artistName", "Hana Kim").put("trackTimeMillis", 200400)));
+    JSONObject listed = new JSONObject().put("trackName", "Paper Lantern").put("artistName", "Hana Kim").put("id", "900")
+        .put("duration", 200.4).put("syncedLyrics", "[00:01.00]작은 종이 등불 하나를 켜 두고 너를 기다리는 시험 문장\n[00:05.00]두 번째 줄도 시험을 위해 지은 문장입니다");
+    List<String> asked = new ArrayList<>();
+    LyricsAuto.Fetcher services = url -> {
+      asked.add(url);
+      if (url.contains("itunes")) return store.toString();
+      if (url.contains("163.com")) return NOTHING;
+      if (url.contains("bugs")) throw new Lyrics.HttpFailure(429, Lyrics.BUGS, System.currentTimeMillis() + 60000);
+      check(url.contains("lrclib.net"), "unknown service: " + url);
+      if (!url.contains("Paper")) { if (url.contains("/api/get")) throw new Lyrics.HttpFailure(404, "lrclib.net", 0); return "[]"; }
+      return url.contains("/search") ? new JSONArray().put(listed).toString() : listed.toString();
+    };
+    Track song = song("종이 등불", "김하나", 200000);
+    check(LyricResolver.resolve(song, services).equals(listed.getString("syncedLyrics")) && !song.match.review,
+        "found by its international title, and the words name the song");
+    check(asked.size() <= 6, "few questions: " + asked);
+    check(asked.stream().filter(u -> u.contains("itunes")).allMatch(u -> !u.contains("200")), "only words are sent");
+    listed.put("syncedLyrics", KO);
+    Track unsure = song("종이 등불", "김하나", 200000);
+    LyricResolver.resolve(unsure, services);
+    check(unsure.match.review && unsure.match.reason.startsWith("다른 언어 제목"), "without proof a person decides");
+    Track busy = song("다른 등불", "김하나", 200000);
+    int[] hints = {0};
+    try {
+      LyricsAuto.find(getTargetContext(), busy, false, url -> {
+        if (url.contains("musicbrainz")) { hints[0]++; throw new Lyrics.HttpFailure(503, "musicbrainz.org", System.currentTimeMillis() + 60000); }
+        if (url.contains("/api/get")) throw new Lyrics.HttpFailure(404, "lrclib.net", 0);
+        return url.contains("163.com") ? NOTHING : url.contains("itunes") ? "{}" : url.contains("bugs") ? "" : "[]";
+      }, new LyricsAuto.Index(Library.empty(getTargetContext())));
+      throw new AssertionError("nothing to find");
+    } catch (java.io.IOException none) {
+      check(hints[0] == 1 && !(none instanceof Lyrics.HttpFailure) && none.getMessage().startsWith("맞는 가사"),
+          "a source of hints that is down does not hold the song: " + none);
+    }
+    Track longer = song("종이 등불", "김하나", 230000);
+    try {
+      LyricResolver.resolve(longer, services);
+      throw new AssertionError("another length is another song");
+    } catch (java.io.IOException none) { check(!(none instanceof Lyrics.HttpFailure), "other lengths are refused"); }
+    check(Lyrics.released("Quiet Harbor", "Singer", 0, u -> { throw new AssertionError(u); }) == null, "no question for international tags");
+    check(Lyrics.search("종이 등불", "김하나", 0, services).results.size() == 1, "searching by hand finds it too");
+    check(Lyrics.pace(Lyrics.STORE) >= 3000 && Lyrics.pace("lrclib.net") < 1000, "each service has its own pace");
   }
 
   void fewerRequests(Context c) throws Exception {
@@ -91,7 +231,7 @@ public final class LyricManagerRegression extends Instrumentation {
     LyricsAuto.Fetcher silent = url -> {
       asked.add(url);
       if (url.contains("/api/get?")) throw new Lyrics.HttpFailure(404, "lrclib.net", 0);
-      return url.contains("lrclib") ? "[]" : "";
+      return url.contains("lrclib") ? "[]" : url.contains("163.com") ? NOTHING : "";
     };
     try {
       LyricResolver.resolve(song("A Longer Unknown Title", "Singer", 160000), silent);
@@ -159,63 +299,36 @@ public final class LyricManagerRegression extends Instrumentation {
     Track ben = song("있을 때 잘할걸", "벤", 234440);
     ben.lyrics = "시간 표시가 없는 기존 가사입니다.";
     StringBuilder timed = new StringBuilder();
-    for (int j = 0; j < 37; j++) timed.append(1 + 5 * j).append("|검사용 가사 줄 ").append(j).append("＃");
-    String response = new org.json.JSONObject().put("lyrics", timed.toString()).toString();
-    String upgraded = LyricResolver.resolve(ben, url -> {
-      if (!url.endsWith("/player/lyrics/T/2775600")) throw new java.io.IOException("unexpected source");
-      return response;
-    });
-    check("Bugs".equals(ben.match.source) && LyricData.inspect(upgraded, ben.duration).timed == 37,
-        "timed Ben catalog result");
-    check(LyricData.PLAIN.equals(LyricData.inspect(ben.lyrics, ben.duration).type), "preview preserves prior text");
-    Track fallback = ben.copy();
-    fallback.lyricSource = "LRCLIB:123";
+    for (int j = 0; j < 37; j++) timed.append(Lyrics.stamp('[', 1000 + 5000 * j, ']')).append("검사용 가사 줄 ").append(j).append('\n');
     long until = System.currentTimeMillis() + 60000;
-    Lyrics.HttpFailure limited = new Lyrics.HttpFailure(429, "lrclib.net", until);
-    int[] hits = {0};
-    String alternative = LyricResolver.resolve(fallback, url -> {
-      if (url.contains("lrclib.net")) { hits[0]++; throw limited; }
-      return response;
+    JSONObject match = new JSONObject().put("trackName", ben.title).put("artistName", ben.artist).put("id", "123")
+        .put("duration", 234.44).put("syncedLyrics", timed.toString());
+    String upgraded = LyricResolver.resolve(ben, url -> {
+      check(url.contains("lrclib.net"), "no other service is asked while this one answers");
+      return url.contains("/search") ? new JSONArray().put(match).toString() : match.toString();
     });
-    check(alternative.equals(upgraded) && hits[0] == 1, "429 falls back to timed Bugs without hammering LRCLIB");
+    check("LRCLIB".equals(ben.match.source) && LyricData.inspect(upgraded, ben.duration).timed == 37, "timed result");
+    check(LyricData.PLAIN.equals(LyricData.inspect(ben.lyrics, ben.duration).type), "preview preserves prior text");
+    Lyrics.HttpFailure limited = new Lyrics.HttpFailure(429, "lrclib.net", until);
+    int[] calls = {0};
     try {
-      LyricResolver.resolve(song("Test", "Artist", 160000), url -> {
-        if (url.contains("lrclib.net")) return "[]";
-        throw new Lyrics.HttpFailure(503, "music.bugs.co.kr", until);
-      });
-      throw new AssertionError("missing 503");
-    } catch (Lyrics.HttpFailure offline) {
-      check(offline.status == 503 && offline.waiting().contains("벅스 일시 장애"), "Bugs 503 is retained");
+      LyricResolver.resolve(ben.copy(), url -> { if (url.contains("lrclib")) calls[0]++; throw limited; });
+      throw new AssertionError("a pause is not a miss");
+    } catch (Lyrics.HttpFailure wait) {
+      check(wait.cooling() && wait.candidate == null && calls[0] == 1, "one refusal ends the questions: " + calls[0]);
+      check(!wait.waiting().contains("LRCLIB") && wait.waiting().startsWith("가사 서비스 요청 제한"), "no service names: " + wait.waiting());
     }
-    Lyrics.HttpFailure blockedBugs = new Lyrics.HttpFailure(429, "music.bugs.co.kr", until);
-    org.json.JSONObject match = new org.json.JSONObject().put("trackName", ben.title)
-        .put("artistName", ben.artist).put("id", "123").put("duration", 234.44)
-        .put("syncedLyrics", upgraded);
-    int[] calls = {0, 0};
-    LyricsAuto.Fetcher bugsLimited = url -> {
-      if (url.contains("bugs.co.kr")) { calls[0]++; throw blockedBugs; }
-      calls[1]++;
-      if (url.contains("/api/get/")) return match.toString();
-      return new org.json.JSONArray().put(match).toString();
-    };
-    Track alternate = ben.copy();
-    alternate.lyricSource = "";
-    check(upgraded.equals(LyricResolver.resolve(alternate, bugsLimited))
-        && alternate.match.source.equals("LRCLIB") && calls[0] == 1 && calls[1] >= 2,
-        "Bugs 429 still searches LRCLIB and resolves timed text");
-    Lyrics.Page manual = Lyrics.search(ben.title, ben.artist, 0, bugsLimited);
-    check(manual.results.size() == 1 && manual.summary().contains("LRCLIB")
-        && manual.summary().contains("벅스 요청 제한"), "manual partial success");
     match.remove("syncedLyrics");
     match.put("plainLyrics", "시간이 없는 가상 테스트 문장입니다. 다른 출처에서 제공한 일반 가사를 검토합니다. 기존 가사는 보존합니다.");
-    try {
-      LyricResolver.resolve(alternate, bugsLimited);
-      throw new AssertionError("must defer automatic replacement");
-    } catch (Lyrics.HttpFailure wait) {
-      check(wait.candidate != null && wait.candidate.source.equals("LRCLIB")
-          && blockedBugs.candidate == null && alternate.lyrics.equals(ben.lyrics),
-          "plain candidate offered separately without overwriting");
-    }
+    Track alternate = ben.copy();
+    String words = LyricResolver.resolve(alternate, url -> {
+      if (!url.contains("lrclib")) throw new Lyrics.HttpFailure(429, new java.net.URL(url).getHost(), until);
+      return url.contains("/search") ? new JSONArray().put(match).toString() : match.toString();
+    });
+    check(words.equals(match.getString("plainLyrics")) && alternate.lyrics.equals(ben.lyrics),
+        "every other service refuses, and the answer of the first still counts");
+    order();
+    international();
     Track show = song("밤을 달리다", "요아소비", 249000);
     show.album = "夜に駆ける - From THE FIRST TAKE";
     check(LyricData.query(show).title.equals(show.album), "version from album");
@@ -301,30 +414,6 @@ public final class LyricManagerRegression extends Instrumentation {
               return "";
             });
     check(typo.match.review && found.equals(JP), "typo never silently applies");
-    String ranked =
-        LyricsAuto.remote(
-            test,
-            url -> {
-              JSONObject j =
-                  new JSONObject()
-                      .put("artistName", "Singer")
-                      .put("id", 123)
-                      .put("duration", 160)
-                      .put("trackName", "Sample")
-                      .put(
-                          "plainLyrics",
-                          "This is sample plain text, which should not suppress a timed source.");
-              if (url.contains("/api/get/")) return j.toString();
-              if (url.contains("/api/v2/search?")) return new JSONArray().put(j).toString();
-              if (url.contains("search/track"))
-                return "<tr trackId=\"555\"><span track_title=\"Sample\""
-                    + " artist_disp_nm=\"Singer\"></span></tr>";
-              if (url.contains("/track/555")) return "재생 시간</th><td>2:40</td>";
-              if (url.contains("/lyrics/T/555"))
-                return new JSONObject().put("lyrics", KO).toString();
-              return "";
-            });
-    check(ranked.equals(KO) && test.match.source.equals("Bugs"), "second provider upgrades plain");
     Context c = getTargetContext();
     fewerRequests(c);
     Library lib = LibraryStore.get(c).editing();
@@ -429,7 +518,7 @@ public final class LyricManagerRegression extends Instrumentation {
         LyricJob.prefs(c).edit().remove("cooldown:test.invalid").remove("cooldown:test.invalid:code").remove("cooldown:test.invalid:strikes").apply();
       }
       long at = LyricJob.nextRun(db);
-      check(at >= until && at > System.currentTimeMillis() + 840000, "retry respects cooldown and minimum wait");
+      check(at >= until && at < System.currentTimeMillis() + 130000, "retry follows the pause the service asked for");
       check(LyricJob.waiting(db, at - 1).isEmpty() && LyricJob.waiting(db, at).size() == 1,
           "deferred rows stay out of immediate work");
       db.execSQL(sql, new Object[] {"new", "other", LyricJob.FILL, "sig"});

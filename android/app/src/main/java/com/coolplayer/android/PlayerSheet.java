@@ -265,8 +265,9 @@ final class PlayerSheet implements Choreographer.FrameCallback, SwipeDismissLayo
     float x = to.centerX(), y = to.centerY() + pulled;
     locate(barArt, under, to);
     // Unlike the card, the cover may swing slightly past its place.
-    float scale = mix(to.width(), size, open.value) / size;
-    cover.radius = mix(a.dp(10), a.studio.on("disc") ? size / 2f : a.dp(22), p) / scale;
+    float scale = mix(to.width(), size * a.coverScale(), open.value) / size;
+    cover.radius = mix(a.dp(10), a.studio.on("disc") ? size / 2f : a.dp(MainActivity.COVER_CORNER), p) / scale;
+    cover.setElevation(mix(a.dp(3), a.coverLift(), p));
     cover.invalidateOutline();
     cover.setScaleX(scale);
     cover.setScaleY(scale);

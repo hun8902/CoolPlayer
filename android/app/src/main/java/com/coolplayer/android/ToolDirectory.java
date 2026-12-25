@@ -35,17 +35,17 @@ final class ToolDirectory {
   ToolDirectory(Studio s) {
     a = s.a;
     String group = "가사";
-    add(group, "lyrics", "보관함 가사 관리", "가사가 없거나 싱크가 맞지 않는 곡을 찾습니다.", "전체 가사 일괄 실패 재시도", a.lyricTools::home);
+    add(group, "lyrics", "가사 관리", "가사가 없거나 싱크가 맞지 않는 곡을 찾습니다.", "보관함 전체 가사 일괄 실패 재시도 빠진 가사", a.lyricTools::home);
     add(group, "settings", "가사 설정", "가사에 시간을 표시하거나 새 곡의 가사를 자동으로 찾습니다.", "타임 시간 와이파이", a.lyricTools::options);
     if (a.current() != null) {
       add(group, "expand", "전체 가사 보기", "현재 곡의 가사를 화면 가득 보여 줍니다.", "전체화면", a::openFullLyrics);
-      add(group, "search", "현재 곡 가사 검색", "곡명이나 가수로 검색합니다.", "노래 제목", () -> {
-        if (a.current() != null) a.searchLyrics(a.current());
+      add(group, "search", "가사 찾기", "지금 듣는 곡의 가사를 찾아 줍니다.", "노래 제목 현재 곡 검색", () -> {
+        if (a.current() != null) a.findLyrics(a.current());
       });
       add(group, "clock", "가사 싱크 조절", "가사가 나오기 시작하는 시간을 앞당기거나 늦춥니다.", "타이밍 오프셋 동기화", a::showLyricTiming);
     }
     group = "곡 찾기";
-    add(group, "search", "상세 검색", "가수, 파일 형식, 별점으로 곡을 찾습니다.", "탐색 필터", s::browse);
+    add(group, "search", "곡 찾기", "제목이나 가사 한 줄, ‘90년대 신나는 노래’처럼 찾습니다.", "상세 검색 탐색 필터 형식 별점 문장 가사", s::browse);
     add(group, "wave", "허밍 검색", "멜로디를 흥얼거리면 보관함에서 비슷한 곡을 찾습니다.", "녹음", s::humMenu);
     group = "바로 실행";
     add(group, "eq", "이퀄라이저", "기본 음색을 고르거나 주파수별로 소리를 조절합니다.", "eq 이퀄 프리셋 저음 고음 10밴드 31밴드 좌우 기기", a.audioPanel::equalizer);
@@ -53,7 +53,7 @@ final class ToolDirectory {
     add(group, "speed", "재생 속도", "음악을 느리게 또는 빠르게 재생합니다.", "배속", a::chooseSpeed);
     add(group, "clock", "취침 타이머", "설정한 시간이 지나면 재생을 멈춥니다.", "슬립 종료", a::sleepTimer);
     group = "재생";
-    add(group, "wave", "음향 효과", "음높이와 공간감을 조절하고 곡 사이를 부드럽게 연결합니다.", "사운드 스튜디오 피치 크로스페이드", () -> new SoundLab(s).show());
+    add(group, "wave", "음향 효과", "음높이와 공간감을 조절하고 곡 사이를 부드럽게 연결합니다.", "소리 사운드 스튜디오 피치 크로스페이드", () -> new SoundLab(s).show());
     add(group, "eq", "음량 평준화", "곡이 바뀔 때 소리 크기가 비슷하도록 맞춥니다.", "볼륨 노멀라이즈", a.audioPanel::normalize);
     add(group, "shuffle", "스마트 셔플", "원하는 조건에 맞춰 재생 순서를 섞습니다.", "랜덤", () -> new SoundLab(s).mix());
     add(group, "bookmark", "북마크", "저장한 위치부터 다시 듣습니다.", "책갈피", s::bookmarks);
@@ -63,6 +63,8 @@ final class ToolDirectory {
             || !a.albumFilter.isEmpty() ? a.visible : a.library.tracks));
     add(group, "music", "빠진 장르 채우기", "소리를 듣고 장르가 비어 있는 곡의 장르를 짐작합니다.", "ai 장르 악기 분석 자동", () -> SoundTags.missing(s));
     add(group, "playlist", "재생목록 편집", "이름이나 곡 순서를 바꾸고 목록을 합칩니다.", "플레이리스트 중복", () -> s.pickList(s::manage));
+    add(group, "download", "재생목록 가져오기", "다른 음악 앱에서 저장한 재생목록 파일을 엽니다.", "m3u m3u8 csv pls xspf 옮기기", () ->
+        a.organizer.pick(LibraryPanel.IMPORT, "*/*", null));
     add(group, "queue", "대기열 저장", "지금 듣는 순서로 재생목록을 만듭니다.", "큐", s::queue);
     add(group, "wave", "음악 추천", "조건에 맞는 곡이 모이는 목록을 만들고 비슷한 곡을 듣습니다.", "스마트 재생목록 자동화 라디오", () -> new Discovery(s).show());
     add(group, "history", "청취 통계", "많이 들은 곡과 시간을 기간별로 봅니다.", "리포트 연말 결산 기록", () -> new StatsPage(s).show());
@@ -86,7 +88,7 @@ final class ToolDirectory {
     add(group, "settings", "다른 앱에서 조작", "Tasker 같은 자동화 앱으로 재생을 조작합니다.", "tasker 자동화", () -> Tasker.setup(s));
     group = "개인 설정";
     add(group, "history", "백업 및 복원", "보관함과 설정을 저장하고 되돌립니다.", "복구 자동 백업", a.backup::show);
-    add(group, "palette", "화면 꾸미기", "앨범아트 모양과 배경색을 바꿉니다.", "테마 강조색", s::appearance);
+    add(group, "palette", "화면 꾸미기", "화면 모드와 색, 앨범아트 모양을 미리 보며 바꿉니다.", "테마 강조색 어두운 다크", s::appearance);
     add(group, "clock", "음악 알람", "정한 시간에 좋아하는 음악으로 깨웁니다.", "예약 기상", () -> MusicAlarm.list(s));
   }
 
@@ -95,7 +97,7 @@ final class ToolDirectory {
   };
   private static final String[] ICONS = {"lyrics", "search", "wave", "playlist", "folder", "link", "clock"};
   private static final String[] DETAILS = {
-      "가사 검색, 싱크 조절", "상세 검색, 허밍 검색", "음향 효과, 셔플, 북마크",
+      "가사 찾기, 싱크 조절", "제목, 가사, 허밍으로 찾기", "음향 효과, 셔플, 북마크",
       "곡 편집, 재생목록, 음원 추출", "음악 가져오기, 보관함 정리, 저장공간",
       "Mac, 음악 서버, 블루투스, 함께 듣기", "화면 꾸미기, 음악 알람, 백업"
   };
@@ -106,6 +108,8 @@ final class ToolDirectory {
     LinearLayout body = a.column();
     scroll.addView(body);
     Runnable redraw = new Runnable() {
+      List<View> settings;
+
       public void run() {
         body.removeAllViews();
         a.space(body, 14);
@@ -128,9 +132,18 @@ final class ToolDirectory {
             });
           }
         } else {
+          List<View> extra = new ArrayList<>();
           if (searching) {
             int count = 0;
-            for (Item item : items) if (item.matches(pages.term)) count++;
+            Set<String> known = new HashSet<>();
+            for (Item item : items) if (item.matches(pages.term)) { known.add(item.name); count++; }
+            if (settings == null) settings = a.settingRows();
+            for (View row : settings) {
+              if (row.getParent() != null) ((ViewGroup) row.getParent()).removeView(row);
+              if (MainActivity.matchesSetting((String) row.getTag(), pages.term)
+                  && !known.contains(MainActivity.settingName(row))) extra.add(row);
+            }
+            count += extra.size();
             if (count > 0) {
               TextView hits = a.text(a.tr("검색 결과") + " · " + count, 14, a.muted);
               hits.setPadding(a.dp(6), 0, 0, a.dp(8));
@@ -145,20 +158,21 @@ final class ToolDirectory {
           LinearLayout card = pages.card();
           for (Item item : items) {
             if (searching ? !item.matches(pages.term) : !item.group.equals(pages.category)) continue;
-            if (card.getChildCount() >= 7) {
-              body.addView(card);
-              a.space(body, 12);
-              card = pages.card();
-            }
             pages.row(card, item.icon, item.name, item.detail, a.accent, item.action);
           }
           if (card.getChildCount() > 0) body.addView(card);
-          else body.addView(a.text("일치하는 도구가 없습니다", 15, a.muted));
+          if (!extra.isEmpty()) {
+            a.sectionTitle(body, "설정");
+            LinearLayout more = pages.card();
+            for (View row : extra) more.addView(row);
+            body.addView(more);
+          }
+          if (card.getChildCount() == 0 && extra.isEmpty()) body.addView(a.text("일치하는 도구가 없습니다", 15, a.muted));
         }
         scroll.scrollTo(0, 0);
       }
     };
-    pages.search(box, "도구 검색", pages.term, term -> {
+    pages.search(box, "도구와 설정 검색", pages.term, term -> {
       pages.term = term;
       redraw.run();
     });

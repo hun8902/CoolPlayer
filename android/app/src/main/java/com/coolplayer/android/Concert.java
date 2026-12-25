@@ -157,20 +157,31 @@ final class Concert implements AudioExport.Sink {
       a.toast("이 음원의 길이를 알 수 없어 나눌 수 없습니다.");
       return;
     }
-    new SheetDialog.Builder(a).setTitle("긴 음원을 곡별로 나누기").setMessage(t.title)
-        .setItems(Studio.parts("조용한 곳을 찾아 자동으로 나누기|시간표를 직접 입력해 나누기|CUE 파일로 나누기|"
-            + "나눈 곡의 이름과 시간 고치기|나눈 곡을 각각 파일로 저장|시간표를 텍스트 파일로 내보내기|좋아하는 부분만 하이라이트로 추가"), (d, i) -> {
-          if (i == 0) scan(s, t);
-          if (i == 1) a.media.split(t, "");
-          if (i == 2) readCue(s, t);
-          if (i == 6) highlight(s, t);
-          if (i < 3 || i == 6) return;
-          ArrayList<Track> parts = cut(a, t);
-          if (parts.isEmpty()) a.toast("아직 나눈 곡이 없습니다. 먼저 곡별로 나눠 주세요.");
-          else if (i == 3) a.media.split(t, Chapters.text(t, parts), parts);
-          else if (i == 4) a.media.export(parts);
-          else s.writeText(AudioExport.safeName(t.title) + ".txt", Chapters.text(t, parts));
-        }).show();
+    ArrayList<Track> parts = cut(a, t);
+    Panel panel = new Panel(a, "긴 음원을 곡별로 나누기");
+    panel.note(t.title);
+    java.util.function.BiFunction<LinearLayout, String[], java.util.function.Consumer<Runnable>> add = (card, words) -> run ->
+        a.pages.row(card, words[0], words[1], words[2], a.accent, () -> { panel.dismiss(); run.run(); });
+    if (!parts.isEmpty()) {
+      panel.section(String.format(a.tr("이미 나눈 곡 %d개"), parts.size()));
+      LinearLayout made = a.pages.card();
+      add.apply(made, new String[] {"edit", "이름과 시간 고치기", ""}).accept(() -> a.media.split(t, Chapters.text(t, parts), parts));
+      add.apply(made, new String[] {"export", "각각 파일로 저장", ""}).accept(() -> a.media.export(parts));
+      add.apply(made, new String[] {"lyrics", "시간표를 텍스트 파일로 저장", ""}).accept(() ->
+          s.writeText(AudioExport.safeName(t.title) + ".txt", Chapters.text(t, parts)));
+      panel.view(made);
+    }
+    panel.section(parts.isEmpty() ? "나누는 방법" : "다시 나누기");
+    LinearLayout ways = a.pages.card();
+    add.apply(ways, new String[] {"search", "자동으로 나누기", "조용한 곳을 찾아 나눌 곳을 제안합니다"}).accept(() -> scan(s, t));
+    add.apply(ways, new String[] {"edit", "시간표로 나누기", "곡이 시작하는 시간과 이름을 적습니다"}).accept(() -> a.media.split(t, ""));
+    add.apply(ways, new String[] {"folder", "CUE 파일로 나누기", "음반과 함께 받은 .cue 파일을 씁니다"}).accept(() -> readCue(s, t));
+    panel.view(ways);
+    panel.section("한 부분만");
+    LinearLayout some = a.pages.card();
+    add.apply(some, new String[] {"heart", "하이라이트로 추가", "좋아하는 부분만 따로 듣습니다"}).accept(() -> highlight(s, t));
+    panel.view(some);
+    panel.show();
   }
 
   private static void scan(Studio s, Track t) {

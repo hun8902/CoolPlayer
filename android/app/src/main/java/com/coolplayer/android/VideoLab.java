@@ -139,90 +139,90 @@ final class VideoLab implements Runnable {
       a.toast("차량 모드에서는 영상을 사용할 수 없습니다");
       return;
     }
-    s.menu(
-        a.tr("영상 설정") + " · " + t.title,
-        Studio.parts(
-            "다른 음원 선택|소리 싱크 조절|시작 시간 비교|원래 소리로 복원|오디오 트랙 선택|다른 영상으로 전환|화면 회전|화면 크기|장면 모아보기"
-                + "|작은 화면으로 보기|선택한 음원으로 MP4 저장"),
-        i -> {
-          if (i == 0 || i == 5) {
-            List<Track> songs = new ArrayList<>(a.library.tracks);
-            songs.removeIf(c -> c == t || c.missing || i == 5 && !c.video);
-            s.menu(
-                i == 0 ? "대체 음원" : "다른 영상",
-                songs.stream().map(Studio::label).toArray(String[]::new),
-                n -> {
-                  Track next = songs.get(n);
-                  if (i == 0) {
-                    s.put("alt." + t.id, next.id);
-                    s.put("delay." + t.id, "");
-                    changed(t);
-                  } else {
-                    long pos =
-                        a.current() == t && a.player != null ? a.player.getCurrentPosition() : 0;
-                    a.media.video = true;
-                    a.now = true;
-                    s.jump(next, pos);
-                    a.render();
-                  }
-                });
-          }
-          if (i == 1) timing(t);
-          if (i == 2) {
-            Track alt = a.library.find(s.get("alt." + t.id));
-            if (alt == null) {
-              a.toast("먼저 대체 음원을 지정하세요");
-              return;
-            }
-            a.toast("첫 45초를 비교합니다");
-            a.io.execute(
-                () -> {
-                  try {
-                    int ms = match(envelope(a, t), envelope(a, alt));
-                    a.organizer.ui(
-                        () ->
-                            s.confirm(
-                                "싱크 후보",
-                                String.format(a.tr("%d ms · 재생으로 확인하세요"), ms),
-                                () -> {
-                                  s.put("delay." + t.id, "" + ms);
-                                  changed(t);
-                                }));
-                  } catch (Exception ex) {
-                    a.toast("일치도가 낮거나 분석할 수 없습니다");
-                  }
-                });
-          }
-          if (i == 3) {
-            s.put("alt." + t.id, "");
-            s.put("delay." + t.id, "");
-            changed(t);
-          }
-          if (i == 4) tracks(t);
-          if (i == 6 || i == 7)
-            s.menu(
-                "영상 화면",
-                Studio.parts(i == 6 ? "기본|90°|180°|270°" : "맞춤|채우기|1.5배|2배"),
-                n -> {
-                  s.put((i == 6 ? "rotate." : "zoom.") + t.id, "" + n);
-                  if (a.media.screen != null) a.media.fit(a.media.screen);
-                });
-          if (i == 8) gallery(t);
-          if (i == 10) Replacement.start(a, t);
-          if (i == 9) {
-            if (a.media.screen == null || a.current() != t) {
-              a.toast("먼저 동영상으로 재생하세요");
-              return;
-            }
-            try {
-              if (!a.enterPictureInPictureMode(
-                  new android.app.PictureInPictureParams.Builder().build()))
-                a.toast("작은 화면을 사용할 수 없습니다");
-            } catch (RuntimeException e) {
-              a.toast("기기의 작은 화면 권한을 확인하세요");
-            }
-          }
+    Track alt = a.library.find(s.get("alt." + t.id));
+    Panel panel = new Panel(a, "영상 설정");
+    panel.note(t.title);
+    panel.choice("화면 크기", Studio.parts("맞춤|채우기|1.5배|2배"), delay(s.get("zoom." + t.id)), n -> frame(t, "zoom.", n));
+    panel.choice("화면 회전", Studio.parts("기본|90°|180°|270°"), delay(s.get("rotate." + t.id)), n -> frame(t, "rotate.", n));
+    panel.section("보기");
+    LinearLayout look = a.pages.card();
+    row(panel, look, "album", "장면 모아보기", "원하는 장면으로 바로 갑니다", () -> gallery(t));
+    if (a.media.screen != null && a.current() == t)
+      row(panel, look, "expand", "작은 화면으로 보기", "다른 앱을 쓰면서 봅니다", this::small);
+    row(panel, look, "play", "다른 영상으로 바꾸기", "지금 위치에서 이어 봅니다", () -> pick(t, "다른 영상", true, next -> {
+      long pos = a.current() == t && a.player != null ? a.player.getCurrentPosition() : 0;
+      a.media.video = true;
+      a.now = true;
+      s.jump(next, pos);
+      a.render();
+    }));
+    panel.view(look);
+    panel.section("소리");
+    LinearLayout sound = a.pages.card();
+    row(panel, sound, "playlist", "영상에 든 소리 고르기", "언어나 해설이 여러 개인 영상에서 씁니다", () -> tracks(t));
+    row(panel, sound, "music", "다른 음원으로 듣기", alt == null ? "음질이 더 좋은 곡을 영상에 맞춰 들려줍니다" : alt.title,
+        () -> pick(t, "영상과 함께 들을 곡", false, next -> {
+          s.put("alt." + t.id, next.id);
+          s.put("delay." + t.id, "");
+          changed(t);
+          align(t, next);
+        }));
+    if (alt != null) {
+      row(panel, sound, "search", "자동으로 맞추기", "앞부분 45초를 비교해 시작 시간을 맞춥니다", () -> align(t, alt));
+      row(panel, sound, "clock", "소리 싱크 조절", shift(a, delay(s.get("delay." + t.id))), () -> timing(t));
+      row(panel, sound, "export", "이 소리로 영상 저장", "MP4 파일을 새로 만듭니다", () -> Replacement.start(a, t));
+      row(panel, sound, "history", "원래 소리로 되돌리기", "", () -> {
+        s.put("alt." + t.id, "");
+        s.put("delay." + t.id, "");
+        changed(t);
+      });
+    }
+    panel.view(sound);
+    panel.show();
+  }
+
+  private void row(Panel panel, LinearLayout card, String icon, String title, String detail, Runnable run) {
+    a.pages.row(card, icon, title, detail, a.accent, () -> { panel.dismiss(); run.run(); });
+  }
+
+  private void frame(Track t, String key, int n) {
+    s.put(key + t.id, "" + n);
+    if (a.media.screen != null && a.current() == t) a.media.fit(a.media.screen);
+  }
+
+  private void pick(Track t, String title, boolean videos, java.util.function.Consumer<Track> chosen) {
+    List<Track> songs = new ArrayList<>(a.library.tracks);
+    songs.removeIf(c -> c == t || c.missing || videos && !c.video);
+    // The same song in another file is what is wanted most of the time.
+    songs.sort(Comparator.comparingInt(c -> Studio.compact(c.title).equals(Studio.compact(t.title)) ? 0
+        : Math.abs(c.duration - t.duration) < 5000 ? 1 : 2));
+    s.menu(title, songs.stream().map(Studio::label).toArray(String[]::new), i -> chosen.accept(songs.get(i)));
+  }
+
+  private void small() {
+    try {
+      if (!a.enterPictureInPictureMode(new android.app.PictureInPictureParams.Builder().build()))
+        a.toast("작은 화면을 사용할 수 없습니다");
+    } catch (RuntimeException e) {
+      a.toast("기기의 작은 화면 권한을 확인하세요");
+    }
+  }
+
+  /** Compares how both begin and offers the shift that makes them start together. */
+  private void align(Track t, Track alt) {
+    a.toast("첫 45초를 비교합니다");
+    a.io.execute(() -> {
+      try {
+        int ms = match(envelope(a, t), envelope(a, alt));
+        a.organizer.ui(() -> {
+          s.put("delay." + t.id, ms == 0 ? "" : "" + ms);
+          if (a.current() == t && a.media.screen != null) attach();
+          a.toast(String.format(a.tr("소리를 맞췄습니다 · %s"), shift(a, ms)));
         });
+      } catch (Exception ex) {
+        a.toast("두 소리가 많이 달라 자동으로 맞추지 못했습니다. 소리 싱크 조절에서 맞춰 주세요");
+      }
+    });
   }
 
   /** Moves the sound against the picture while the video goes on playing. */
@@ -267,6 +267,11 @@ final class VideoLab implements Runnable {
     a.toast("이 영상에 저장했습니다");
   }
 
+  private static String language(MediaFormat f) {
+    String code = f.containsKey(MediaFormat.KEY_LANGUAGE) ? f.getString(MediaFormat.KEY_LANGUAGE) : "";
+    return code == null || code.isEmpty() || code.equals("und") ? "" : " · " + Locale.forLanguageTag(code).getDisplayLanguage();
+  }
+
   void tracks(Track t) {
     a.io.execute(
         () -> {
@@ -278,30 +283,19 @@ final class VideoLab implements Runnable {
               MediaFormat f = x.getTrackFormat(j);
               String mime = f.getString(MediaFormat.KEY_MIME);
               if (mime != null && mime.startsWith("audio/"))
-                names.add(
-                    (names.size() + 1)
-                        + " · "
-                        + mime
-                        + " · "
-                        + (f.containsKey(MediaFormat.KEY_LANGUAGE)
-                            ? f.getString(MediaFormat.KEY_LANGUAGE)
-                            : ""));
+                names.add(String.format(a.tr("소리 %d"), names.size() + 1) + language(f));
             }
-            a.organizer.ui(
-                () ->
-                    s.menu(
-                        "내장 오디오",
-                        names.toArray(new String[0]),
-                        n -> {
-                          s.put("audio." + t.id, "" + n);
-                          apply(t);
-                          s.menu(
-                              String.format(a.tr("오디오 %d"), n + 1),
-                              Studio.parts("선택한 트랙 추출|닫기"),
-                              w -> {
-                                if (w == 0) a.media.range(t);
-                              });
-                        }));
+            a.organizer.ui(() -> {
+              Panel panel = new Panel(a, "영상에 든 소리 고르기");
+              if (names.size() < 2) panel.note("이 영상에는 소리가 하나만 들어 있습니다.");
+              panel.choice("", names.toArray(new String[0]), Math.min(names.size() - 1, delay(s.get("audio." + t.id))), n -> {
+                s.put("audio." + t.id, "" + n);
+                apply(t);
+              });
+              panel.space(10);
+              panel.action("export", "고른 소리를 파일로 저장", () -> { panel.dismiss(); a.media.range(t); });
+              panel.show();
+            });
           } catch (Exception ex) {
             a.toast("트랙을 읽을 수 없습니다");
           } finally {

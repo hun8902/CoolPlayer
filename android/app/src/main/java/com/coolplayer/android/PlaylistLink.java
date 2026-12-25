@@ -33,7 +33,7 @@ public final class PlaylistLink extends JobService {
     SharedPreferences p = prefs(s.a);
     panel.section("재생목록 자동 맞추기");
     if (!p.contains("pair")) {
-      Bridge.row(panel, "playlist", "맞출 재생목록 고르기", "Mac에서 만든 목록은 새 재생목록으로 받습니다", () -> enable(s, pair));
+      Bridge.row(panel, "playlist", "맞출 재생목록 고르기", "고른 목록이 바뀔 때마다 Mac의 복사본도 바뀝니다", () -> enable(s, pair));
       return;
     }
     panel.note(p.getString("source", "") + " · " + s.a.tr(p.getString("status", "곧 시작합니다")));
@@ -124,6 +124,12 @@ public final class PlaylistLink extends JobService {
     JSONArray items = result.getJSONArray("items");
     ArrayList<String> ids = match(lib, items);
     SharedPreferences p = prefs(c);
+    if (items.length() == 0 && result.optString("name").isEmpty()) {
+      // The Mac has no list of its own to send; it only keeps a copy of this one.
+      p.edit().putString("status", String.format(AppLanguage.text(c, "Mac으로 보냈습니다 · %s"),
+          android.text.format.DateFormat.format("HH:mm", System.currentTimeMillis()))).apply();
+      return;
+    }
     String dest = p.getString("dest", ""), before = p.getString("before", "");
     if (ids.isEmpty() && items.length() > 0) {
       p.edit().putString("status", "같은 곡이 없어 목록을 그대로 두었습니다").apply();

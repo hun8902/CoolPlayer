@@ -6,7 +6,7 @@
 - applicationId: com.coolplayer.android
 - GitHub APK 자동 확인·다운로드·설치 코드와 REQUEST_INSTALL_PACKAGES 권한 제거.
 - 새 런처 아이콘 적용. R8 코드 최적화/난독화 및 리소스 축소 적용.
-- 홈페이지 파일 변경 없음.
+- 홈페이지(`docs/`)에 이용약관과 새 개인정보 처리방침을 넣었습니다. 개인정보 처리방침 주소는 `https://hun8902.github.io/CoolPlayer/privacy.html`입니다.
 
 ## 기존 업로드 키로 서명
 
@@ -30,7 +30,7 @@ R8 mapping은 AAB의 BUNDLE-METADATA/com.android.tools.build.obfuscation/proguar
 ## 다음 출시 전에 새로 확인할 것
 
 - **ML Kit**(번역, 언어 감지)과 **Google 코드 스캐너**를 추가했습니다. 가사 문장은 기기 밖으로 보내지 않지만, ML Kit은 기기 정보와 사용 진단 정보를 Google에 보냅니다. Play Console의 데이터 보안 양식에 반영하고 ML Kit 약관을 확인하세요. 번역 라이브러리는 기기당 약 11~17MB(ABI별)를 더 차지합니다.
-- 새 권한 `WRITE_SETTINGS`는 벨소리로 설정할 때만 씁니다. 스토어 설명에 이유를 적으세요. 카메라 권한은 쓰지 않습니다. QR 화면은 Google Play 서비스가 엽니다.
+- 새로 추가한 권한은 없습니다. 카메라 권한도 쓰지 않습니다. QR 화면은 Google Play 서비스가 엽니다.
 - 다른 앱에서 음악 파일을 열거나 공유받는 화면과 `coolplayer://pair` 링크를 새로 받습니다.
 - 앱 내 결제 코드와 테스트 결제를 지웠습니다. Play Console에 상품이 남아 있다면 비활성화하세요.
 - 원본 파일에 쓰는 기능, 정확한 알람, 블루투스 자동 재생, 비공개 보관함 복구, SMB 로그인, USB DAC은 실제 기기에서 확인해야 합니다.

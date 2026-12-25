@@ -399,7 +399,8 @@ final class RemoteBrowser {
   }
 
   private void song(Entry e) {
-    nas.s.menu(e.name, Studio.parts("다음에 재생|대기열에 추가|재생목록에 추가|기기에 저장|곡 정보"), i -> {
+    nas.s.menu(e.name, Studio.parts("다음에 재생|대기열에 추가|재생목록에 추가|기기에 저장|곡 정보"),
+        Studio.parts("next|queue|playlist|download|info"), i -> {
       if (i == 3) {
         confirm(RemoteSaver.items(login, Collections.singletonList(e), all));
         return;
@@ -418,7 +419,8 @@ final class RemoteBrowser {
   }
 
   private void menu() {
-    nas.s.menu(login.name, Studio.parts("여러 곡 선택|폴더 전체 저장|다시 읽기|첫 폴더로|기기에 저장한 곡"), i -> {
+    nas.s.menu(login.name, Studio.parts("여러 곡 선택|폴더 전체 저장|다시 읽기|첫 폴더로|기기에 저장한 곡"),
+        Studio.parts("edit|download|repeat|up|music"), i -> {
       if (i == 0) {
         if (songs().isEmpty()) a.toast("이 폴더에는 들을 수 있는 곡이 없습니다");
         else choose(true);

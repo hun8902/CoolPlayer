@@ -122,6 +122,38 @@
    find();
  }
 
+ // An answer slides open and shut under its question. Where motion is not wanted, the browser's own
+ // instant toggle stays.
+ document.querySelectorAll('details').forEach(box => {
+   const summary = box.querySelector('summary');
+   if (!summary || !box.animate) return;
+   let runs = [];
+   summary.addEventListener('click', event => {
+     if (reduced.matches) return;
+     event.preventDefault();
+     const closing = box.open && !box.classList.contains('is-closing');
+     const from = box.offsetHeight;
+     runs.forEach(run => run.cancel());
+     box.classList.toggle('is-closing', closing);   // the arrow turns at once, the answer stays until it is hidden
+     box.open = true;
+     const edge = getComputedStyle(box);
+     const shut = summary.offsetHeight + ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth']
+       .reduce((sum, side) => sum + parseFloat(edge[side]), 0);
+     const to = closing ? shut : box.offsetHeight;
+     const timing = {duration: 320, easing: 'cubic-bezier(.22,.8,.24,1)'};
+     box.style.overflow = 'hidden';
+     const mine = runs = [box.animate({height: [from + 'px', to + 'px']}, timing),
+       ...[...box.children].filter(part => part !== summary).map(part => part.animate({opacity: closing ? [1, 0] : [0, 1]}, timing))];
+     mine[0].onfinish = () => {
+       if (runs !== mine) return;
+       runs = [];
+       box.style.overflow = '';
+       box.classList.remove('is-closing');
+       box.open = !closing;
+     };
+   });
+ });
+
  // What follows the scroll position is painted once a frame, from sizes measured ahead of time,
  // so scrolling never waits for the page to be laid out again.
  const seek = document.querySelector('.seek i');

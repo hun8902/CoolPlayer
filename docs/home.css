@@ -222,6 +222,7 @@ details summary{cursor:pointer;font-weight:650;list-style:none;display:flex;just
 details summary::-webkit-details-marker{display:none}
 details summary::after{content:"";flex:none;width:11px;height:11px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-3px) rotate(45deg);transition:transform .3s var(--ease);opacity:.6}
 details[open] summary::after{transform:translateY(2px) rotate(-135deg)}
+details.is-closing summary::after{transform:translateY(-3px) rotate(45deg)}
 .platforms details{margin-top:20px;border-top:1px solid var(--line);padding-top:16px;font-size:14px}
 .platforms details p{color:var(--muted);margin-top:10px}
 .platforms details a{color:var(--accent);text-underline-offset:4px}

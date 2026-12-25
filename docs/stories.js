@@ -39,8 +39,8 @@
  if (!root) return;
  const buttons = [...root.querySelectorAll('[data-comparison]')];
  const views = {
-   phone: [['assets/samsung-phone.jpg','Samsung Music'],['assets/player-lyrics.jpg','Cool Player']],
-   wide: [['assets/samsung-wide.jpg','Samsung Music'],['assets/player-wide.jpg','Cool Player']]
+   phone: [['assets/samsung-phone.jpg','Samsung Music'],['assets/compare-player-phone.jpg','Cool Player']],
+   wide: [['assets/samsung-wide.jpg','Samsung Music'],['assets/compare-player-wide.jpg','Cool Player']]
  };
  const devices = [...root.querySelectorAll('.comparison-device')];
  const reduced = matchMedia('(prefers-reduced-motion: reduce)');

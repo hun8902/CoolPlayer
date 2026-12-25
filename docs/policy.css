@@ -1,0 +1,46 @@
+/* Reading pages: privacy, terms and the not-found page. Shares the homepage palette and navigation. */
+.policy-main{width:100%;max-width:1400px;margin:0 auto;padding:0 5%;overflow:visible}
+.policy-heading{padding:64px 0 40px;border-bottom:1px solid var(--line)}
+.policy-heading .eyebrow{margin-bottom:13px}
+.policy-crumbs{display:flex;flex-wrap:wrap;gap:8px}
+.policy-crumbs a:hover{color:var(--ink)}
+.policy-heading h1{font-size:clamp(34px,4.5vw,56px);font-weight:650;line-height:1.25;letter-spacing:-.055em}
+.policy-heading .policy-lede{max-width:1000px;margin:20px 0 14px;font-size:15px;line-height:1.85;color:var(--muted)}
+.policy-updated{font-size:12px;color:var(--muted)}
+.policy-layout{display:grid;grid-template-columns:180px minmax(0,1fr);gap:44px;padding:46px 0 80px;align-items:start}
+.policy-index{position:sticky;top:106px;display:flex;flex-direction:column;gap:11px;border-left:1px solid var(--line);padding:6px 0 6px 16px}
+.policy-index a{font-size:12px;line-height:1.55;color:var(--muted)}
+.policy-index a:hover{color:var(--ink)}
+.policy-copy{min-width:0}
+.policy-copy section{scroll-margin-top:110px;padding:0 0 32px;margin:0 0 32px;border-bottom:1px solid var(--line)}
+.policy-copy section:last-child{border-bottom:0;margin-bottom:0}
+.policy-copy h2{font-size:21px;line-height:1.4;font-weight:650;letter-spacing:-.035em;margin:0 0 15px}
+.policy-copy h3{font-size:15px;margin:18px 0 8px}
+.policy-copy p,.policy-copy li,.policy-copy td,.policy-copy th{font-size:14px;line-height:1.85;color:#516074}
+.policy-copy p+p{margin-top:12px}
+.policy-copy ul{padding-left:21px;margin:12px 0}
+.policy-copy li{padding:3px 0}
+.policy-copy strong{font-weight:650;color:var(--ink)}
+.policy-copy a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.policy-summary{background:#f0f4f9;border-radius:9px;padding:19px 23px;margin-bottom:38px;border:1px solid #e1e8f1}
+.policy-summary p{font-size:14px;line-height:1.85}
+.policy-summary ul{margin:8px 0 0}
+.policy-table-wrap{width:100%;overflow-x:auto;margin:15px 0 16px}
+.policy-table{width:100%;border-collapse:collapse;text-align:left;table-layout:auto}
+.policy-table th{background:#f0f4f9;font-weight:630;color:var(--ink)}
+.policy-table td,.policy-table th{border-bottom:1px solid var(--line);vertical-align:top;padding:12px 14px}
+.policy-table th:first-child{width:22%}
+.policy-table tbody th{background:transparent;font-weight:630}
+.policy-small{font-size:12px!important;color:var(--muted)!important}
+.policy-contact{display:inline-block;border:1px solid var(--line);border-radius:8px;padding:11px 15px;text-decoration:none!important;margin-top:13px;font-size:13px}
+.policy-main footer{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:25px 0 35px;border-top:1px solid var(--line);font-size:12px}
+.policy-main footer>div{display:flex;flex-wrap:wrap;gap:12px 22px;color:var(--muted)}
+.policy-missing{padding:96px 0 110px;max-width:720px}
+.policy-missing h1{font-size:clamp(34px,4.5vw,56px);font-weight:650;line-height:1.25;letter-spacing:-.055em}
+.policy-missing>p:not(.eyebrow){margin:20px 0 30px;font-size:15px;line-height:1.85;color:var(--muted)}
+.policy-missing ul{list-style:none;margin:34px 0 0;padding:0;border-top:1px solid var(--line)}
+.policy-missing li{border-bottom:1px solid var(--line)}
+.policy-missing li a{display:flex;justify-content:space-between;gap:16px;padding:15px 0;font-size:14px}
+.policy-missing li a:hover{color:var(--accent)}
+@media(max-width:830px){.policy-main{padding:0 5%}.policy-layout{grid-template-columns:1fr;gap:26px;padding:29px 0 54px}.policy-index{position:static;flex-direction:row;flex-wrap:wrap;gap:9px 16px;border-left:0;border-bottom:1px solid var(--line);padding:0 0 20px}.policy-heading{padding:40px 0 28px}.policy-heading .policy-lede{font-size:14px}.policy-copy h2{font-size:20px}.policy-main footer{flex-wrap:wrap}.policy-main footer>div{gap:12px}.policy-missing{padding:54px 0 70px}}
+@media(max-width:500px){.policy-copy p,.policy-copy li,.policy-copy td,.policy-copy th{font-size:13px}.policy-table th:first-child{min-width:90px}.policy-table td,.policy-table th{padding:10px}.policy-summary{padding:15px 17px}}

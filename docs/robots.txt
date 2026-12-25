@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://hun8902.github.io/CoolPlayer/sitemap.xml

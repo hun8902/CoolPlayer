@@ -11,6 +11,7 @@
     <instrumentation android:name="com.coolplayer.android.BridgeRegression" android:targetPackage="com.coolplayer.android"/>
     <instrumentation android:name="com.coolplayer.android.Studio31Regression" android:targetPackage="com.coolplayer.android"/>
     <instrumentation android:name="com.coolplayer.android.GlassTabsRegression" android:targetPackage="com.coolplayer.android"/>
+    <instrumentation android:name="com.coolplayer.android.LandscapeRegression" android:targetPackage="com.coolplayer.android"/>
     <instrumentation android:name="com.coolplayer.android.PlayerSheetRegression" android:targetPackage="com.coolplayer.android"/>
     <instrumentation android:name="com.coolplayer.android.QueueRegression" android:targetPackage="com.coolplayer.android"/>
     <instrumentation android:name="com.coolplayer.android.AlarmRegression" android:targetPackage="com.coolplayer.android"/>

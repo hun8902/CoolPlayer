@@ -126,6 +126,15 @@ public class MainActivity extends Activity {
         }
       };
 
+  /**
+   * A phone on its side shows two or three rows of a list. There the brand row is left out on every tab, and the
+   * page's own heading carries the way back and the keys, so the list gets the height and the tabs stay in place.
+   */
+  boolean lowLibrary;
+  LinearLayout lowBack, lowKeys;
+
+  interface HeaderKey { TextView key(String symbol, String label, Runnable action); }
+
   boolean compactLandscapePlayer() {
     Configuration configuration = getResources().getConfiguration();
     return configuration.screenWidthDp > configuration.screenHeightDp
@@ -624,6 +633,25 @@ public class MainActivity extends Activity {
     return b;
   }
 
+  /** The way back and the page's title on one line, for a short, wide screen. */
+  LinearLayout lowHeading(String title) {
+    LinearLayout line = row();
+    line.addView(lowBack);
+    TextView name = text(tr(title), 24, ink);
+    name.setTypeface(null, Typeface.BOLD);
+    line.addView(name);
+    return line;
+  }
+
+  /** A key of the page header drawn as its icon alone, for a heading row that has to hold many. */
+  TextView headerKey(String symbol, String label, Runnable action) {
+    TextView key = icon(symbol, label, action);
+    setIcon(key, symbol, accent, 21);
+    key.setTooltipText(tr(label));
+    key.setLayoutParams(new LinearLayout.LayoutParams(dp(44), dp(48)));
+    return key;
+  }
+
   void space(LinearLayout l, int h) {
     Space s = new Space(this);
     l.addView(s, new LinearLayout.LayoutParams(1, dp(h)));
@@ -966,11 +994,15 @@ public class MainActivity extends Activity {
     }
     LinearLayout header = row();
     if (!playlistFilter.isEmpty() && !library.playlists.containsKey(playlistFilter)) playlistFilter = "";
+    lowLibrary = compactLandscapePlayer();
+    lowBack = row();
+    lowKeys = row();
+    LinearLayout backs = lowLibrary ? lowBack : header;
     boolean inList = tab.equals("목록") && !playlistFilter.isEmpty();
-    if (inList) header.addView(pages.link("left", "재생목록", this::navigateBack));
+    if (inList) backs.addView(pages.link("left", "재생목록", this::navigateBack));
     boolean inAlbum = !albumFilter.isEmpty(), inGroup = browser.inside();
-    if (inAlbum) header.addView(pages.link("left", tab.equals("앨범") ? "앨범" : "뒤로", this::navigateBack));
-    if (inGroup) header.addView(pages.link("left", browser.trail.size() > 1 ? SongBrowser.name(browser.trail.get(browser.trail.size() - 2))
+    if (inAlbum) backs.addView(pages.link("left", tab.equals("앨범") ? "앨범" : "뒤로", this::navigateBack));
+    if (inGroup) backs.addView(pages.link("left", browser.trail.size() > 1 ? SongBrowser.name(browser.trail.get(browser.trail.size() - 2))
         : SongBrowser.KINDS[browser.kind], this::navigateBack));
     if (!inList && !inAlbum && !inGroup) {
       ImageView brand = new ImageView(this);
@@ -985,19 +1017,21 @@ public class MainActivity extends Activity {
     name.setAutoSizeTextTypeUniformWithConfiguration(12, 19, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
     header.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
     LibraryActions actions = new LibraryActions(name);
-    if (!inAlbum && !inList && !inGroup && !tab.equals("설정")) actions.addView(pages.link("lyrics", "가사 관리", lyricTools::home));
-    actions.addView(pages.link("tools", "도구 모음", studio::home));
-    if (inAlbum) actions.addView(pages.link("remove", "앨범 제거", () -> cleanup.album(albumFilter)));
-    if (inList) actions.addView(pages.link("add", "곡 추가", this::playlistAddMenu));
+    LinearLayout strip = lowLibrary ? lowKeys : actions;
+    HeaderKey make = lowLibrary ? this::headerKey : pages::link;
+    if (!inAlbum && !inList && !inGroup && !tab.equals("설정")) strip.addView(make.key("lyrics", "가사 관리", lyricTools::home));
+    strip.addView(make.key("tools", "도구 모음", studio::home));
+    if (inAlbum) strip.addView(make.key("remove", "앨범 제거", () -> cleanup.album(albumFilter)));
+    if (inList) strip.addView(make.key("add", "곡 추가", this::playlistAddMenu));
     else if (importingHere) {
-      TextView add = pages.link("add", "가져오기", this::importMenu);
+      TextView add = make.key("add", "가져오기", this::importMenu);
       add.setTag("guide-add");
-      actions.addView(add);
+      strip.addView(add);
     }
     header.addView(actions, new LinearLayout.LayoutParams(-2, -2));
-    root.addView(header);
+    if (!lowLibrary) root.addView(header);
     if (!tab.equals("설정")) lyricTools.banner(root);
-    space(root, 10);
+    space(root, lowLibrary ? 0 : 10);
     root.setClipChildren(false);
     root.setClipToPadding(false);
     body = column();
@@ -1126,13 +1160,22 @@ public class MainActivity extends Activity {
             ? SongOrder.shown(this, albumFilter)
             : !playlistFilter.isEmpty() ? playlistFilter : browser.inside() ? browser.title() : tab.equals("곡") ? "나의 음악" : tab;
     LinearLayout headingRow = row();
-    LinearLayout names = column();
+    // On a short, wide screen the title and the count share a line; a long title gives way, the count does not.
+    LinearLayout names = column(), titles = names;
+    if (lowLibrary) {
+      TableLayout table = new TableLayout(this);
+      table.setColumnShrinkable(0, true);
+      table.addView(titles = new TableRow(this));
+      names = table;
+      headingRow.addView(lowBack);
+    }
     headingRow.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
+    if (lowLibrary) headingRow.addView(lowKeys);
     TextView pageTitle = text(tr(name), 24, ink);
     pageTitle.setTypeface(null, Typeface.BOLD);
     pageTitle.setMaxLines(1);
     pageTitle.setEllipsize(TextUtils.TruncateAt.END);
-    names.addView(pageTitle);
+    titles.addView(pageTitle);
     TextView playAll = button("전체 재생", () -> {
       if (!visible.isEmpty()) play(new ArrayList<>(visible), 0);
     });
@@ -1175,14 +1218,24 @@ public class MainActivity extends Activity {
       headingRow.addView(playAll);
       body.addView(headingRow);
     }
+    LinearLayout line = null;
     if (browser.active() && !browser.inside() && !selection.active) {
-      space(body, 8);
-      browser.segments(body);
+      if (lowLibrary) {
+        // The kinds and the search field share one line.
+        line = row();
+        browser.segments(line);
+        line.getChildAt(0).setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        line.addView(new Space(this), new LinearLayout.LayoutParams(dp(10), 1));
+      } else {
+        space(body, 8);
+        browser.segments(body);
+      }
     }
     TextView count = text("", 13, muted);
-    count.setPadding(0, dp(3), 0, 0);
-    names.addView(count);
-    space(body, 10);
+    if (lowLibrary) count.setPadding(dp(10), 0, 0, 0);
+    else count.setPadding(0, dp(3), 0, 0);
+    titles.addView(count);
+    space(body, lowLibrary ? 4 : 10);
     LinearLayout search = row();
     LinearLayout field = column();
     EditText input = pages.search(field, home && !browser.inside() ? "곡, 가수, 앨범, 가사 검색"
@@ -1200,8 +1253,11 @@ public class MainActivity extends Activity {
     order.setMaxWidth(dp(114));
     if (playlistFilter.isEmpty()) order.setContentDescription(tr("정렬") + " · " + tr(SongOrder.NAMES[sort]));
     search.addView(order);
-    body.addView(search);
-    space(body, 8);
+    if (line != null) {
+      line.addView(search, new LinearLayout.LayoutParams(0, -2, 1.3f));
+      body.addView(line);
+    } else body.addView(search);
+    space(body, lowLibrary ? 4 : 8);
     list = new ListView(this);
     list.setDivider(null);
     list.setClipToPadding(false);
@@ -1597,7 +1653,13 @@ public class MainActivity extends Activity {
   }
 
   void renderPlaylists() {
-    heading(body, "재생목록", "");
+    if (lowLibrary) {
+      LinearLayout line = lowHeading("재생목록");
+      line.addView(new Space(this), new LinearLayout.LayoutParams(0, 1, 1));
+      line.addView(lowKeys);
+      body.addView(line);
+      space(body, 4);
+    } else heading(body, "재생목록", "");
     LinearLayout quick = pages.quickRow(body);
     pages.quick(quick, "add", "새 재생목록",
             () ->
@@ -2162,7 +2224,7 @@ public class MainActivity extends Activity {
     header.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
     header.addView(pages.link("tools", "가사 도구", () -> { if (current() != null) lyricsMenu(current()); }));
     root.addView(header);
-    space(root, 16);
+    space(root, compactLandscapePlayer() ? 2 : 16);
     LinearLayout lyrics = column();
     root.addView(lyrics, new LinearLayout.LayoutParams(-1, 0, 1));
     buildLyricsPanel(lyrics, t);
@@ -2485,8 +2547,10 @@ public class MainActivity extends Activity {
   }
 
   void buildTransport(LinearLayout parent, Library.Track t) {
+    // Full lyrics on a short, wide screen: the keys and the timeline share one line, so the words keep the height.
+    boolean low = fullLyrics && compactLandscapePlayer();
     LinearLayout panel = column();
-    panel.setPadding(dp(4), dp(8), dp(4), dp(12));
+    panel.setPadding(dp(4), low ? 0 : dp(8), dp(4), low ? dp(2) : dp(12));
     parent.addView(panel, new LinearLayout.LayoutParams(-1, -2));
     TextView format = null;
     if (!fullLyrics) {
@@ -2542,7 +2606,7 @@ public class MainActivity extends Activity {
     timeline.setProgressDrawable(line);
     timeline.setThumb(null);
     timeline.setBackground(null);
-    panel.addView(timeline, new LinearLayout.LayoutParams(-1, dp(48)));
+    if (!low) panel.addView(timeline, new LinearLayout.LayoutParams(-1, dp(48)));
     timeline.setOnSeekBarChangeListener(
         new SeekBar.OnSeekBarChangeListener() {
           public void onStartTrackingTouch(SeekBar s) {
@@ -2562,23 +2626,25 @@ public class MainActivity extends Activity {
               elapsed.setText(Library.time(player.getDuration() * p / 1000));
           }
         });
-    LinearLayout times = row();
-    times.setGravity(Gravity.CENTER_VERTICAL);
     elapsed = text("0:00", 12, muted);
     total = text("0:00", 12, muted);
     total.setGravity(Gravity.END);
     // Digits of one width keep the times from trembling.
     elapsed.setFontFeatureSettings("tnum");
     total.setFontFeatureSettings("tnum");
-    times.addView(elapsed, new LinearLayout.LayoutParams(0, -2, 1));
-    if (format != null && format.length() > 0) times.addView(format);
-    times.addView(total, new LinearLayout.LayoutParams(0, -2, 1));
-    LinearLayout.LayoutParams under = new LinearLayout.LayoutParams(-1, -2);
-    under.topMargin = -dp(10);
-    panel.addView(times, under);
-    space(panel, 8);
+    if (!low) {
+      LinearLayout times = row();
+      times.setGravity(Gravity.CENTER_VERTICAL);
+      times.addView(elapsed, new LinearLayout.LayoutParams(0, -2, 1));
+      if (format != null && format.length() > 0) times.addView(format);
+      times.addView(total, new LinearLayout.LayoutParams(0, -2, 1));
+      LinearLayout.LayoutParams under = new LinearLayout.LayoutParams(-1, -2);
+      under.topMargin = -dp(10);
+      panel.addView(times, under);
+      space(panel, 8);
+    }
     LinearLayout controls = row();
-    controls.setGravity(Gravity.CENTER);
+    controls.setGravity(low ? Gravity.CENTER_VERTICAL : Gravity.CENTER);
     shuffleButton =
         icon(
             "shuffle",
@@ -2599,14 +2665,14 @@ public class MainActivity extends Activity {
             () -> {
               if (player != null) player.seekToPrevious();
             }),
-        new LinearLayout.LayoutParams(0, dp(56), 1));
+        low ? new LinearLayout.LayoutParams(dp(60), dp(56)) : new LinearLayout.LayoutParams(0, dp(56), 1));
     playButton = icon("play", "재생 또는 일시정지", this::toggle);
     playButton.setBackground(new android.graphics.drawable.RippleDrawable(
         android.content.res.ColorStateList.valueOf(immersive ? 0x30FFFFFF : 0x227788AA), null, shape(Color.WHITE, 36)));
     springy(playButton);
     FrameLayout central = new FrameLayout(this);
-    central.addView(playButton, new FrameLayout.LayoutParams(dp(72), dp(72), Gravity.CENTER));
-    controls.addView(central, new LinearLayout.LayoutParams(0, dp(72), 1));
+    central.addView(playButton, new FrameLayout.LayoutParams(dp(low ? 60 : 72), dp(low ? 60 : 72), Gravity.CENTER));
+    controls.addView(central, low ? new LinearLayout.LayoutParams(dp(72), dp(60)) : new LinearLayout.LayoutParams(0, dp(72), 1));
     controls.addView(
         skipKey(
             "next",
@@ -2614,7 +2680,7 @@ public class MainActivity extends Activity {
             () -> {
               if (player != null) player.seekToNextMediaItem();
             }),
-        new LinearLayout.LayoutParams(0, dp(56), 1));
+        low ? new LinearLayout.LayoutParams(dp(60), dp(56)) : new LinearLayout.LayoutParams(0, dp(56), 1));
     repeatButton =
         icon(
             "repeat",
@@ -2635,7 +2701,14 @@ public class MainActivity extends Activity {
               }
             });
     if (!fullLyrics) controls.addView(repeatButton, new LinearLayout.LayoutParams(0, dp(56), 1));
-    panel.addView(controls, new LinearLayout.LayoutParams(-1, dp(76)));
+    if (low) {
+      elapsed.setPadding(dp(12), 0, dp(12), 0);
+      total.setPadding(dp(12), 0, dp(4), 0);
+      controls.addView(elapsed);
+      controls.addView(timeline, new LinearLayout.LayoutParams(0, dp(48), 1));
+      controls.addView(total);
+    }
+    panel.addView(controls, new LinearLayout.LayoutParams(-1, dp(low ? 60 : 76)));
   }
 
   void buildLyricsPanel(LinearLayout pane, Library.Track t) {
@@ -3787,17 +3860,26 @@ public class MainActivity extends Activity {
   void chooseSpeed() { QuickSheets.speed(this); }
 
   void renderSettings() {
-    heading(body, "설정", "");
+    // On a short, wide screen the title, the search field and the keys share one line.
+    LinearLayout line = lowLibrary ? lowHeading("설정") : null, field = lowLibrary ? column() : body;
+    if (line == null) heading(body, "설정", "");
     ScrollView scroll = new ScrollView(this);
     LinearLayout stack = column();
     TextView empty = text(tr("일치하는 설정이 없습니다"), 15, muted);
     empty.setGravity(Gravity.CENTER);
     empty.setPadding(0, dp(24), 0, 0);
-    pages.search(body, "설정과 도구 검색", settingsQuery, value -> {
+    pages.search(field, "설정과 도구 검색", settingsQuery, value -> {
       filterSettings(stack, empty, value);
       scroll.scrollTo(0, 0);
     });
-    space(body, 8);
+    if (line != null) {
+      LinearLayout.LayoutParams wide = new LinearLayout.LayoutParams(0, -2, 1);
+      wide.leftMargin = dp(16);
+      line.addView(field, wide);
+      line.addView(lowKeys);
+      body.addView(line);
+    }
+    space(body, line == null ? 8 : 4);
     scroll.setVerticalScrollBarEnabled(false);
     scroll.addView(stack);
     body.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));

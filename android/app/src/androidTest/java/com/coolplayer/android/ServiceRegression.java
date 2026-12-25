@@ -87,7 +87,8 @@ public final class ServiceRegression extends ScreenTest {
     started(new Intent(Intent.ACTION_MEDIA_BUTTON).setComponent(name)
         .putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_STOP)),
         "a headset button that starts nothing");
-    check(notice(1003) == null, "the answer leaves no notification behind");
+    // Android takes the notice down a moment after it has counted the answer.
+    soon(() -> notice(1003) == null, "the answer leaves no notification behind");
 
     // The app's own widget commands, with the app open.
     started(PlaybackCommands.command(c, widget + "pause"), "pause from the widget");

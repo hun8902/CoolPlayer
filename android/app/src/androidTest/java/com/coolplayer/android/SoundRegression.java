@@ -270,7 +270,8 @@ public final class SoundRegression extends Instrumentation {
     main(() -> {
       SharedPreferences.Editor e = prefs.edit();
       for (String k : prefs.getAll().keySet()) if (k.startsWith("tone.") || k.startsWith("preset.")) e.remove(k);
-      e.putBoolean("advancedEq", false).putInt("eqPreset", 0).apply();
+      // Simple mode comes back with the tone used last; an earlier session must not choose it.
+      e.remove("studio.eq.last").putBoolean("advancedEq", false).putInt("eqPreset", 0).apply();
     });
     page("equalizer off", a.audioPanel::equalizer);
     press("간단");

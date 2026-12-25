@@ -11,6 +11,7 @@ import java.util.function.BooleanSupplier;
 public final class GlassTabsRegression extends Instrumentation {
   private int checks;
   private MainActivity a;
+  private Handler copier;
 
   private void check(boolean ok, String message) {
     checks++;
@@ -35,6 +36,31 @@ public final class GlassTabsRegression extends Instrumentation {
       SystemClock.sleep(16);
     }
     throw new AssertionError("timeout: " + what);
+  }
+
+  /** The screen's own pixels down the middle of the margin between the rail and the pane. */
+  private int[] margin() throws Exception {
+    int[] at = new int[4];
+    runOnMainSync(() -> {
+      int[] place = new int[2];
+      a.frame.getLocationInWindow(place);
+      at[0] = place[0] + (a.tabs.getRight() + a.frame.scene.page.getLeft()) / 2;
+      at[1] = place[1] + a.tabs.getTop();
+      at[2] = place[1] + a.tabs.getBottom();
+    });
+    android.graphics.Bitmap strip = android.graphics.Bitmap.createBitmap(1, at[2] - at[1], android.graphics.Bitmap.Config.ARGB_8888);
+    java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+    PixelCopy.request(a.getWindow(), new android.graphics.Rect(at[0], at[1], at[0] + 1, at[2]), strip,
+        result -> { at[3] = result; done.countDown(); }, copier);
+    if (!done.await(3, java.util.concurrent.TimeUnit.SECONDS) || at[3] != PixelCopy.SUCCESS) return new int[0];
+    int[] pixels = new int[strip.getHeight()];
+    strip.getPixels(pixels, 0, 1, 0, 0, 1, pixels.length);
+    return pixels;
+  }
+
+  private static int apart(int a, int b) {
+    return Math.max(Math.abs((a >> 16 & 255) - (b >> 16 & 255)),
+        Math.max(Math.abs((a >> 8 & 255) - (b >> 8 & 255)), Math.abs((a & 255) - (b & 255))));
   }
 
   private void settled(String tab) {
@@ -72,6 +98,9 @@ public final class GlassTabsRegression extends Instrumentation {
 
   @Override public void onStart() {
     Bundle report = new Bundle();
+    HandlerThread copies = new HandlerThread("copies");
+    copies.start();
+    copier = new Handler(copies.getLooper());
     try {
       a = (MainActivity) startActivitySync(new Intent(getTargetContext(), MainActivity.class)
           .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -94,38 +123,57 @@ public final class GlassTabsRegression extends Instrumentation {
 
       // From every tab to every other one, looked at while the pages move. This order takes each of the
       // twenty steps once.
-      float rise = 28 * a.getResources().getDisplayMetrics().density;
       runOnMainSync(() -> a.tabs.getChildAt(0).performClick());
       settled("곡");
-      int from = 0;
+      int[] resting = a.tabs.rail ? margin() : null;
+      int looked = 0, from = 0;
       for (int to : new int[] {1, 2, 3, 4, 0, 2, 4, 1, 3, 0, 3, 1, 4, 2, 0, 4, 3, 2, 1, 0}) {
         String pair = MainActivity.TABS.get(from) + " → " + MainActivity.TABS.get(to);
         runOnMainSync(() -> a.tabs.getChildAt(to).performClick());
-        boolean[] moving = {true};
+        boolean[] moving = {true}, midway = {false};
         int[] frames = {0};
+        float[] furthest = {0};
         for (long end = SystemClock.uptimeMillis() + 4000; moving[0] && SystemClock.uptimeMillis() < end;) {
           runOnMainSync(() -> {
             View in = a.frame.scene.page, out = a.frame.scene.leaving;
             moving[0] = out != null;
             if (out == null) return;
             frames[0]++;
-            boolean rail = a.tabs.rail;
-            // Across the screen a page would pass under the rail and out through the margin beside it.
-            if (rail && (in.getTranslationX() != 0 || out.getTranslationX() != 0))
-              throw new AssertionError("beside the rail a page leaves its pane: " + pair);
-            if (!rail && (in.getTranslationY() != 0 || out.getTranslationY() != 0))
-              throw new AssertionError("under the bar a page moves up or down: " + pair);
-            float left = rail ? Math.abs(in.getTranslationY()) / rise : Math.abs(in.getTranslationX()) / in.getWidth();
+            if (in.getTranslationY() != 0 || out.getTranslationY() != 0 || in.getAlpha() != 1 || out.getAlpha() != 1)
+              throw new AssertionError("pages move sideways and stay solid: " + pair);
+            float left = Math.abs(in.getTranslationX()) / in.getWidth();
+            furthest[0] = Math.max(furthest[0], left);
+            midway[0] = left > .2f && left < .9f;
+            // How much of the old page is still inside the pane.
+            float showing = out.getTranslationX() < 0 ? out.getRight() + out.getTranslationX() - in.getLeft()
+                : in.getRight() - out.getLeft() - out.getTranslationX();
             // The spring's last stretch is slow: an edge of the old page still showing there hangs at the side.
-            if (left < (rail ? .6f : .25f) && out.getAlpha() != 0)
-              throw new AssertionError("the page going out is still showing near the end: " + pair + " " + left + " " + out.getAlpha());
+            if (left < .12f && showing > 0)
+              throw new AssertionError("the page going out is still showing near the end: " + pair + " " + left + " " + showing);
           });
+          // Beside the rail nothing of a moving page may show in the margin between rail and pane.
+          if (resting != null && midway[0]) {
+            int[] now = margin();
+            boolean[] still = {false};
+            runOnMainSync(() -> still[0] = a.frame.scene.leaving != null);
+            if (still[0] && now.length == resting.length) {
+              looked++;
+              for (int i = 0; i < now.length; i++)
+                if (apart(now[i], resting[i]) > 10)
+                  throw new AssertionError("a moving page shows beside the rail: " + pair + " row " + i);
+            }
+          }
           SystemClock.sleep(6);
         }
-        if (android.animation.ValueAnimator.areAnimatorsEnabled()) check(frames[0] > 3, "pages move: " + pair + " " + frames[0]);
+        if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+          check(frames[0] > 3, "pages move: " + pair + " " + frames[0]);
+          check(furthest[0] > .5f, "the new page comes in from the side: " + pair + " " + furthest[0]);
+        }
         settled(MainActivity.TABS.get(to));
         from = to;
       }
+      if (resting != null && android.animation.ValueAnimator.areAnimatorsEnabled())
+        check(looked >= 10, "margin beside the rail looked at while pages moved: " + looked);
 
       // Faster than any page can finish.
       for (int index : new int[] {0, 4, 1, 3, 2, 0, 3})

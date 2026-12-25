@@ -8,12 +8,9 @@
    return observer;
  };
 
- // Headings are sung once, when they come into view.
- watch([...document.querySelectorAll('.sing')], {threshold: .35, rootMargin: '0px 0px -10% 0px'}, (entry, observer) => {
-   if (!entry.isIntersecting) return;
-   entry.target.classList.add('sung');
-   observer.unobserve(entry.target);
- });
+ // The opening line is sung once, after its first frame has been drawn.
+ const opening = document.querySelector('.hero .sing');
+ if (opening) requestAnimationFrame(() => requestAnimationFrame(() => opening.classList.add('sung')));
 
  // Clips play only while they are on screen, wanted by their section, and nobody asked for stillness.
  const clips = [...document.querySelectorAll('video[data-clip]')];
@@ -51,7 +48,7 @@
    });
  }
  label();
- reduced.addEventListener('change', () => { still = reduced.matches; label(); clips.forEach(settle); paint(); });
+ reduced.addEventListener('change', () => { still = reduced.matches; label(); clips.forEach(settle); measure(); });
 
  // Tours: on a wide window every chapter's screen moves into one device that stays in place.
  document.querySelectorAll('[data-tour]').forEach(tour => {
@@ -82,22 +79,15 @@
    place();
  });
 
- // The equalizer takes the shape of the tone that is pressed.
+ // The equalizer takes the shape of the tone that is pressed, and only then.
  document.querySelectorAll('[data-eq]').forEach(eq => {
    const bars = [...eq.querySelectorAll('.eq-bars i')];
    const tones = [...eq.querySelectorAll('[data-shape]')];
-   let touched = false;
-   bars.forEach((bar, n) => bar.style.setProperty('--i', n));
-   function shape(tone) {
+   tones.forEach(tone => tone.addEventListener('click', () => {
      const heights = tone.dataset.shape.split(',');
      bars.forEach((bar, n) => bar.style.setProperty('--h', heights[n]));
      tones.forEach(other => other.setAttribute('aria-pressed', String(other === tone)));
-   }
-   tones.forEach(tone => tone.addEventListener('click', () => { touched = true; shape(tone); }));
-   watch([eq], {threshold: .6}, entry => {
-     eq.classList.toggle('is-live', entry.isIntersecting);
-     if (entry.isIntersecting && !touched && !reduced.matches) { touched = true; setTimeout(() => shape(tones[1]), 450); }
-   });
+   }));
  });
 
  // Steps that happen in order light up in order.
@@ -106,7 +96,6 @@
    entry.target.classList.add('is-seen');
    observer.unobserve(entry.target);
  });
- watch([...document.querySelectorAll('.link-graphic')], {threshold: .3}, entry => entry.target.classList.toggle('is-live', entry.isIntersecting));
 
  // Feature finder: every word typed must appear in a feature's name, description or search words.
  const finder = document.querySelector('[data-finder]');
@@ -133,38 +122,44 @@
    find();
  }
 
- // Everything that follows the scroll position is painted in one frame.
+ // What follows the scroll position is painted once a frame, from sizes measured ahead of time,
+ // so scrolling never waits for the page to be laid out again.
  const seek = document.querySelector('.seek i');
  const unfold = document.querySelector('[data-unfold]');
  const track = unfold && unfold.querySelector('.unfold-track');
+ const fold = unfold && unfold.querySelector('.fold');
  const gate = unfold && unfold.querySelector('[data-clip-gate]');
- const drifting = [...document.querySelectorAll('[data-drift]')];
- let pending = 0;
+ let pending = 0, reach = 0, start = 0, span = 1, drawn = '', opened = '';
+ function measure() {
+   const height = innerHeight;
+   reach = root.scrollHeight - height;
+   if (track) {
+     const nav = parseFloat(getComputedStyle(root).getPropertyValue('--nav')) || 62;
+     const box = track.getBoundingClientRect();
+     start = box.top + scrollY - nav;
+     span = Math.max(1, box.height - (height - nav));
+   }
+   ask();
+ }
  function paint() {
    pending = 0;
-   const height = innerHeight;
-   const reach = root.scrollHeight - height;
-   if (seek) seek.style.setProperty('--p', reach > 0 ? clamp(scrollY / reach).toFixed(4) : '0');
-   if (track) {
-     const top = parseFloat(getComputedStyle(root).getPropertyValue('--nav')) || 62;
-     const box = track.getBoundingClientRect();
-     const travelled = clamp((top - box.top) / Math.max(1, box.height - (height - top)));
+   const at = scrollY;
+   const progress = reach > 0 ? clamp(at / reach).toFixed(4) : '0';
+   if (seek && progress !== drawn) seek.style.setProperty('--p', drawn = progress);
+   if (fold) {
      // The device rests closed at the start and open at the end, and turns in between.
-     const turn = reduced.matches ? 1 : clamp((travelled - .1) / .62);
+     const turn = reduced.matches ? 1 : clamp((clamp((at - start) / span) - .1) / .62);
      const open = turn * turn * (3 - 2 * turn);
-     unfold.style.setProperty('--open', open.toFixed(4));
+     const text = open.toFixed(4);
+     if (text !== opened) fold.style.setProperty('--open', opened = text);
      if (gate) want(gate, open > .985);
    }
-   drifting.forEach(figure => {
-     if (reduced.matches) { figure.style.removeProperty('--dy'); return; }
-     const box = figure.parentNode.getBoundingClientRect();
-     const offset = clamp(((box.top + box.height / 2) / height + .5) / 2) * 2 - 1;
-     figure.style.setProperty('--dy', (offset * Number(figure.dataset.drift)).toFixed(1) + 'px');
-   });
  }
- const ask = () => { if (!pending) pending = requestAnimationFrame(paint); };
+ function ask() { if (!pending) pending = requestAnimationFrame(paint); }
  addEventListener('scroll', ask, {passive: true});
- addEventListener('resize', ask, {passive: true});
- addEventListener('pageshow', ask);
- paint();
+ addEventListener('resize', measure, {passive: true});
+ addEventListener('pageshow', measure);
+ addEventListener('load', measure);
+ if ('ResizeObserver' in window) new ResizeObserver(measure).observe(document.body);
+ measure();
 })();

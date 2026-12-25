@@ -68,10 +68,15 @@ final class Studio {
   }
 
   void confirm(String title, String message, Runnable yes) {
+    confirm(title, message, title.endsWith("삭제") ? "삭제" : "적용", yes);
+  }
+
+  /** The button says what will happen, not just that something will. */
+  void confirm(String title, String message, String button, Runnable yes) {
     new SheetDialog.Builder(a)
         .setTitle(title)
         .setMessage(message)
-        .setPositiveButton(title.endsWith("삭제") ? "삭제" : "적용", (d, i) -> yes.run())
+        .setPositiveButton(button, (d, i) -> yes.run())
         .setNegativeButton("취소", null)
         .show();
   }
@@ -106,7 +111,7 @@ final class Studio {
           for (int i = 0; i < inputs.length; i++) result[i] = inputs[i].getText().toString().trim();
           return validate.test(result);
         })
-        .setPositiveButton("다음", (d, w) -> save.accept(result))
+        .setPositiveButton("저장", (d, w) -> save.accept(result))
         .show();
   }
 
@@ -127,8 +132,7 @@ final class Studio {
           else
             confirm(
                 "허밍 파일 선택",
-                "5초 이상 녹음한 짧은 선율을 선택하세요. 첫 검색은 곡당 앞부분 90초를 분석합니다. 연습실에서 녹음한 파일도 사용할 수"
-                    + " 있습니다.",
+                "5초 이상 흥얼거린 녹음을 고르세요. 처음 찾을 때는 곡마다 앞부분을 들어 봐야 해서 오래 걸리고, 다음부터는 금방 끝납니다.",
                 () ->
                     a.startActivityForResult(
                         new Intent(Intent.ACTION_OPEN_DOCUMENT)
@@ -140,7 +144,6 @@ final class Studio {
 
   void appearance() {
     LinearLayout box = a.column();
-    toggle(box, "OLED 블랙", "black");
     toggle(box, "표지 색상으로 배경 꾸미기", "artback");
     toggle(box, "원형 앨범 표지", "disc");
     a.space(box, 12);
@@ -170,7 +173,7 @@ final class Studio {
                     }));
     a.settingRow(colors, "history", "꾸미기 초기화", "", () ->
         confirm("화면 설정을 초기화할까요?", "배경, 앨범 표지 모양, 강조색을 기본값으로 되돌립니다.", () -> {
-          for (String k : parts("black|artback|disc|accent")) put(k, "");
+          for (String k : parts("artback|disc|accent")) put(k, "");
           for (int i = 0; i < box.getChildCount(); i++) {
             View child = box.getChildAt(i);
             if (child instanceof LinearLayout) {
@@ -182,8 +185,6 @@ final class Studio {
           a.render();
           a.toast("초기화했습니다");
         }));
-    a.space(box, 8);
-    TestPurchases.add(this, box);
     SheetDialog dialog =
         new SheetDialog.Builder(a)
             .setTitle("화면 꾸미기")
@@ -193,121 +194,7 @@ final class Studio {
     dialog.setOnDismissListener(d -> a.render());
   }
 
-  void track(Track t) {
-    menu(
-        t.title,
-        parts(
-            "태그와 별점 편집|앨범 정보 편집|현재 위치에 북마크 추가|앨범 전체에 표지 적용|버전 비교|가사 연습|구간 편집|녹음 ·"
-                + " 악기 연습실|Mac AI 분석 결과 열기|음원 품질 분석|USB DAC 직접 재생|AI 장르 · 악기 분석"),
-        i -> {
-          if (i == 0)
-            form(
-                t.title,
-                parts("분류 태그 (쉼표로 구분)|별점 0~5|메모|아티스트 별칭|버전 그룹"),
-                new String[] {t.tags, t.rating + "", t.note, t.alias, t.group},
-                v -> {
-                  if (!v[1].matches("[0-5]")) {
-                    a.toast("별점은 0~5로 입력하세요");
-                    return;
-                  }
-                  t.tags = v[0];
-                  t.rating = Integer.parseInt(v[1]);
-                  t.note = v[2];
-                  t.alias = v[3];
-                  t.group = v[4];
-                  t.invalidate();
-                  a.library.save(t);
-                  a.render();
-                });
-          if (i == 1)
-            form(
-                t.title,
-                parts("제목|아티스트|앨범|앨범 아티스트|연도|디스크|트랙 번호|장르|작곡가"),
-                new String[] {
-                  t.title,
-                  t.artist,
-                  t.album,
-                  t.albumArtist,
-                  t.year,
-                  t.disc,
-                  t.number,
-                  t.genre,
-                  t.composer
-                },
-                v -> {
-                  if (v[0].isEmpty()) {
-                    a.toast("제목을 입력하세요");
-                    return;
-                  }
-                  confirm(
-                      "보관함에 적용",
-                      String.join("\n", v),
-                      () -> {
-                        String[] before = {
-                          t.title,
-                          t.artist,
-                          t.album,
-                          t.albumArtist,
-                          t.year,
-                          t.disc,
-                          t.number,
-                          t.genre,
-                          t.composer
-                        };
-                        for (int field = 0; field < before.length; field++)
-                          if (!v[field].equals(before[field])) t.editedFields |= 1 << field;
-                        t.title = v[0];
-                        t.artist = v[1];
-                        t.album = v[2];
-                        t.albumArtist = v[3];
-                        t.year = v[4];
-                        t.disc = v[5];
-                        t.number = v[6];
-                        t.genre = v[7];
-                        t.composer = v[8];
-                        t.invalidate();
-                        a.library.save(t);
-                        a.render();
-                      });
-                });
-          if (i == 2) {
-            if (a.player == null || a.current() == null || !a.current().id.equals(t.id)) {
-              a.toast("재생 중인 곡에서 추가하세요");
-              return;
-            }
-            long pos = a.player.getCurrentPosition();
-            a.prompt("북마크 이름", t.title, name -> put("mark." + t.id + "." + pos, name));
-          }
-          if (i == 3) {
-            if (t.art.isEmpty() || t.album.isEmpty() || t.album.equals("앨범 없음")) {
-              a.toast("앨범과 표지를 지정하세요");
-              return;
-            }
-            confirm(
-                "표지 통일",
-                t.albumLabel(),
-                () -> {
-                  for (Track s : a.library.tracks)
-                    if (s.albumLabel().equals(t.albumLabel())) {
-                      s.art = t.art;
-                      s.syncArt = "";
-                    }
-                  changed();
-                });
-          }
-          if (i == 4) versions(t);
-          if (i == 5) new Practice(this).show(t);
-          if (i == 6) Concert.show(this, t);
-          if (i == 7) rehearsal.show(t);
-          if (i == 8) readText(raw -> StudioResult.open(this, t, raw));
-          if (i == 9) Quality.show(this, t);
-          if (i == 11) SoundTags.show(this, t);
-          if (i == 10) {
-            if (android.os.Build.VERSION.SDK_INT >= 34) UsbOutput.show(this, t);
-            else a.toast("Android 14 이상에서 사용할 수 있습니다");
-          }
-        });
-  }
+  void track(Track t) { SongTools.show(this, t); }
 
   static String version(Track t) {
     return !t.group.isEmpty()
@@ -348,9 +235,18 @@ final class Studio {
   }
 
   void jump(Track t, long pos) {
-    if (a.player == null) return;
-    a.play(Collections.singletonList(t), 0);
-    a.player.seekTo(Math.max(0, pos));
+    if (a.player == null || PlayQueue.player() == null) return;
+    PlayQueue.jump(PlayQueue.player(), t.media(), pos);
+  }
+
+  /** Remembers this moment of the song being heard. */
+  void mark(Track t) {
+    if (a.player == null || a.current() != t) return;
+    long pos = Math.max(0, a.player.getCurrentPosition());
+    a.prompt("북마크 이름", t.title + " · " + Library.time(pos), name -> {
+      put("mark." + t.id + "." + pos, name.isEmpty() ? t.title : name);
+      a.toast("북마크를 저장했습니다. 도구 모음에서 다시 들을 수 있습니다.");
+    });
   }
 
   void bookmarks() {
@@ -421,7 +317,7 @@ final class Studio {
     menu(
         "자동 동기화 제외 · 기존 음악 유지",
         keys.stream()
-            .map(k -> (ignored.contains(k) ? "제외 중 · " : "동기화 · ") + k)
+            .map(k -> a.tr(ignored.contains(k) ? "제외 중" : "동기화") + " · " + k)
             .toArray(String[]::new),
         i -> {
           if (!ignored.remove(ids[i])) ignored.add(ids[i]);
@@ -568,7 +464,7 @@ final class Studio {
             songs.stream().map(Studio::label).toArray(String[]::new)));
     SheetDialog dialog =
         new SheetDialog.Builder(a)
-            .setTitle(name + " · " + songs.size())
+            .setTitle(a.tr(name) + " · " + songs.size())
             .setFlexibleView(list)
             .setPositiveButton("전체 재생", (d, i) -> a.play(songs, 0))
             .setNeutralButton("목록 저장", (d, i) -> saveList(songs))
@@ -581,8 +477,22 @@ final class Studio {
         });
   }
 
+  /** Picks songs in the list itself. A list that is not on screen is shown first. */
   void select(List<Track> source) {
-    selectForPlaylist(source, null);
+    if (source.isEmpty()) {
+      a.toast("선택할 곡이 없습니다");
+      return;
+    }
+    if (source == a.library.tracks) {
+      a.now = a.fullLyrics = a.pages.inTools = a.pages.inLyrics = false;
+      a.tab = "곡";
+      a.query = a.albumFilter = a.playlistFilter = "";
+      a.browser.kind = SongBrowser.SONGS;
+      a.selection.begin(null);
+    } else if (source == a.visible && a.list != null) {
+      a.now = a.fullLyrics = a.pages.inTools = a.pages.inLyrics = false;
+      a.selection.begin(null);
+    } else selectForPlaylist(source, null);
   }
 
   void selectForPlaylist(List<Track> source, String target) {
@@ -647,7 +557,7 @@ final class Studio {
     box.requestFocus();
     box.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
     new SheetDialog.Builder(a)
-        .setTitle(target == null ? "여러 곡 선택" : target + " · 곡 선택")
+        .setTitle(target == null ? "여러 곡 선택" : target + " · " + a.tr("곡 선택"))
         .setFlexibleView(box)
         .validate(() -> {
           if (!picked.isEmpty()) return true;
@@ -665,88 +575,138 @@ final class Studio {
                 a.appendTracks(target, picks);
                 return;
               }
-              menu(
-                  picks.size() + "곡",
-                  parts(
-                      "재생|새 목록 저장|목록 추가|목록에서 이 곡들 모두 제거|즐겨찾기|즐겨찾기 해제|태그 추가|공통 메타데이터 변경|한 곡에 한 버전만"
-                          + " 목록 저장|선택한 곡의 가사 관리"),
-                  j -> {
-                    if(j==9){a.lyricTools.audit("선택 곡",picks);return;}
-                    if (j == 7) {
-                      form(
-                          "빈 칸은 유지",
-                          parts("아티스트|앨범|앨범 아티스트|연도|장르|작곡가"),
-                          new String[] {"", "", "", "", "", ""},
-                          v ->
-                              confirm(
-                                  "선택한 " + picks.size() + "곡에 적용",
-                                  String.join(" · ", v),
-                                  () -> {
-                                    for (Track t : picks) {
-                                      if (!v[0].isEmpty()) {
-                                        t.artist = v[0];
-                                        t.editedFields |= 2;
-                                      }
-                                      if (!v[1].isEmpty()) {
-                                        t.album = v[1];
-                                        t.editedFields |= 4;
-                                      }
-                                      if (!v[2].isEmpty()) {
-                                        t.albumArtist = v[2];
-                                        t.editedFields |= 8;
-                                      }
-                                      if (!v[3].isEmpty()) {
-                                        t.year = v[3];
-                                        t.editedFields |= 16;
-                                      }
-                                      if (!v[4].isEmpty()) {
-                                        t.genre = v[4];
-                                        t.editedFields |= 128;
-                                      }
-                                      if (!v[5].isEmpty()) {
-                                        t.composer = v[5];
-                                        t.editedFields |= 256;
-                                      }
-                                      t.invalidate();
-                                    }
-                                    changed();
-                                  }));
-                      return;
-                    }
-                    if (j == 8) {
-                      saveList(representatives(picks));
-                      return;
-                    }
-                    if (j == 0) a.play(picks, 0);
-                    else if (j == 1) saveList(picks);
-                    else if (j < 4)
-                      pickList(
-                          n -> {
-                            List<String> ids = a.library.playlists.get(n);
-                            if (j == 2) ids.addAll(ids(picks));
-                            else ids.removeAll(new HashSet<>(ids(picks)));
-                            changed();
-                          });
-                    else if (j < 6) {
-                      for (Track t : picks) t.favorite = j == 4;
-                      changed();
-                    } else
-                      a.prompt(
-                          "분류 태그",
-                          "",
-                          v -> {
-                            if (!v.isEmpty()) {
-                              for (Track t : picks) {
-                                t.tags = t.tags.isEmpty() ? v : t.tags + "," + v;
-                                t.invalidate();
-                              }
-                              changed();
-                            }
-                          });
-                  });
+              act(picks, "");
             })
         .setNegativeButton("취소", null)
         .show();
+  }
+
+  /** What can be done to several songs at once. */
+  void act(List<Track> picks, String fromList) {
+    Runnable done = a.selection::end;
+    MainActivity.Actions menu = a.new Actions();
+    menu.section("재생");
+    menu.item("play", "선택한 곡 재생", () -> { done.run(); a.play(picks, 0); });
+    menu.item("shuffle", "섞어서 재생", () -> { done.run(); a.queuePanel.shuffle(picks); });
+    menu.section("분류");
+    boolean every = true;
+    for (Track t : picks) every &= t.favorite;
+    boolean favorite = !every;
+    menu.item("heart", favorite ? "즐겨찾기에 추가" : "즐겨찾기에서 빼기", () -> {
+      List<Track> changed = new ArrayList<>();
+      for (Track t : picks) if (t.favorite != favorite) { t.favorite = favorite; changed.add(t); }
+      a.library.save();
+      done.run();
+      a.render();
+      a.undo.show(String.format(a.tr("%d곡"), changed.size()) + " · " + a.tr(favorite ? "즐겨찾기에 추가했습니다" : "즐겨찾기에서 뺐습니다"), () -> {
+        for (Track t : changed) t.favorite = !favorite;
+        a.library.save();
+        a.render();
+      });
+    });
+    menu.item("playlist", "새 재생목록으로 저장", () -> saveList(picks));
+    menu.item("bookmark", "분류 태그 추가", () -> tag(picks));
+    menu.section("정보와 가사");
+    menu.item("edit", "곡 정보 한꺼번에 바꾸기", () -> editMany(picks));
+    menu.item("lyrics", "빠진 가사 찾기", () -> { done.run(); a.lyricTools.offer(picks, LyricJob.FILL); });
+    menu.item("lyrics", "선택한 곡의 가사 관리", () -> { done.run(); a.lyricTools.audit("선택한 곡", picks); });
+    menu.item("music", "빠진 장르 채우기", () -> { done.run(); SoundTags.fill(this, picks); });
+    menu.section("파일과 보관함");
+    menu.item("export", "음악 파일 공유", () -> { done.run(); ShareFiles.songs(a, picks); });
+    menu.item("edit", "원본 파일에 정보 저장", () -> { done.run(); TagEditor.open(a, picks); });
+    menu.item("download", "파일로 변환해 저장", () -> { done.run(); a.media.export(picks); });
+    if (android.os.Build.VERSION.SDK_INT >= 28) menu.item("lock", "비공개 보관함에 넣기", () -> { done.run(); Vault.add(this, picks); });
+    if (!fromList.isEmpty()) menu.item("remove", "이 재생목록에서 빼기", () -> {
+      Set<String> ids = new HashSet<>(ids(picks));
+      LibraryUndo.run(a, String.format(a.tr("%d곡을 목록에서 뺐습니다"), picks.size()), () -> {
+        List<String> list = a.library.playlists.get(fromList);
+        if (list != null) list.removeIf(ids::contains);
+      });
+      done.run();
+    });
+    menu.item("remove", "보관함에서 제거", () -> { LibraryUndo.remove(a, picks); done.run(); });
+    menu.grid(String.format(a.tr("%d곡"), picks.size()));
+  }
+
+  private void tag(List<Track> picks) {
+    Panel panel = new Panel(a, "분류 태그 추가");
+    panel.note("‘운동’, ‘비 오는 날’처럼 직접 정한 이름을 곡에 붙입니다. 여러 개는 쉼표로 나눕니다.");
+    Panel.Field name = panel.text("태그", "").rule(v -> v.isEmpty() ? "태그를 입력해 주세요" : null);
+    panel.show("추가", () -> {
+      for (Track t : picks) {
+        LinkedHashSet<String> tags = new LinkedHashSet<>();
+        for (String old : (t.tags + "," + name.text()).split(",")) if (!old.trim().isEmpty()) tags.add(old.trim());
+        t.tags = String.join(",", tags);
+        t.invalidate();
+      }
+      a.selection.end();
+      changed();
+      return null;
+    });
+  }
+
+  private static final String[] SHARED = {"가수", "앨범", "앨범 가수", "연도", "장르", "작곡가"};
+  private static final int[] SHARED_BITS = {2, 4, 8, 16, 128, 256};
+
+  static String shared(Track t, int field) {
+    return field == 0 ? t.artist : field == 1 ? t.album : field == 2 ? t.albumArtist : field == 3 ? t.year
+        : field == 4 ? t.genre : t.composer;
+  }
+
+  static void shared(Track t, int field, String value) {
+    if (field == 0) t.artist = value;
+    else if (field == 1) t.album = value;
+    else if (field == 2) t.albumArtist = value;
+    else if (field == 3) t.year = value;
+    else if (field == 4) t.genre = value;
+    else t.composer = value;
+    t.editedFields |= SHARED_BITS[field];
+    t.invalidate();
+  }
+
+  private void editMany(List<Track> picks) {
+    Panel panel = new Panel(a, String.format(a.tr("%d곡의 정보 바꾸기"), picks.size()));
+    panel.note("바꿀 칸만 고치세요. 곡마다 다른 항목은 비어 있으며, 비워 두면 그대로 둡니다.");
+    Panel.Field[] fields = new Panel.Field[SHARED.length];
+    String[] before = new String[SHARED.length];
+    for (int i = 0; i < fields.length; i++) {
+      int field = i;
+      String value = shared(picks.get(0), i);
+      boolean same = picks.stream().allMatch(t -> shared(t, field).equals(value));
+      before[i] = same ? value : "";
+      fields[i] = panel.text(SHARED[i], before[i]);
+      if (!same) fields[i].hint("곡마다 다름");
+    }
+    boolean[] file = {false};
+    panel.space(8);
+    panel.toggle("원본 파일에도 저장", false, on -> file[0] = on);
+    panel.show("저장", () -> {
+      List<Track> old = new ArrayList<>();
+      for (Track t : picks) old.add(t.copy());
+      int changes = 0;
+      for (int i = 0; i < fields.length; i++) {
+        String value = fields[i].text();
+        if (value.isEmpty() || value.equals(before[i])) continue;
+        changes++;
+        for (Track t : picks) shared(t, i, value);
+      }
+      if (changes == 0) return "바꾼 내용이 없습니다";
+      a.library.save();
+      a.selection.end();
+      a.render();
+      a.undo.show(String.format(a.tr("%d곡의 정보를 바꿨습니다"), picks.size()), () -> {
+        for (Track o : old) {
+          Track t = a.library.find(o.id);
+          if (t == null) continue;
+          for (int i = 0; i < SHARED.length; i++) shared(t, i, shared(o, i));
+          t.editedFields = o.editedFields;
+        }
+        a.library.save();
+        a.render();
+      });
+      if (file[0]) TagEditor.open(a, picks);
+      return null;
+    });
   }
 
   void changed() {
@@ -776,29 +736,24 @@ final class Studio {
 
   void newList(ArrayList<String> songs, String rename) {
     a.prompt(
-        "새 재생목록 이름",
-        "",
+        rename == null ? "새 재생목록 이름" : "재생목록 이름 변경",
+        rename == null ? "" : rename,
         name -> {
+          if (name.equals(rename)) return;
           if (name.isEmpty() || a.library.playlists.containsKey(name)) {
-            a.toast("다른 이름을 입력하세요");
+            a.toast(name.isEmpty() ? "이름을 입력해 주세요" : "같은 이름의 재생목록이 이미 있습니다");
             return;
           }
           if (rename != null) {
-            a.library.playlists.remove(rename);
+            a.library.rename(rename, name);
             if (a.playlistFilter.equals(rename)) a.playlistFilter = name;
-          }
-          a.library.playlists.put(name, songs);
+          } else a.library.playlists.put(name, songs);
           changed();
         });
   }
 
   void queue() {
-    List<Track> songs = new ArrayList<>();
-    if (a.player != null)
-      for (int i = 0; i < a.player.getMediaItemCount(); i++) {
-        Track t = a.library.find(a.player.getMediaItemAt(i).mediaId);
-        if (t != null) songs.add(t);
-      }
+    List<Track> songs = a.queuePanel.songs();
     if (songs.isEmpty()) { a.toast("대기열이 비어 있습니다"); return; }
     saveList(songs);
   }
@@ -841,112 +796,51 @@ final class Studio {
   }
 
   void reorder(String name, ArrayList<Track> songs) {
-    ListView list = new ListView(a);
-    ArrayList<String> labels = new ArrayList<>();
-    for (Track t : songs) labels.add("☰   " + label(t));
-    ArrayAdapter<String> adapter =
-        new ArrayAdapter<>(a, android.R.layout.simple_list_item_1, labels);
-    list.setAdapter(adapter);
-    list.setOnItemLongClickListener(
-        (v, row, i, id) ->
-            row.startDragAndDrop(
-                ClipData.newPlainText("order", ""), new View.DragShadowBuilder(row), i, 0));
-    list.setOnDragListener(
-        (v, e) -> {
-          if (!(e.getLocalState() instanceof Integer)) return false;
-          if (e.getAction() == DragEvent.ACTION_DRAG_LOCATION) {
-            if (e.getY() < a.dp(40)) list.smoothScrollBy(-a.dp(60), 100);
-            else if (e.getY() > v.getHeight() - a.dp(40)) list.smoothScrollBy(a.dp(60), 100);
-          }
-          if (e.getAction() == DragEvent.ACTION_DROP) {
-            int from = (int) e.getLocalState(),
-                to = list.pointToPosition((int) e.getX(), (int) e.getY());
-            if (to >= 0 && from >= 0 && from < songs.size()) {
-              songs.add(to, songs.remove(from));
-              labels.add(to, labels.remove(from));
-              adapter.notifyDataSetChanged();
-            }
-          }
-          return true;
-        });
+    ReorderList list = new ReorderList(a);
+    BaseAdapter rows = new BaseAdapter() {
+      public int getCount() { return songs.size(); }
+      public Track getItem(int i) { return songs.get(i); }
+      public long getItemId(int i) { return i; }
+      public android.view.View getView(int i, android.view.View old, android.view.ViewGroup parent) {
+        Track t = songs.get(i);
+        LinearLayout row = a.row();
+        row.setPadding(a.dp(8), a.dp(4), 0, a.dp(4));
+        ImageView art = new ImageView(a);
+        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        art.setBackground(a.shape(a.card, 9));
+        art.setClipToOutline(true);
+        a.artwork(art, t);
+        row.addView(art, new LinearLayout.LayoutParams(a.dp(42), a.dp(42)));
+        LinearLayout labels = a.column();
+        labels.setPadding(a.dp(12), 0, a.dp(4), 0);
+        for (String line : new String[] {t.title, t.artist}) {
+          TextView v = a.text(line, labels.getChildCount() == 0 ? 15 : 12, labels.getChildCount() == 0 ? a.ink : a.muted);
+          v.setSingleLine();
+          v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+          labels.addView(v);
+        }
+        row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
+        row.setFocusable(true);
+        list.handle(row, i, songs.size(), t.title);
+        return row;
+      }
+    };
+    list.setAdapter(rows);
+    list.moves = new ReorderList.Moves() {
+      public void swap(int from, int to) {
+        songs.add(to, songs.remove(from));
+        rows.notifyDataSetChanged();
+      }
+      public void drop(int from, int to) {}
+    };
     new SheetDialog.Builder(a)
-        .setTitle("길게 눌러 순서 변경")
+        .setTitle("순서 변경")
+        .setMessage("오른쪽 손잡이를 끌어 옮기세요.")
         .setFlexibleView(list)
-        .setPositiveButton(
-            "저장",
-            (d, w) -> {
-              a.library.playlists.put(name, ids(songs));
-              changed();
-            })
+        .setPositiveButton("저장", (d, w) ->
+            LibraryUndo.run(a, "순서를 바꿨습니다", () -> a.library.playlists.put(name, ids(songs))))
         .setNegativeButton("취소", null)
         .show();
-  }
-
-  void options() {
-    LinearLayout box = a.column();
-    toggle(box, "비공개 청취 · 통계 기록 중단", "private");
-    toggle(box, "오류가 난 곡 자동 건너뛰기", "skipError");
-    toggle(box, "취침 타이머 마지막 15초 페이드", "fade");
-    box.addView(
-        a.button(
-            "곡 · 앨범 종료 시 정지",
-            () ->
-                menu(
-                    "자동 정지",
-                    parts("해제|곡 끝|앨범 끝"),
-                    i -> {
-                      put("stop", i == 0 ? "" : "" + i);
-                      a.toast("적용했습니다");
-                    })));
-    new SheetDialog.Builder(a).setTitle("재생 설정").setView(box).setPositiveButton("닫기", null).show();
-  }
-
-  void backup() {
-    menu(
-        "앱 실행 시 하루 한 번 백업",
-        parts("백업 폴더 지정|해제|지금 백업"),
-        i -> {
-          if (i == 0) a.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), 301);
-          else if (i == 1) a.getSharedPreferences("backupTarget", 0).edit().clear().apply();
-          else autoBackup(true);
-        });
-  }
-
-  void autoBackup(boolean manual) {
-    SharedPreferences target = a.getSharedPreferences("backupTarget", 0);
-    String path = target.getString("uri", "");
-    if (path.isEmpty()) {
-      if (manual) a.toast("먼저 폴더를 지정하세요");
-      return;
-    }
-    long now = System.currentTimeMillis();
-    if (!manual && now - target.getLong("last", 0) < 86400000L) return;
-    Library snap = a.library.snapshot();
-    a.io.execute(
-        () -> {
-          try {
-            Uri tree = Uri.parse(path);
-            ContentResolver cr = a.getContentResolver();
-            Uri root =
-                android.provider.DocumentsContract.buildDocumentUriUsingTree(
-                    tree, android.provider.DocumentsContract.getTreeDocumentId(tree));
-            Uri dest =
-                android.provider.DocumentsContract.createDocument(
-                    cr, root, "application/zip", "CoolPlayer-" + now + ".zip");
-            if (dest == null) throw new IOException();
-            try (OutputStream out = cr.openOutputStream(dest)) {
-              LibraryArchive.capture(a, snap).write(out);
-            } catch (Exception e) {
-              android.provider.DocumentsContract.deleteDocument(cr, dest);
-              throw e;
-            }
-            if (path.equals(target.getString("uri", "")))
-              target.edit().putLong("last", now).apply();
-            if (manual) a.toast("백업을 저장했습니다");
-          } catch (Exception e) {
-            a.toast("백업 실패 · 폴더 권한과 여유 공간을 확인하세요");
-          }
-        });
   }
 
   Consumer<String> read;
@@ -971,17 +865,11 @@ final class Studio {
         303);
   }
 
-  String batchIds, batchMode;
-
   File exportOffline;
 
   boolean result(int request, Uri uri, int flags) {
     if (request == 311) {
       if (uri != null) Melody.search(this, uri);
-      return true;
-    }
-    if (request == 310 && android.os.Build.VERSION.SDK_INT >= 28) {
-      if (uri != null) Vault.open(this, uri);
       return true;
     }
     if (request == 309) {
@@ -1027,9 +915,7 @@ final class Studio {
             try {
               if (request == 302) {
                 try (InputStream in = a.getContentResolver().openInputStream(uri)) {
-                  String value =
-                      new String(
-                          Library.readBytes(in, 2000000), java.nio.charset.StandardCharsets.UTF_8);
+                  String value = TagFile.words(Library.readBytes(in, 2000000));
                   a.organizer.ui(() -> callback.accept(value));
                 }
               } else {
@@ -1045,18 +931,11 @@ final class Studio {
       return true;
     }
 
-    if (request == 301 && uri != null) {
+    if (request == BackupPanel.FOLDER) {
       try {
-        a.getContentResolver()
-            .takePersistableUriPermission(
-                uri,
-                flags
-                    & (Intent.FLAG_GRANT_READ_URI_PERMISSION
-                        | Intent.FLAG_GRANT_WRITE_URI_PERMISSION));
-        a.getSharedPreferences("backupTarget", 0).edit().putString("uri", uri.toString()).apply();
-        autoBackup(true);
-      } catch (Exception e) {
-        a.toast("폴더에 쓸 수 없습니다");
+        a.backup.picked(uri);
+      } catch (SecurityException e) {
+        a.toast("이 폴더에는 저장할 수 없습니다. 다른 폴더를 골라 주세요.");
       }
       return true;
     }

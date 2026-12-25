@@ -16,8 +16,8 @@ public final class Tasker extends BroadcastReceiver {
     String token = config(a).getString("token", "");
     if (token.isEmpty()) {
       s.confirm(
-          "외부 재생 제어 허용",
-          "Tasker에서 사용할 전용 키를 만듭니다. 키를 아는 앱은 재생을 제어할 수 있습니다.",
+          "다른 앱에서 조작",
+          "Tasker 같은 자동화 앱에서 쓸 비밀 키를 만듭니다. 이 키를 아는 앱은 재생하거나 멈출 수 있습니다.",
           () -> {
             config(a).edit().putString("token", UUID.randomUUID().toString()).apply();
             setup(s);
@@ -34,17 +34,17 @@ public final class Tasker extends BroadcastReceiver {
                 + token
                 + "\n"
                 + "Extra  command:toggle\n\n"
-                + "명령  play, pause, toggle, next, previous, playlist\n"
-                + "목록 명령은 Extra  name:목록명 추가",
+                + a.tr("명령  play, pause, toggle, next, previous, playlist\n"
+                    + "목록 명령은 Extra  name:목록명 추가"),
             15,
             a.ink);
     text.setTextIsSelectable(true);
     SheetDialog d =
         new SheetDialog.Builder(a)
-            .setTitle("Tasker 전용 키 · 공유 금지")
+            .setTitle("다른 앱에서 조작")
             .setView(text)
             .setNegativeButton("닫기", null)
-            .setNeutralButton("키 폐기 · 끄기", (x, w) -> config(a).edit().clear().apply())
+            .setNeutralButton("키를 지우고 끄기", (x, w) -> config(a).edit().clear().apply())
             .show();
     d.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
   }

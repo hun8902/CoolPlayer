@@ -10,4 +10,14 @@
     <instrumentation android:name="com.coolplayer.android.StudioRegression" android:targetPackage="com.coolplayer.android"/>
     <instrumentation android:name="com.coolplayer.android.BridgeRegression" android:targetPackage="com.coolplayer.android"/>
     <instrumentation android:name="com.coolplayer.android.Studio31Regression" android:targetPackage="com.coolplayer.android"/>
+    <instrumentation android:name="com.coolplayer.android.GlassTabsRegression" android:targetPackage="com.coolplayer.android"/>
+    <instrumentation android:name="com.coolplayer.android.PlayerSheetRegression" android:targetPackage="com.coolplayer.android"/>
+    <instrumentation android:name="com.coolplayer.android.QueueRegression" android:targetPackage="com.coolplayer.android"/>
+    <instrumentation android:name="com.coolplayer.android.AlarmRegression" android:targetPackage="com.coolplayer.android"/>
+    <instrumentation android:name="com.coolplayer.android.EverydayRegression" android:targetPackage="com.coolplayer.android"/>
+    <instrumentation android:name="com.coolplayer.android.FeatureRegression" android:targetPackage="com.coolplayer.android"/>
+    <instrumentation android:name="com.coolplayer.android.TagRegression" android:targetPackage="com.coolplayer.android"/>
+    <instrumentation android:name="com.coolplayer.android.SoundRegression" android:targetPackage="com.coolplayer.android"/>
+    <instrumentation android:name="com.coolplayer.android.NetworkRegression" android:targetPackage="com.coolplayer.android"/>
+    <instrumentation android:name="com.coolplayer.android.VaultRegression" android:targetPackage="com.coolplayer.android"/>
 </manifest>

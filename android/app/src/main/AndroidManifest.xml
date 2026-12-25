@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+    <uses-permission android:name="android.permission.WRITE_SETTINGS"/>
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/>
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO"/>
@@ -22,8 +23,34 @@
     <application android:theme="@style/AppTheme" android:label="Cool Player" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:allowBackup="false" android:supportsRtl="true" android:usesCleartextTraffic="false">
         <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc"/>
         <provider android:name=".ArtworkProvider" android:authorities="com.coolplayer.android.artwork" android:exported="true" android:grantUriPermissions="true"/>
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="com.coolplayer.android.share" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share_paths"/>
+        </provider>
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop" android:supportsPictureInPicture="true" android:resizeableActivity="true" android:configChanges="uiMode|screenSize|smallestScreenSize|orientation|screenLayout">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="content"/>
+                <data android:mimeType="audio/*"/>
+                <data android:mimeType="application/ogg"/>
+                <data android:mimeType="application/x-flac"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="coolplayer" android:host="pair"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <action android:name="android.intent.action.SEND_MULTIPLE"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="audio/*"/>
+                <data android:mimeType="application/ogg"/>
+                <data android:mimeType="application/x-flac"/>
+            </intent-filter>
         </activity>
         <service android:name=".WatchCommands" android:exported="true">
             <intent-filter>
@@ -31,6 +58,12 @@
                 <data android:scheme="wear" android:host="*" android:path="/coolplayer/v1/command"/>
             </intent-filter>
         </service>
+        <receiver android:name="androidx.media3.session.MediaButtonReceiver" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MEDIA_BUTTON"/></intent-filter>
+        </receiver>
+        <receiver android:name=".AutoStart" android:permission="android.permission.BLUETOOTH_CONNECT" android:exported="true">
+            <intent-filter><action android:name="android.bluetooth.a2dp.profile.action.CONNECTION_STATE_CHANGED"/></intent-filter>
+        </receiver>
         <receiver android:name=".MusicAlarm" android:exported="false">
           <intent-filter>
             <action android:name="android.intent.action.BOOT_COMPLETED"/>
@@ -53,6 +86,8 @@
         </receiver>
         <service android:name=".LyricJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
         <service android:name=".ExportService" android:foregroundServiceType="dataSync" android:exported="false"/>
+        <service android:name=".SidePlayback" android:foregroundServiceType="mediaPlayback" android:exported="false"/>
+        <service android:name=".RemoteSaver" android:foregroundServiceType="dataSync" android:exported="false"/>
         <service android:name=".PlaybackService" android:foregroundServiceType="mediaPlayback" android:exported="true">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService"/>

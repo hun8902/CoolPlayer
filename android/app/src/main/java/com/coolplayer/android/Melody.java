@@ -140,80 +140,76 @@ final class Melody implements AudioExport.Sink {
   static void search(Studio s, Uri input, File temporary) {
     MainActivity a = s.a;
     List<Track> tracks = new ArrayList<>(a.library.tracks);
+    tracks.removeIf(t -> t.missing);
     AtomicBoolean stop = new AtomicBoolean();
-    TextView msg = a.text("허밍 음정 추출 중", 16, a.ink);
-    SheetDialog d =
-        new SheetDialog.Builder(a)
-            .setTitle("허밍 검색 · 곡별 첫 90초")
-            .setView(msg)
-            .setNegativeButton("중지", (x, w) -> stop.set(true))
-            .show();
-    d.setOnCancelListener(x -> stop.set(true));
-    d.setOnDismissListener(x -> stop.set(true));
-    a.io.execute(
-        () -> {
-          Map<String, Double> scores = new HashMap<>();
-          try {
-            int[] q = contour(decode(a, input, 0, 20, stop).notes(stop));
-            if (temporary != null) temporary.delete();
-            if (q.length < 3) throw new IOException();
-            File cache = new File(a.getCacheDir(), "melody");
-            cache.mkdirs();
-            for (int i = 0; i < tracks.size() && !stop.get(); i++) {
-              Track t = tracks.get(i);
-              if (t.missing) continue;
-              String text = (i + 1) + " / " + tracks.size() + " · " + t.title;
-              a.organizer.ui(() -> msg.setText(text));
-              try {
-                String signature =
-                    t.id
-                        + "|"
-                        + t.uri
-                        + "|"
-                        + t.startMs
-                        + "|"
-                        + t.duration
-                        + "|"
-                        + t.fileStamp
-                        + "|"
-                        + t.fingerprint;
-                File f =
-                    new File(
-                        cache,
-                        UUID.nameUUIDFromBytes(
-                                signature.getBytes(java.nio.charset.StandardCharsets.UTF_8))
-                            .toString());
-                int[] pattern;
-                if (f.isFile() && f.length() <= 900) {
-                  byte[] data = java.nio.file.Files.readAllBytes(f.toPath());
-                  pattern = new int[data.length];
-                  for (int j = 0; j < pattern.length; j++) pattern[j] = data[j];
-                } else {
-                  int seconds = t.duration > 0 ? (int) Math.min(90, (t.duration + 999) / 1000) : 90;
-                  pattern =
-                      contour(decode(a, Uri.parse(t.uri), t.startMs, seconds, stop).notes(stop));
-                  byte[] data = new byte[pattern.length];
-                  for (int j = 0; j < data.length; j++) data[j] = (byte) pattern[j];
-                  java.nio.file.Files.write(f.toPath(), data);
-                }
-                double loss = distance(q, pattern);
-                if (loss < .65) scores.put(t.id, loss);
-              } catch (Exception ignored) {
-              }
+    Waiting view = new Waiting(a, "비슷한 곡을 찾는 중", "그만 찾고 결과 보기", stop);
+    new Thread(() -> {
+      Map<String, Double> scores = new java.util.concurrent.ConcurrentHashMap<>();
+      java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(
+          Math.max(1, Math.min(3, Runtime.getRuntime().availableProcessors() / 2)));
+      try {
+        int[] q = contour(decode(a, input, 0, 20, stop).notes(stop));
+        if (temporary != null) temporary.delete();
+        if (q.length < 3) throw new IOException();
+        File cache = new File(a.getCacheDir(), "melody");
+        cache.mkdirs();
+        // Songs heard in an earlier search are compared at once; only the others take time.
+        List<Track> slow = new ArrayList<>();
+        for (Track t : tracks) {
+          if (stop.get()) break;
+          File f = pattern(cache, t);
+          if (f.isFile() && f.length() <= 900) rate(scores, t, q, f);
+          else slow.add(t);
+        }
+        java.util.concurrent.atomic.AtomicInteger done = new java.util.concurrent.atomic.AtomicInteger();
+        for (Track t : slow)
+          pool.execute(() -> {
+            if (stop.get()) return;
+            view.at(done.get(), slow.size(), t.title);
+            File f = pattern(cache, t), part = new File(cache, f.getName() + ".part");
+            try {
+              int seconds = t.duration > 0 ? (int) Math.min(90, (t.duration + 999) / 1000) : 90;
+              int[] notes = contour(decode(a, Uri.parse(t.uri), t.startMs, seconds, stop).notes(stop));
+              byte[] data = new byte[notes.length];
+              for (int j = 0; j < data.length; j++) data[j] = (byte) notes[j];
+              java.nio.file.Files.write(part.toPath(), data);
+              if (!part.renameTo(f)) throw new IOException();
+              rate(scores, t, q, f);
+            } catch (Exception | OutOfMemoryError e) {
+              part.delete();
             }
-            tracks.removeIf(t -> !scores.containsKey(t.id));
-            tracks.sort(Comparator.comparingDouble(t -> scores.get(t.id)));
-            a.organizer.ui(
-                () -> {
-                  if (!stop.get())
-                    s.preview("허밍과 유사한 곡 · 추정", tracks.subList(0, Math.min(20, tracks.size())));
-                });
-          } catch (Exception e) {
-            if (!stop.get()) a.toast("음 높이가 바뀌는 선율을 5초 이상 녹음하세요");
-          } finally {
-            if (temporary != null) temporary.delete();
-            a.organizer.ui(d::dismiss);
-          }
+            done.incrementAndGet();
+          });
+        pool.shutdown();
+        while (!pool.awaitTermination(1, java.util.concurrent.TimeUnit.SECONDS)) if (stop.get()) pool.shutdownNow();
+        tracks.removeIf(t -> !scores.containsKey(t.id));
+        tracks.sort(Comparator.comparingDouble(t -> scores.get(t.id)));
+        a.organizer.ui(() -> {
+          view.close();
+          if (view.left) return;
+          if (tracks.isEmpty()) a.toast("비슷한 곡을 찾지 못했습니다. 후렴처럼 또렷한 부분을 다시 불러 보세요");
+          else s.preview(a.tr("비슷한 순서로 찾은 곡"), new ArrayList<>(tracks.subList(0, Math.min(20, tracks.size()))));
         });
+      } catch (Exception e) {
+        a.organizer.ui(view::close);
+        if (!view.left) a.toast("음 높이가 바뀌는 선율을 5초 이상 녹음하세요");
+      } finally {
+        pool.shutdownNow();
+        if (temporary != null) temporary.delete();
+      }
+    }, "humming").start();
+  }
+
+  private static File pattern(File cache, Track t) {
+    String signature = t.id + "|" + t.uri + "|" + t.startMs + "|" + t.duration + "|" + t.fileStamp + "|" + t.fingerprint;
+    return new File(cache, UUID.nameUUIDFromBytes(signature.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString());
+  }
+
+  private static void rate(Map<String, Double> scores, Track t, int[] q, File f) throws IOException {
+    byte[] data = java.nio.file.Files.readAllBytes(f.toPath());
+    int[] notes = new int[data.length];
+    for (int j = 0; j < notes.length; j++) notes[j] = data[j];
+    double loss = distance(q, notes);
+    if (loss < .65) scores.put(t.id, loss);
   }
 }

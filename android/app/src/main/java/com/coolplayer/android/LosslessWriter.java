@@ -46,7 +46,7 @@ final class LosslessWriter implements AudioExport.Sink {
   public void samples(ByteBuffer b) throws Exception {
     if (!flac) {
       samples += b.remaining() / (2 * channels);
-      if (samples * 2 * channels > 4294967259L) throw new IOException("WAV 4GB 초과");
+      if (samples * 2 * channels > 4294967259L) throw new IOException("WAV 파일은 4GB를 넘을 수 없습니다. FLAC을 선택해 주세요.");
       write(b);
       return;
     }
@@ -90,7 +90,7 @@ final class LosslessWriter implements AudioExport.Sink {
       file.writeBytes("fLaC");
       file.writeInt(0x80000022);
     } else if (b.remaining() < 42 || b.getInt(b.position()) != 0x664c6143)
-      throw new IOException("FLAC 헤더 오류");
+      throw new IOException("FLAC으로 변환하지 못했습니다. 다른 형식을 선택해 주세요.");
     write(b);
     header = true;
   }
@@ -107,7 +107,7 @@ final class LosslessWriter implements AudioExport.Sink {
       if (n < 0) {
         if (!eos) return;
         if (android.os.SystemClock.elapsedRealtime() > until)
-          throw new IOException("FLAC 인코딩 시간 초과");
+          throw new IOException("FLAC으로 변환하지 못했습니다. 다른 형식을 선택해 주세요.");
         continue;
       }
       try {
@@ -117,7 +117,7 @@ final class LosslessWriter implements AudioExport.Sink {
           b.limit(info.offset + info.size);
           if ((info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) config(b);
           else {
-            if (!header) throw new IOException("FLAC 정보 없음");
+            if (!header) throw new IOException("FLAC으로 변환하지 못했습니다. 다른 형식을 선택해 주세요.");
             write(b);
           }
         }
@@ -131,7 +131,7 @@ final class LosslessWriter implements AudioExport.Sink {
   public void finish() throws Exception {
     if (flac) {
       feed(null);
-      if (!header || file.length() <= 42) throw new IOException("FLAC 출력 실패");
+      if (!header || file.length() <= 42) throw new IOException("FLAC으로 변환하지 못했습니다. 다른 형식을 선택해 주세요.");
       file.seek(18);
       long format = file.readLong();
       file.seek(18);

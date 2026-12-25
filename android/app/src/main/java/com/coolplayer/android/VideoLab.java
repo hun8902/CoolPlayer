@@ -140,7 +140,7 @@ final class VideoLab implements Runnable {
       return;
     }
     s.menu(
-        "영상 설정 · " + t.title,
+        a.tr("영상 설정") + " · " + t.title,
         Studio.parts(
             "다른 음원 선택|소리 싱크 조절|시작 시간 비교|원래 소리로 복원|오디오 트랙 선택|다른 영상으로 전환|화면 회전|화면 크기|장면 모아보기"
                 + "|작은 화면으로 보기|선택한 음원으로 MP4 저장"),
@@ -167,18 +167,7 @@ final class VideoLab implements Runnable {
                   }
                 });
           }
-          if (i == 1)
-            a.prompt(
-                "음원 시작 위치 (ms) · 양수는 앞당김",
-                "" + delay(s.get("delay." + t.id)),
-                v -> {
-                  if (!v.matches("-?\\d{1,6}") || delay(v) != Integer.parseInt(v)) {
-                    a.toast("±600000 이내로 입력하세요");
-                    return;
-                  }
-                  s.put("delay." + t.id, v);
-                  changed(t);
-                });
+          if (i == 1) timing(t);
           if (i == 2) {
             Track alt = a.library.find(s.get("alt." + t.id));
             if (alt == null) {
@@ -194,7 +183,7 @@ final class VideoLab implements Runnable {
                         () ->
                             s.confirm(
                                 "싱크 후보",
-                                ms + " ms · 재생으로 확인하세요",
+                                String.format(a.tr("%d ms · 재생으로 확인하세요"), ms),
                                 () -> {
                                   s.put("delay." + t.id, "" + ms);
                                   changed(t);
@@ -236,6 +225,43 @@ final class VideoLab implements Runnable {
         });
   }
 
+  /** Moves the sound against the picture while the video goes on playing. */
+  void timing(Track t) {
+    Panel panel = new Panel(a, "소리 싱크 조절");
+    panel.note("입 모양보다 소리가 늦으면 빠르게, 먼저 나오면 늦게 옮기세요. 영상을 재생하면서 맞추면 바로 들립니다.");
+    TextView now = a.text("", 22, a.accent);
+    now.setTypeface(null, Typeface.BOLD);
+    now.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    Runnable words = () -> now.setText(shift(a, delay(s.get("delay." + t.id))));
+    java.util.function.IntConsumer set = ms -> {
+      s.put("delay." + t.id, ms == 0 ? "" : "" + delay("" + ms));
+      if (a.current() == t && a.media.screen != null) attach();
+      words.run();
+    };
+    words.run();
+    panel.view(now).space(8);
+    int[] steps = {-500, -50, 50, 500};
+    String[] names = {"0.5초 늦게", "0.05초 늦게", "0.05초 빠르게", "0.5초 빠르게"};
+    Panel.Flow keys = new Panel.Flow(a);
+    for (int i = 0; i < steps.length; i++) {
+      int step = steps[i];
+      keys.addView(a.button(names[i], () -> set.accept(delay(s.get("delay." + t.id)) + step)));
+    }
+    panel.view(keys);
+    panel.action("history", "원래 위치로", () -> set.accept(0));
+    panel.action("edit", "직접 입력", () -> a.prompt("앞당길 시간 (1000 = 1초, 늦추려면 −)", "" + delay(s.get("delay." + t.id)), v -> {
+      if (!v.matches("-?\\d{1,6}") || delay(v) != Integer.parseInt(v)) a.toast("−600000부터 600000 사이로 입력하세요");
+      else set.accept(Integer.parseInt(v));
+    }));
+    panel.show();
+  }
+
+  static String shift(MainActivity a, int ms) {
+    if (ms == 0) return a.tr("그대로");
+    String seconds = java.math.BigDecimal.valueOf(Math.abs(ms), 3).stripTrailingZeros().toPlainString();
+    return String.format(a.tr(ms > 0 ? "%s초 빠르게" : "%s초 늦게"), seconds);
+  }
+
   void changed(Track t) {
     if (a.current() == t && a.media.screen != null) attach();
     a.toast("이 영상에 저장했습니다");
@@ -270,7 +296,7 @@ final class VideoLab implements Runnable {
                           s.put("audio." + t.id, "" + n);
                           apply(t);
                           s.menu(
-                              "오디오 " + (n + 1),
+                              String.format(a.tr("오디오 %d"), n + 1),
                               Studio.parts("선택한 트랙 추출|닫기"),
                               w -> {
                                 if (w == 0) a.media.range(t);

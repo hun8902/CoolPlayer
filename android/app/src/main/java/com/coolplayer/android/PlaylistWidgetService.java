@@ -38,9 +38,10 @@ public class PlaylistWidgetService extends RemoteViewsService {
                     ? R.layout.widget_playlist_row_small
                     : R.layout.widget_playlist_row);
         v.setTextViewText(R.id.playlist_name, names.get(position));
-        v.setTextViewText(R.id.playlist_count, counts.get(position) + "곡");
-        v.setContentDescription(R.id.playlist_row, names.get(position) + " · " + counts.get(position)
-            + AppLanguage.text(getApplicationContext(), "곡") + " · "
+        v.setTextViewText(R.id.playlist_count, String.format(
+            AppLanguage.text(getApplicationContext(), "%d곡"), counts.get(position)));
+        v.setContentDescription(R.id.playlist_row, names.get(position) + " · "
+            + String.format(AppLanguage.text(getApplicationContext(), "%d곡"), counts.get(position)) + " · "
             + AppLanguage.text(getApplicationContext(), counts.get(position) == 0 ? "빈 재생목록" : "재생"));
         v.setOnClickFillInIntent(
             R.id.playlist_row, new Intent().putExtra("playlist", names.get(position)));

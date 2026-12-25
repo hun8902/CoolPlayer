@@ -41,6 +41,29 @@ final class ArtworkBackdrop extends Drawable {
       backgroundArt = owned;
       invalidateSelf();
     }
+    int[] target = sample(bitmap, dark);
+    if (blend != null) blend.cancel();
+    int[] start = colors.clone();
+    if (!ValueAnimator.areAnimatorsEnabled()) {
+      System.arraycopy(target, 0, colors, 0, 3);
+      invalidateSelf();
+      return;
+    }
+    blend = ValueAnimator.ofFloat(0, 1);
+    blend.setDuration(650);
+    blend.addUpdateListener(
+        a -> {
+          float f = (float) a.getAnimatedValue();
+          for (int i = 0; i < 3; i++) colors[i] = mix(start[i], target[i], f);
+          invalidateSelf();
+        });
+    blend.start();
+  }
+
+  /** Starts out in the colours of a cover that is already at hand. */
+  void seed(Bitmap bitmap, boolean dark) { System.arraycopy(sample(bitmap, dark), 0, colors, 0, 3); }
+
+  private static int[] sample(Bitmap bitmap, boolean dark) {
     int[] target = new int[3];
     long[][] sums = new long[3][4];
     for (int y = 0; y < bitmap.getHeight(); y += Math.max(1, bitmap.getHeight() / 32))
@@ -63,22 +86,7 @@ final class ArtworkBackdrop extends Drawable {
       hsv[2] = dark ? .32f : .94f;
       target[i] = mix(Color.HSVToColor(hsv), dark ? 0xff11141c : 0xfffafbfe, dark ? .26f : .60f);
     }
-    if (blend != null) blend.cancel();
-    int[] start = colors.clone();
-    if (!ValueAnimator.areAnimatorsEnabled()) {
-      System.arraycopy(target, 0, colors, 0, 3);
-      invalidateSelf();
-      return;
-    }
-    blend = ValueAnimator.ofFloat(0, 1);
-    blend.setDuration(650);
-    blend.addUpdateListener(
-        a -> {
-          float f = (float) a.getAnimatedValue();
-          for (int i = 0; i < 3; i++) colors[i] = mix(start[i], target[i], f);
-          invalidateSelf();
-        });
-    blend.start();
+    return target;
   }
 
   void stop() {

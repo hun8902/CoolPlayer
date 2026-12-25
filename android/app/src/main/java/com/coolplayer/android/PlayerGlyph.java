@@ -42,6 +42,8 @@ final class PlayerGlyph extends Drawable {
       if (layout != null && layout.getLineCount() == 1) {
         float offset = button.getLayoutDirection() == android.view.View.LAYOUT_DIRECTION_RTL
             ? layout.getLineRight(0) - layout.getWidth() : layout.getLineLeft(0);
+        // One-line labels are laid out very wide and then scrolled into view.
+        offset -= button.getScrollX();
         canvas.translate(offset, 0);
       }
     }
@@ -114,6 +116,9 @@ final class PlayerGlyph extends Drawable {
         line(canvas, 12, 14, 17, 9);
         canvas.drawCircle(12, 14, 1, paint);
         break;
+      case "minus":
+        line(canvas, 5, 12, 19, 12);
+        break;
       case "remove":
         canvas.drawCircle(12, 12, 9, paint);
         line(canvas, 7, 12, 17, 12);
@@ -137,6 +142,12 @@ final class PlayerGlyph extends Drawable {
         line(canvas, 12, 15, 12, 3, 7, 8);
         line(canvas, 12, 3, 17, 8);
         line(canvas, 5, 12, 5, 21, 19, 21, 19, 12);
+        break;
+      case "bell":
+        line(canvas, 5, 17, 7, 14, 7, 9);
+        canvas.drawArc(7, 4, 17, 14, 180, 180, false, paint);
+        line(canvas, 17, 9, 17, 14, 19, 17, 5, 17);
+        canvas.drawArc(10, 17, 14, 21, 0, 180, false, paint);
         break;
       case "clock":
         canvas.drawCircle(12, 12, 9, paint);
@@ -303,6 +314,10 @@ final class PlayerGlyph extends Drawable {
         line(canvas, 3, 15, 9, 15);
         line(canvas, 17, 18, 17, 9, 21, 8);
         canvas.drawOval(12, 16, 17, 20, paint);
+        break;
+      case "handle":
+        line(canvas, 5, 9, 19, 9);
+        line(canvas, 5, 15, 19, 15);
         break;
       case "queue_pane":
         canvas.drawRoundRect(2, 4, 22, 20, 3, 3, paint);

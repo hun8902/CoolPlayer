@@ -4,12 +4,25 @@ import androidx.media3.common.*;
 import androidx.media3.exoplayer.ExoPlayer;
 
 /** Opt-in local audio overlap. The session player owns focus, queue and all transport. */
+@androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 final class Overlap implements Runnable {
   final PlaybackTools tools;
   ExoPlayer incoming;
   int index = -1;
   String id = "";
   float volume;
+  final ToneProcessor tone = new ToneProcessor();
+
+  /** Whole seconds, 1 to 12. Zero means songs follow each other without mixing. */
+  static int seconds(String saved) {
+    return saved.matches("[1-9]|1[0-2]") ? Integer.parseInt(saved) : 0;
+  }
+
+  /** Equal power, so the middle of the change is as loud as its ends. */
+  static float level(float fraction, boolean rising) {
+    double turn = Math.max(0, Math.min(1, fraction)) * Math.PI / 2;
+    return (float) (rising ? Math.sin(turn) : Math.cos(turn));
+  }
 
   Overlap(PlaybackTools tools) {
     this.tools = tools;
@@ -49,12 +62,12 @@ final class Overlap implements Runnable {
       reset();
       return;
     }
-    String key = tools.settings.getString("studio.overlap", "");
-    if (!key.matches("[2358]")) {
+    int seconds = seconds(tools.settings.getString("studio.overlap", ""));
+    if (seconds == 0) {
       reset();
       return;
     }
-    long length = Integer.parseInt(key) * 1000L, left = p.getDuration() - p.getCurrentPosition();
+    long length = seconds * 1000L, left = p.getDuration() - p.getCurrentPosition();
     int next = p.getNextMediaItemIndex();
     if (next < 0
         || p.getRepeatMode() == Player.REPEAT_MODE_ONE
@@ -84,7 +97,11 @@ final class Overlap implements Runnable {
       index = next;
       id = song.id;
       try {
-        incoming = new ExoPlayer.Builder(tools.owner).build();
+        // The next song already has its own loudness, equalizer and effects while it fades in.
+        SoundPath.tune(tone, tools.owner, song, tools.device);
+        incoming = new ExoPlayer.Builder(tools.owner,
+            SoundPath.renderers(tools.owner, tone, track -> {})).setMediaSourceFactory(RemoteSource.media(tools.owner)).build();
+        incoming.setAudioSessionId(p.getAudioSessionId());
         incoming.setAudioAttributes(p.getAudioAttributes(), false);
         incoming.setMediaItem(song.media());
         incoming.setVolume(0);
@@ -101,9 +118,9 @@ final class Overlap implements Runnable {
       return;
     }
     if (incoming.isPlaying()) {
-      float fraction = Math.max(0, Math.min(1, 1 - left / (float) length));
-      p.setVolume(volume * (1 - fraction));
-      incoming.setVolume(volume * fraction);
+      float fraction = 1 - left / (float) length;
+      p.setVolume(volume * level(fraction, false));
+      incoming.setVolume(volume * level(fraction, true));
     }
     tools.handler.postDelayed(this, 40);
   }

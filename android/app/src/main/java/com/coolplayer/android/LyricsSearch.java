@@ -89,13 +89,13 @@ final class LyricsSearch {
             }
             String delta =
                 result.seconds > 0 && t.duration > 0
-                    ? String.format(Locale.ROOT, " · %+.1f초", result.seconds - t.duration / 1000.0)
+                    ? String.format(Locale.ROOT, host.tr(" · %+.1f초"), result.seconds - t.duration / 1000.0)
                     : "";
             entry.addView(
                 host.text(
                     result.detail()
                         + delta
-                        + (LyricData.rejected(before, result.key()) ? " · 제외됨" : ""),
+                        + (LyricData.rejected(before, result.key()) ? host.tr(" · 제외됨") : ""),
                     12,
                     host.muted));
             return entry;
@@ -119,7 +119,7 @@ final class LyricsSearch {
     final String[] terms = {"", ""};
     SheetDialog dialog =
         new SheetDialog.Builder(host).setTitle("가사 검색").setFlexibleView(panel).create();
-    LyricsAuto.Fetcher network = url -> LyricJob.fetch(host, url, Lyrics::request);
+    LyricsAuto.Fetcher network = url -> LyricJob.fetch(host, url, Lyrics::request, 3_600_000);
     Runnable fetch =
         () -> {
           if (busy[0]) return;
@@ -146,7 +146,7 @@ final class LyricsSearch {
                         if (ids.add(r.source + ":" + r.id)) items.add(r);
                       if (found.results.isEmpty() && !found.notice.trim().isEmpty()) {
                         hasMore[0] = false;
-                        status.setText(found.summary());
+                        status.setText(found.summary(host::tr));
                         more.setText(host.tr("다시 시도"));
                         more.setEnabled(true);
                         more.setVisibility(View.VISIBLE);
@@ -156,8 +156,8 @@ final class LyricsSearch {
                       hasMore[0] = found.more;
                       a.notifyDataSetChanged();
                       String total = items.isEmpty() ? host.tr("검색 결과가 없습니다")
-                          : items.size() + host.tr("개 결과");
-                      status.setText(found.notice.isEmpty() ? total : total + " · " + found.summary());
+                          : String.format(host.tr("%d개 결과"), items.size());
+                      status.setText(found.notice.isEmpty() ? total : total + " · " + found.summary(host::tr));
                       more.setText(
                           host.tr(
                               found.more
@@ -309,7 +309,7 @@ final class LyricsSearch {
                         busy[0] = false;
                         loading.setVisibility(View.INVISIBLE);
                         status.setText(
-                            String.format(Locale.ROOT, "%d%s", items.size(), host.tr("개 결과")));
+                            String.format(Locale.ROOT, host.tr("%d개 결과"), items.size()));
                         host.lyricTools.compare(before, selected, dialog::dismiss);
                       });
                 } catch (Exception e) {
@@ -319,7 +319,7 @@ final class LyricsSearch {
                         busy[0] = false;
                         loading.setVisibility(View.INVISIBLE);
                         status.setText(e instanceof Lyrics.HttpFailure && ((Lyrics.HttpFailure) e).cooling()
-                            ? ((Lyrics.HttpFailure) e).availableAfter()
+                            ? ((Lyrics.HttpFailure) e).availableAfter(host::tr)
                             : host.tr("가사를 불러오지 못했습니다. 다른 결과를 선택하세요."));
                       });
                 }

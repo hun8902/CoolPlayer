@@ -81,7 +81,7 @@ public class PlayerWidget extends AppWidgetProvider {
     android.content.SharedPreferences state = c.getSharedPreferences("widget", 0);
     boolean playing = state.getBoolean("playing", false);
     widgetIcon(c, v, R.id.widget_play, playing ? "pause" : "play");
-    v.setContentDescription(R.id.widget_play, playing ? "일시정지" : "재생");
+    v.setContentDescription(R.id.widget_play, AppLanguage.text(c, playing ? "일시정지" : "재생"));
     widgetIcon(c, v, R.id.widget_previous, "previous");
     widgetIcon(c, v, R.id.widget_next, "next");
     Bitmap placeholder = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888);

@@ -42,9 +42,9 @@ public final class WatchCommands extends WearableListenerService {
     SharedPreferences prefs = c.getSharedPreferences("settings", 0);
     JSONObject state = new JSONObject();
     if (!allowed.contains(action) || !"1".equals(prefs.getString("studio.watch", "")))
-      return state.put("status", "휴대폰에서 워치 제어를 켜세요");
+      return state.put("status", AppLanguage.text(c, "휴대폰에서 워치 제어를 켜세요"));
     if (service == null || service.player == null || service.player.getCurrentMediaItem() == null)
-      return state.put("status", "휴대폰에서 음악을 선택하세요");
+      return state.put("status", AppLanguage.text(c, "휴대폰에서 음악을 선택하세요"));
     Player p = service.player;
     String id = p.getCurrentMediaItem().mediaId;
     if (action.equals("next")) p.seekToNextMediaItem();
@@ -57,14 +57,14 @@ public final class WatchCommands extends WearableListenerService {
               p.getDuration() > 0 ? p.getDuration() : Long.MAX_VALUE,
               p.getCurrentPosition() + 10000));
     if (action.equals("bookmark")) {
-      if ("1".equals(prefs.getString("studio.private", ""))) return state.put("status", "비공개 청취 중");
+      if ("1".equals(prefs.getString("studio.private", ""))) return state.put("status", AppLanguage.text(c, "비공개 청취 중"));
       prefs
           .edit()
           .putString(
               "studio.mark." + id + "." + p.getCurrentPosition(),
               String.valueOf(p.getMediaMetadata().title))
           .apply();
-      state.put("notice", "북마크 저장");
+      state.put("notice", AppLanguage.text(c, "북마크 저장"));
     }
     if (action.equals("favorite")) {
       Library lib = LibraryStore.get(c).editing();
@@ -72,7 +72,7 @@ public final class WatchCommands extends WearableListenerService {
       if (t != null && LibraryStore.get(c).failure == null) {
         t.favorite = !t.favorite;
         lib.save(t);
-        state.put("notice", t.favorite ? "즐겨찾기 추가" : "즐겨찾기 해제");
+        state.put("notice", AppLanguage.text(c, t.favorite ? "즐겨찾기 추가" : "즐겨찾기 해제"));
       }
     }
     boolean hidden = "1".equals(prefs.getString("studio.private", ""));

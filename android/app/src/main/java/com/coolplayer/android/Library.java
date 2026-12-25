@@ -94,7 +94,11 @@ final class Library {
         syncLyrics = "",
         syncArt = "";
 
+    /** Set when the songs of one album carry different artists or years. See SongOrder. */
+    transient String shelf = "";
+
     String albumLabel() {
+      if (!shelf.isEmpty()) return shelf;
       String who = albumArtist.isEmpty() ? artist : albumArtist;
       return album + " · " + who + (year.isEmpty() ? "" : " · " + year);
     }
@@ -275,6 +279,17 @@ final class Library {
     return new Library(c);
   }
 
+  /** Keeps the place in the list, and tells everything that refers to a playlist by its name. */
+  synchronized void rename(String old, String name) {
+    LinkedHashMap<String, ArrayList<String>> all = new LinkedHashMap<>(playlists);
+    playlists.clear();
+    for (Map.Entry<String, ArrayList<String>> e : all.entrySet()) playlists.put(e.getKey().equals(old) ? name : e.getKey(), e.getValue());
+    MusicAlarm.renamed(context, old, name);
+    AutoStart.renamed(context, old, name);
+    if (old.equals(PlaylistLink.prefs(context).getString("dest", "")))
+      PlaylistLink.prefs(context).edit().putString("dest", name).apply();
+  }
+
   static Library catalog(Context c) {
     return LibraryStore.get(c).catalog();
   }
@@ -317,7 +332,22 @@ final class Library {
     return copy;
   }
 
+  private boolean shelved;
+
+  /** Must run before albumLabel() is compared between songs. */
+  synchronized void shelve() {
+    if (shelved) return;
+    SongOrder.shelve(tracks);
+    shelved = true;
+  }
+
+  TreeMap<String, List<Track>> albums() {
+    shelve();
+    return SongOrder.albums(page(0, tracks.size()));
+  }
+
   synchronized void reindex() {
+    shelved = false;
     slots.clear();
     documents.clear();
     for (int i = 0; i < tracks.size(); i++) {
@@ -330,6 +360,7 @@ final class Library {
   synchronized void append(Track t) {
     slots.put(t.id, tracks.size());
     tracks.add(t);
+    shelved = false;
     indexDocument(t);
   }
 
@@ -348,8 +379,13 @@ final class Library {
   }
 
   synchronized void replace(Track t) {
-    int n = slots.get(t.id);
+    Integer n = slots.get(t.id);
+    if (n == null) {
+      RemoteTracks.keep(context, t);
+      return;
+    }
     tracks.set(n, t);
+    shelved = false;
     String key = MusicFiles.key(t.uri);
     if (!t.clip() && documents.get(key) != null && documents.get(key).id.equals(t.id))
       documents.put(key, t);
@@ -583,12 +619,20 @@ final class Library {
   void save(Track track, LibraryStore.Result callback) {
     if (track == null) {
       reindex();
+      RemoteTracks.adopt(this);
       repairReferences();
     } else track.invalidate();
+    shelved = false;
     LibraryStore.get(context).save(this, track, callback);
   }
 
-  synchronized Track find(String id) {
+  /** Also finds server songs that are only in the queue. */
+  Track find(String id) {
+    Track t = own(id);
+    return t == null ? RemoteTracks.find(context, id) : t;
+  }
+
+  synchronized Track own(String id) {
     Integer i = slots.get(id);
     return i == null ? null : tracks.get(i);
   }
@@ -661,6 +705,23 @@ final class Library {
 
   boolean includeVideo;
   java.util.function.IntConsumer folderProgress;
+  java.util.concurrent.atomic.AtomicBoolean stopped = new java.util.concurrent.atomic.AtomicBoolean();
+
+  /** Remembers a file that could not be read by its name and in words, not by its address. */
+  void failed(Uri uri, Throwable e) {
+    String name;
+    try {
+      name = MusicFiles.name(context, uri);
+    } catch (Exception unknown) {
+      name = "";
+    }
+    if (name == null || name.isEmpty()) {
+      String last = uri.getLastPathSegment();
+      name = last == null ? "" : last.substring(Math.max(last.lastIndexOf('/'), last.lastIndexOf(':')) + 1);
+    }
+    failedFiles.add(name + "\n" + AppLanguage.text(context, e instanceof SecurityException ? "읽기 권한이 없습니다"
+        : e instanceof FileNotFoundException ? "파일을 찾을 수 없습니다" : "지원하지 않는 형식이거나 손상된 파일입니다"));
+  }
 
   void importFolder(Uri tree) throws Exception {
     walk(tree, DocumentsContract.getTreeDocumentId(tree));
@@ -762,11 +823,11 @@ final class Library {
             }
             if (synced) break;
           } catch (Exception bad) {
-            failedFiles.add(stem + ext);
+            failed(l, bad);
           }
         }
       } catch (Exception bad) {
-        failedFiles.add(u.getLastPathSegment());
+        failed(u, bad);
       }
       if (folderProgress != null) folderProgress.accept(tracks.size());
     }
@@ -775,7 +836,8 @@ final class Library {
         walk(tree, d, visitor, visited);
       } catch (Exception bad) {
         if (visitor != null) throw bad;
-        failedFiles.add(d);
+        failedFiles.add(d.substring(Math.max(d.lastIndexOf('/'), d.lastIndexOf(':')) + 1) + "\n"
+            + AppLanguage.text(context, "폴더를 열 수 없습니다"));
       }
   }
 

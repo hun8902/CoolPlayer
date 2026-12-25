@@ -8,8 +8,8 @@ import org.json.*;
 final class Exchange {
   static void menu(Studio s) {
     s.menu(
-        "Mac · Android 파일 교환",
-        Studio.parts("재생목록 내보내기|현재 곡과 위치 내보내기|교환 파일 가져오기"),
+        "Mac과 곡 정보 주고받기",
+        Studio.parts("재생목록 보내기|지금 듣는 곡과 위치 보내기|받은 파일 열기"),
         i -> {
           MainActivity a = s.a;
           if (i == 0) s.pickList(name -> send(s, name, a.library.playlist(name)));
@@ -117,7 +117,7 @@ final class Exchange {
       int at = resume;
       long pos = data.optLong("position", 0);
       s.menu(
-          hits.size() + "곡 일치 · " + (items.length() - hits.size()) + "곡 제외",
+          String.format(a.tr("%1$d곡 일치 · %2$d곡 제외"), hits.size(), items.length() - hits.size()),
           Studio.parts("목록 미리보기 · 저장|즐겨찾기 추가 · 빈 가사만 채우기" + (at < 0 ? "" : "|재생 위치 이어받기")),
           op -> {
             if (op == 0) s.preview(data.optString("name", "Mac"), hits);

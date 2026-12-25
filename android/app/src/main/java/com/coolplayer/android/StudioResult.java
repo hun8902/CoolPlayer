@@ -38,7 +38,7 @@ final class StudioResult {
       if (duration <= 0
           || Math.abs(duration - song.duration) > 2500
           || !Studio.compact(title).equals(Studio.compact(song.title)))
-        s.confirm("다른 음원일 수 있습니다", title + "\n→ " + song.title + "\n시간이 일치하는지 확인하세요", result::show);
+        s.confirm("다른 음원일 수 있습니다", title + "\n→ " + song.title + "\n" + s.a.tr("시간이 일치하는지 확인하세요"), result::show);
       else result.show();
     } catch (Exception e) {
       s.a.toast("Studio.json 형식을 확인하세요");
@@ -47,7 +47,7 @@ final class StudioResult {
 
   void show() {
     s.menu(
-        t.title + " · Mac 분석 결과",
+        t.title + " · " + a.tr("Mac 분석 결과"),
         Studio.parts("가사 초안 검토|영어 번역 검토|단어별 따라 부르기|음역 · 스펙트럼|추정 코드 진행|하이라이트 듣기|하이라이트 저장"),
         i -> {
           if (i < 2) {
@@ -92,7 +92,7 @@ final class StudioResult {
                 }
               if (a.library.find(clip.id) == null) a.library.append(clip);
               List<String> ids =
-                  a.library.playlists.computeIfAbsent("하이라이트", k -> new ArrayList<>());
+                  a.library.playlists.computeIfAbsent(Concert.highlights(a), k -> new ArrayList<>());
               if (!ids.contains(clip.id)) ids.add(clip.id);
               s.changed();
             }
@@ -128,11 +128,12 @@ final class StudioResult {
     box.addView(image, new LinearLayout.LayoutParams(-1, a.dp(180)));
     box.addView(
         a.text(
-            "30 Hz ~ 10.5 kHz · 위쪽이 고역\n" + data.optInt("spectrumStepMs") + " ms 간격 · 밝을수록 강한 신호",
+            a.tr("30 Hz ~ 10.5 kHz · 위쪽이 고역") + "\n"
+                + String.format(a.tr("%d ms 간격 · 밝을수록 강한 신호"), data.optInt("spectrumStepMs")),
             14,
             a.muted));
     new SheetDialog.Builder(a)
-        .setTitle("조성 후보 · " + data.optString("keyCandidate", "—"))
+        .setTitle(a.tr("조성 후보") + " · " + data.optString("keyCandidate", "—"))
         .setView(box)
         .setPositiveButton("닫기", null)
         .show();

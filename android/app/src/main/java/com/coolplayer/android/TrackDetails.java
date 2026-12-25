@@ -51,19 +51,18 @@ final class TrackDetails {
     try {
       meta.setDataSource(a, uri);
       String b = meta.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE);
-      if (b != null) msg.append("\n전체 평균 ").append(Long.parseLong(b) / 1000).append(" kbps");
+      if (b != null) msg.append("\n").append(String.format(a.tr("전체 평균 %d kbps"), Long.parseLong(b) / 1000));
     } finally {
       meta.release();
     }
     if (t.clip())
-      msg.append("\n원본 구간  ")
-          .append(Chapters.time(t.startMs))
-          .append(" – ")
-          .append(Chapters.time(t.endMs));
+      msg.append("\n")
+          .append(String.format(a.tr("원본 구간  %1$s – %2$s"), Chapters.time(t.startMs), Chapters.time(t.endMs)));
     return msg.toString();
   }
 
   static void show(MainActivity a, Library.Track t) {
+    if (RemoteGuard.details(a, t)) return;
     a.io.execute(
         () -> {
           String description;
@@ -78,7 +77,8 @@ final class TrackDetails {
                     + t.format
                     + " · "
                     + Library.time(t.duration)
-                    + "\n파일 권한 또는 형식을 확인하세요.";
+                    + "\n"
+                    + a.tr("파일 권한 또는 형식을 확인하세요.");
           }
           String msg = description + "\n\n" + t.uri;
           a.organizer.ui(
@@ -103,12 +103,14 @@ final class TrackDetails {
   }
 
   static void error(MainActivity a, Library.Track t, PlaybackException e) {
+    if (RemoteGuard.show(a, t, e)) return;
     if (a.destroyed || !a.visibleScreen) return;
     SheetDialog.Builder b =
         new SheetDialog.Builder(a)
-            .setTitle("재생 오류")
-            .setMessage(diagnosis(e.errorCode) + "\n" + e.getErrorCodeName())
-            .setNegativeButton("닫기", null)
+            .setTitle("재생할 수 없습니다")
+            .setMessage((t == null ? "" : t.title + "\n\n") + diagnosis(e.errorCode))
+            .setNegativeButton("자세히", (d, w) -> new SheetDialog.Builder(a).setTitle("오류 정보")
+                .setMessage(e.getErrorCodeName() + " (" + e.errorCode + ")" + (t == null ? "" : "\n" + t.format + "\n" + place(t))).show())
             .setPositiveButton(
                 "다시 시도",
                 (d, w) -> {
@@ -119,6 +121,29 @@ final class TrackDetails {
                 });
     if (t != null) b.setNeutralButton("파일 다시 연결", (d, w) -> a.organizer.relink(t));
     b.show();
+  }
+
+  /** A folder and file name a person can find again, never a content address. */
+  static String place(Library.Track t) {
+    if (t.uri.startsWith("file:")) return SongOrder.file(t);
+    String folder = LibraryCleanup.folder(t).replaceFirst("^primary:", "내장 저장공간/");
+    int split = folder.indexOf(" · ");
+    if (split >= 0) folder = folder.substring(split + 3);
+    return (folder.isEmpty() ? "" : folder + "/") + SongOrder.file(t);
+  }
+
+  /** Every song passed over since the list was last opened. */
+  static void skipped(MainActivity a, Map<String, PlaybackException> broken) {
+    List<Library.Track> songs = new ArrayList<>();
+    List<String> names = new ArrayList<>();
+    for (Map.Entry<String, PlaybackException> e : broken.entrySet()) {
+      Library.Track t = a.library.find(e.getKey());
+      if (t == null) continue;
+      songs.add(t);
+      names.add(t.title + "\n" + a.tr(diagnosis(e.getValue().errorCode)));
+    }
+    if (songs.size() == 1) { error(a, songs.get(0), broken.get(songs.get(0).id)); return; }
+    a.studio.menu("재생하지 못한 곡", names.toArray(new String[0]), i -> error(a, songs.get(i), broken.get(songs.get(i).id)));
   }
 
   static void change(Library.Track t, String title, long from, long to, long duration) {
@@ -152,7 +177,7 @@ final class TrackDetails {
                   box.addView(end);
                   new SheetDialog.Builder(a)
                       .setTitle("구간 편집")
-                      .setMessage("원본 길이 " + Chapters.time(duration))
+                      .setMessage(String.format(a.tr("원본 길이 %s"), Chapters.time(duration)))
                       .setView(box)
                       .setNegativeButton("취소", null)
                       .setPositiveButton(

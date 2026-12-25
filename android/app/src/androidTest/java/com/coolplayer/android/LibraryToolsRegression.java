@@ -170,12 +170,6 @@ public final class LibraryToolsRegression extends Instrumentation {
       LibraryStore store = LibraryStore.get(c);
       Library editor = store.editing();
       check(store.failure == null, "existing catalog");
-      SharedPreferences testStore = c.getSharedPreferences("qa_store", 0);
-      TestPurchases.simulate(testStore, 0);
-      TestPurchases.simulate(testStore, 2);
-      check(TestPurchases.simulate(testStore, 5).equals("구매 복원됨"), "simulated restore");
-      TestPurchases.simulate(testStore, 4);
-      check(TestPurchases.simulate(testStore, 5).equals("복원할 구매 없음"), "simulated refund");
       Library lib = Library.empty(c);
       FixtureProvider.entry = "A.mp3";
       check(scan(lib).added == 1, "SAF add");
@@ -257,10 +251,9 @@ public final class LibraryToolsRegression extends Instrumentation {
           repeated.playlist("repeat").size() == 1 && repeated.playlists.get("repeat").size() == 1,
           "no dangling references");
       check(
-          AutoLibraryCallback.browse(lib, "coolplayer:auto:root:list:테스트", 0, 1)
-              .get(0)
-              .mediaId
-              .equals(id),
+          AutoLibraryCallback.songs(lib, "coolplayer:auto:root:list:테스트").get(0).id.equals(id)
+              && AutoLibraryCallback.browse(lib, "coolplayer:auto:root:list:테스트", 0, 9).stream()
+                  .anyMatch(item -> item.mediaId.endsWith(id) && item.mediaMetadata.isPlayable),
           "Auto playlist order");
       LibraryArchive archive = Listening.io.submit(() -> LibraryArchive.capture(c, lib)).get();
       archive

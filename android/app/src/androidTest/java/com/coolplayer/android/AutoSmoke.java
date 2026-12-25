@@ -32,7 +32,7 @@ public class AutoSmoke extends Instrumentation {
       check(connected.await(20, TimeUnit.SECONDS), "legacy browser connection");
       CountDownLatch loaded = new CountDownLatch(1);
       AtomicReference<List<MediaBrowser.MediaItem>> children = new AtomicReference<>();
-      runOnMainSync(() -> browser.subscribe(browser.getRoot(), new MediaBrowser.SubscriptionCallback() {
+      runOnMainSync(() -> browser.subscribe(AutoLibraryCallback.RECENT, new MediaBrowser.SubscriptionCallback() {
         @Override public void onChildrenLoaded(String id, List<MediaBrowser.MediaItem> items) {
           children.set(items); loaded.countDown();
         }
@@ -40,7 +40,7 @@ public class AutoSmoke extends Instrumentation {
       check(loaded.await(20, TimeUnit.SECONDS), "browse children");
       check(children.get().size() >= 2, "bundled tracks available");
       String id = "cool-player-experience-morning-blue";
-      check(children.get().stream().anyMatch(i -> id.equals(i.getMediaId()) && i.isPlayable()), "Morning Blue playable");
+      check(children.get().stream().anyMatch(i -> i.getMediaId().endsWith(id) && i.isPlayable()), "Morning Blue playable");
       runOnMainSync(() -> {
         controller = new MediaController(getTargetContext(), browser.getSessionToken());
         controller.getTransportControls().playFromMediaId(id, null);

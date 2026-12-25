@@ -60,7 +60,7 @@ final class StorageCare {
     retain(used, c.getSharedPreferences("backupTarget", 0).getString("uri", ""));
     used.addAll(c.getSharedPreferences("sync", 0).getStringSet("trees", Collections.emptySet()));
     File pending = ExportService.staged(c);
-    long images = 0, temp = 0, freed = 0;
+    long freed = 0;
     for (File dir :
         new File[] {
           c.getFilesDir(),
@@ -78,8 +78,6 @@ final class StorageCare {
         boolean staging = name.matches("audio-[\\w-]+\\.(m4a|webm|mp3|ogg|flac|wav|mp4)");
         if (!cover && !staging) continue;
         long bytes = f.length();
-        if (cover) images += bytes;
-        else temp += bytes;
         if (!clean || System.currentTimeMillis() - f.lastModified() < 86400000L) continue;
         if (cover
             && (!name.matches("[a-fA-F0-9-]{36}(-art-[0-9]+)?\\.jpg") || art.contains(f.getPath())))
@@ -88,11 +86,11 @@ final class StorageCare {
         if (f.delete()) freed += bytes;
       }
     }
+    freed += Incoming.sweep(c, used, clean);
     AnalysisStore.open(c);
     Set<String> stale = new HashSet<>(AnalysisStore.tracks.keySet());
     stale.removeAll(ids);
     if (clean) AnalysisStore.invalidate(c, stale);
-    int released = 0;
     if (clean && grants) {
       for (UriPermission grant : c.getContentResolver().getPersistedUriPermissions()) {
         Uri u = grant.getUri();
@@ -103,55 +101,100 @@ final class StorageCare {
                   u,
                   (grant.isReadPermission() ? Intent.FLAG_GRANT_READ_URI_PERMISSION : 0)
                       | (grant.isWritePermission() ? Intent.FLAG_GRANT_WRITE_URI_PERMISSION : 0));
-          released++;
         } catch (SecurityException ignored) {
         }
       }
     }
-    return "표지  "
-        + Formatter.formatFileSize(c, images)
-        + "\n임시 파일  "
-        + Formatter.formatFileSize(c, temp)
-        + "\n분석 DB  "
-        + Formatter.formatFileSize(c, c.getDatabasePath("analysis.db").length())
-        + "\n"
-        + (clean
-            ? "정리한 파일 "
-                + Formatter.formatFileSize(c, freed)
-                + " · 분석 "
-                + stale.size()
-                + "곡 · 권한 "
-                + released
-                + "개"
-            : "24시간이 지난 미사용 파일, 불필요한 분석 기록과 문서 접근 권한만 정리합니다. 저장 대기 파일은 유지됩니다.");
+    return clean ? Formatter.formatFileSize(c, freed) : "";
+  }
+
+  static long size(File f) {
+    File[] inside = f.listFiles();
+    if (inside == null) return f.length();
+    long sum = 0;
+    for (File one : inside) sum += size(one);
+    return sum;
+  }
+
+  /** Everything the app keeps on this device, sorted by what a listener would call it. */
+  static LinkedHashMap<String, Long> areas(Context c) {
+    LinkedHashMap<String, Long> out = new LinkedHashMap<>();
+    for (String name : new String[] {"서버에서 저장한 곡", "서버 곡 임시 저장", "비공개 보관함", "녹음", "앨범 표지",
+        "다른 앱에서 받은 곡", "검색한 가사", "보관함과 분석 기록", "임시 파일"}) out.put(name, 0L);
+    for (File root : new File[] {c.getFilesDir(), c.getNoBackupFilesDir(), c.getCacheDir(), c.getCodeCacheDir(),
+        c.getDatabasePath("x").getParentFile()}) {
+      File[] files = root == null ? null : root.listFiles();
+      if (files == null) continue;
+      boolean kept = root.equals(c.getNoBackupFilesDir());
+      for (File f : files) {
+        String name = f.getName();
+        String area = name.equals("studio_music") ? kept ? "서버에서 저장한 곡" : "서버 곡 임시 저장"
+            : name.equals("vault") ? "비공개 보관함" : name.equals("practice_audio") ? "녹음"
+            : name.equals(Incoming.FOLDER) ? "다른 앱에서 받은 곡" : name.equals("lyric-answers") || name.equals("lyric-meaning") ? "검색한 가사"
+            : name.equals("experience") || root.equals(c.getFilesDir()) && name.matches(".*\\.(jpg|png)") ? "앨범 표지"
+            : root.equals(c.getCacheDir()) || root.equals(c.getCodeCacheDir())
+                || name.matches("(audio-|restore-).*") ? "임시 파일" : "보관함과 분석 기록";
+        out.merge(area, size(f), Long::sum);
+      }
+    }
+    return out;
+  }
+
+  private static void wipe(File f) {
+    File[] inside = f.listFiles();
+    if (inside != null) for (File one : inside) wipe(one);
+    f.delete();
   }
 
   static void show(MainActivity a, boolean clean) {
-    AnalysisStore.work.execute(
-        () -> {
-          try {
-            String msg = inspect(a, clean, clean);
-            a.runOnUiThread(
-                () -> {
-                  if (a.destroyed) return;
-                  SheetDialog.Builder b =
-                      new SheetDialog.Builder(a)
-                          .setTitle(clean ? "정리 결과" : "저장공간 관리")
-                          .setMessage(msg)
-                          .setNegativeButton("닫기", null);
-                  if (!clean)
-                    b.setPositiveButton(
-                        "미사용 데이터 정리",
-                        (d, w) -> {
-                          if (!a.importing && !ExportService.busy && !FolderSync.busy.get())
-                            show(a, true);
-                          else a.toast("파일 작업이 끝난 뒤 시도하세요.");
-                        });
-                  b.show();
-                });
-          } catch (Exception e) {
-            a.toast("저장공간을 확인할 수 없습니다.");
-          }
+    AnalysisStore.work.execute(() -> {
+      try {
+        String freed = inspect(a, clean, clean);
+        Map<String, Long> areas = areas(a);
+        a.runOnUiThread(() -> { if (!a.destroyed) draw(a, areas, freed); });
+      } catch (Exception e) {
+        a.toast("저장공간을 확인할 수 없습니다.");
+      }
+    });
+  }
+
+  private static void draw(MainActivity a, Map<String, Long> areas, String freed) {
+    long all = 0;
+    for (long bytes : areas.values()) all += bytes;
+    Panel panel = new Panel(a, "저장공간 관리");
+    android.widget.TextView total = a.text(Formatter.formatFileSize(a, all), 26, a.ink);
+    total.setTypeface(null, android.graphics.Typeface.BOLD);
+    total.setPadding(a.dp(4), 0, 0, a.dp(4));
+    panel.view(total);
+    panel.note(freed.isEmpty() ? "이 앱이 쓰는 용량입니다. 휴대폰에 있는 원본 음악 파일은 들어 있지 않습니다."
+        : a.tr("비운 용량") + " · " + freed);
+    for (Map.Entry<String, Long> area : areas.entrySet()) {
+      if (area.getValue() == 0) continue;
+      android.widget.LinearLayout row = a.row();
+      row.setPadding(a.dp(4), a.dp(11), a.dp(4), a.dp(11));
+      row.addView(a.text(area.getKey(), 15, a.ink), new android.widget.LinearLayout.LayoutParams(0, -2, 1));
+      row.addView(a.text(Formatter.formatFileSize(a, area.getValue()), 14, a.muted));
+      panel.view(row);
+    }
+    panel.space(10);
+    if (areas.get("서버 곡 임시 저장") > 0)
+      panel.action("trash", "서버 곡 임시 저장 비우기", () -> {
+        panel.dismiss();
+        AnalysisStore.work.execute(() -> {
+          wipe(new File(a.getCacheDir(), "studio_music"));
+          show(a, false);
         });
+      });
+    panel.action("trash", "쓰지 않는 파일 정리", () -> {
+      if (a.importing || ExportService.busy || FolderSync.busy.get()) {
+        a.toast("파일 작업이 끝난 뒤 시도하세요.");
+        return;
+      }
+      panel.dismiss();
+      show(a, true);
+    });
+    panel.note("");
+    panel.note("하루가 지난 임시 파일, 보관함에 없는 곡의 표지와 분석 기록만 지웁니다. 저장한 곡과 녹음은 그대로 둡니다.");
+    panel.show();
   }
 }

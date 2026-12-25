@@ -130,6 +130,7 @@ final class LibraryPages {
     v.setPadding(a.dp(7), 0, a.dp(7), 0);
     v.setCompoundDrawablePadding(a.dp(5));
     v.setCompoundDrawablesRelativeWithIntrinsicBounds(new PlayerGlyph(icon, a.accent, a.dp(19)), null, null, null);
+    PlayerGlyph.centerStartIcon(v);
     v.setBackground(ripple(14));
     return v;
   }
@@ -203,6 +204,7 @@ final class LibraryPages {
     icon.setImageDrawable(new PlayerGlyph("search", a.muted, a.dp(20)));
     box.addView(icon);
     EditText field = new EditText(a);
+    field.setTag("search-field");
     field.setBackground(null);
     field.setPadding(a.dp(9), 0, 0, 0);
     field.setTextColor(a.ink);

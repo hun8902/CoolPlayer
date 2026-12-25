@@ -47,10 +47,10 @@ final class Migration {
                           a.organizer.ui(
                               () ->
                                   s.preview(
-                                      "일치 "
-                                          + picks.size()
-                                          + " · 제외 "
-                                          + (labels.size() - picks.size()),
+                                      String.format(
+                                          a.tr("일치 %1$d · 제외 %2$d"),
+                                          picks.size(),
+                                          labels.size() - picks.size()),
                                       picks));
                         } catch (Exception ex) {
                           a.toast("재생목록 형식을 확인하세요");

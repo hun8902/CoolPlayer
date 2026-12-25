@@ -12,6 +12,8 @@ public final class ExportService extends Service {
   static final String CHANNEL = "audio-export";
   static volatile boolean busy;
   static volatile int progress;
+  /** Which song is being made, in words for the notification and the progress sheet. */
+  static volatile String now = "";
   static AtomicBoolean stop = new AtomicBoolean();
 
   static SharedPreferences state(Context c) {
@@ -29,22 +31,41 @@ public final class ExportService extends Service {
     if (busy) return;
     busy = true;
     progress = 0;
+    now = "";
     stop = new AtomicBoolean();
     try {
       c.startForegroundService(new Intent(c, ExportService.class).setData(target));
     } catch (RuntimeException e) {
       busy = false;
-      state(c).edit().putString("error", "앱을 열고 다시 시도하세요.").apply();
+      state(c).edit().putString("error", "앱을 연 상태에서 다시 시도해 주세요.").apply();
+    }
+  }
+
+  static String reason(Exception e) {
+    String words = e.getMessage();
+    if (words != null && words.matches("(?s).*[가-힣].*")) return words;
+    return e instanceof SecurityException ? "파일이나 폴더를 열 권한이 없습니다. 다시 선택해 주세요."
+        : "파일을 읽거나 저장하지 못했습니다. 저장공간과 파일 상태를 확인해 주세요.";
+  }
+
+  void show() {
+    try {
+      getSystemService(NotificationManager.class).notify(1711, notice());
+    } catch (SecurityException ignored) {
     }
   }
 
   final Handler ui = new Handler(Looper.getMainLooper());
   boolean running;
 
-  Notification notice(String title) {
+  boolean saving;
+
+  Notification notice() {
+    String title = AppLanguage.text(this, saving ? "음원 파일 저장 중" : "음원 파일 만드는 중");
     return new Notification.Builder(this, CHANNEL)
         .setSmallIcon(android.R.drawable.stat_sys_download)
         .setContentTitle(title)
+        .setContentText(now)
         .setOnlyAlertOnce(true)
         .setProgress(100, progress, progress == 0)
         .setContentIntent(
@@ -65,12 +86,12 @@ public final class ExportService extends Service {
     Uri target = i.getData();
     NotificationManager manager = getSystemService(NotificationManager.class);
     manager.createNotificationChannel(
-        new NotificationChannel(CHANNEL, "오디오 추출", NotificationManager.IMPORTANCE_LOW));
-    String title = target == null ? "오디오 추출 중" : "오디오 저장 중";
+        new NotificationChannel(CHANNEL, AppLanguage.text(this, "음원 파일 만들기"), NotificationManager.IMPORTANCE_LOW));
+    saving = target != null;
     try {
-      startForeground(1711, notice(title));
+      startForeground(1711, notice());
     } catch (RuntimeException e) {
-      finishWork("백그라운드 실행이 제한되었습니다. 앱에서 다시 시도하세요.");
+      finishWork("앱을 연 상태에서 다시 시도해 주세요.");
       return START_NOT_STICKY;
     }
     AtomicBoolean token = stop;
@@ -80,7 +101,7 @@ public final class ExportService extends Service {
               File temp = null;
               try {
                 Library lib = LibraryStore.get(this).editing();
-                if (LibraryStore.get(this).failure != null) throw new IOException("보관함을 먼저 복구하세요.");
+                if (LibraryStore.get(this).failure != null) throw new IOException("보관함을 먼저 복구해 주세요.");
                 if (p.contains("batch") && target == null) {
                   Concert.process(this, p, token);
                   finishWork(null);
@@ -89,9 +110,10 @@ public final class ExportService extends Service {
                 Library.Track src = Library.catalog(this).find(p.getString("source", ""));
                 if (target == null) {
                   if (src == null || !src.uri.equals(p.getString("uri", "")))
-                    throw new IOException("원본을 확인하세요.");
+                    throw new IOException("원본 음원을 찾을 수 없습니다. 보관함에서 곡을 확인해 주세요.");
                   Uri uri = Uri.parse(src.uri);
                   AudioExport.Mode mode = AudioExport.Mode.valueOf(p.getString("mode", ""));
+                  now = src.title;
                   AudioExport.exportAudio.set(p.getInt("audio", 0));
                   boolean mix = p.contains("alternate");
                   String ext = mix ? "mp4" : AudioExport.extension(this, uri, mode);
@@ -99,7 +121,7 @@ public final class ExportService extends Service {
                   if (mix) {
                     Library.Track alt = Library.catalog(this).find(p.getString("alternate", ""));
                     if (alt == null || !alt.uri.equals(p.getString("altUri", "")))
-                      throw new IOException("대체 음원 연결을 확인하세요");
+                      throw new IOException("바꿔 넣을 음원을 찾을 수 없습니다. 보관함에서 곡을 확인해 주세요.");
                     Replacement.render(
                         this, src, alt, p.getInt("delay", 0), temp, token, v -> progress = v);
                   } else
@@ -109,29 +131,30 @@ public final class ExportService extends Service {
                         p.getLong("from", 0),
                         p.getLong("to", 0),
                         mode,
+                        p.getInt("kbps", 0),
                         temp,
                         token,
                         v -> {
                           if (v >= progress + 2) {
                             progress = v;
-                            try {
-                              manager.notify(1711, notice(title));
-                            } catch (SecurityException ignored) {
-                            }
+                            show();
                           }
                         });
                   AudioExport.check(token);
+                  if (!mix)
+                    temp = AudioExport.tagged(this, temp, src, p.getLong("from", 0) - src.startMs,
+                        p.getLong("to", 0) - src.startMs);
                   if (!p.edit().putString("file", temp.getName()).remove("error").commit())
-                    throw new IOException("저장공간 부족");
+                    throw new IOException("저장공간이 부족합니다.");
                   temp = null;
                   finishWork(null);
                   return;
                 }
                 File f = staged(this);
-                if (f == null || !f.isFile()) throw new IOException("임시 파일이 없습니다.");
+                if (f == null || !f.isFile()) throw new IOException("만들어 둔 파일이 없습니다. 처음부터 다시 만들어 주세요.");
                 if (!"content".equals(target.getScheme())
                     || Library.catalog(this).byDocument(target.toString()) != null)
-                  throw new IOException("기존 파일을 덮어쓸 수 없습니다.");
+                  throw new IOException("보관함에 있는 파일에는 덮어쓸 수 없습니다. 다른 이름을 입력해 주세요.");
                 String fileId = MusicFiles.fileId(getContentResolver(), target);
                 String original = p.getString("uri", src == null ? "" : src.uri);
                 if (MusicFiles.key(original).equals(MusicFiles.key(target.toString()))
@@ -139,14 +162,14 @@ public final class ExportService extends Service {
                         && fileId != null
                         && fileId.equals(
                             MusicFiles.fileId(getContentResolver(), Uri.parse(original)))))
-                  throw new IOException("원본과 같은 위치입니다.");
+                  throw new IOException("원본 파일에는 덮어쓸 수 없습니다. 다른 이름을 입력해 주세요.");
                 String alternate = p.getString("altUri", "");
                 if (!alternate.isEmpty()
                     && (MusicFiles.key(alternate).equals(MusicFiles.key(target.toString()))
                         || fileId != null
                             && fileId.equals(
                                 MusicFiles.fileId(getContentResolver(), Uri.parse(alternate)))))
-                  throw new IOException("대체 음원과 같은 위치입니다");
+                  throw new IOException("바꿔 넣을 음원에는 덮어쓸 수 없습니다. 다른 이름을 입력해 주세요.");
                 MediaPanel.transfer(this, f, target);
                 Library.Track t = Library.empty(this).add(target);
                 ui.post(
@@ -155,7 +178,12 @@ public final class ExportService extends Service {
                         t.title = src.title;
                         t.artist = src.artist;
                         t.album = src.album;
+                        t.albumArtist = src.albumArtist;
                         t.genre = src.genre;
+                        t.year = src.year;
+                        t.number = src.number;
+                        t.disc = src.disc;
+                        t.composer = src.composer;
                         t.art = src.art;
                         if (p.getBoolean("full", false)) t.lyrics = src.lyrics;
                       }
@@ -168,15 +196,14 @@ public final class ExportService extends Service {
                           null,
                           ok -> {
                             if (ok) done(f, t);
-                            else finishWork("파일은 저장했습니다. 보관함을 확인하세요.");
+                            else finishWork("파일은 저장했지만 보관함에 추가하지 못했습니다.");
                           });
                     });
               } catch (Exception ex) {
                 finishWork(
                     token.get()
-                        ? "추출 중지"
-                        : (target == null ? "추출 실패 · " : "저장 실패 · 불완전한 파일이 남을 수 있습니다. ")
-                            + ex.getMessage());
+                        ? "중간에 멈췄습니다."
+                        : reason(ex) + (target == null ? "" : "\n저장 위치에 완성되지 않은 파일이 남아 있을 수 있습니다."));
               } finally {
                 AudioExport.exportAudio.remove();
                 if (temp != null) temp.delete();
@@ -207,6 +234,6 @@ public final class ExportService extends Service {
   @Override
   public void onTimeout(int id, int type) {
     stop.set(true);
-    finishWork("시간 제한 · 다시 시도하세요.");
+    finishWork("시간이 너무 오래 걸려 멈췄습니다. 다시 시도해 주세요.");
   }
 }

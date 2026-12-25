@@ -77,7 +77,7 @@ public final class FolderSync extends JobService {
     if (trees(c).isEmpty()
         || (!force && System.currentTimeMillis() - prefs(c).getLong("last", 0) < 60000)) return;
     if (!begin(c.getApplicationContext(), new AtomicBoolean(), complete) && force)
-      android.widget.Toast.makeText(c, "동기화 진행 중", android.widget.Toast.LENGTH_SHORT).show();
+      android.widget.Toast.makeText(c, AppLanguage.text(c, "동기화 진행 중"), android.widget.Toast.LENGTH_SHORT).show();
   }
 
   AtomicBoolean cancel;
@@ -322,6 +322,20 @@ public final class FolderSync extends JobService {
           .apply();
       done.run();
     }
+  }
+
+  /** The last sync report in the app language. */
+  static String report(Context c) {
+    String stored = prefs(c).getString("report", "");
+    java.util.regex.Matcher m = java.util.regex.Pattern
+        .compile("^추가 (\\d+) · 갱신 (\\d+) · 이동 (\\d+) · 연결 끊김 (\\d+) · 오류 (\\d+)")
+        .matcher(stored);
+    if (!m.find()) return AppLanguage.text(c, stored);
+    Object[] counts = new Object[5];
+    for (int i = 0; i < counts.length; i++) counts[i] = Integer.parseInt(m.group(i + 1));
+    return String.format(Locale.getDefault(),
+            AppLanguage.text(c, "추가 %1$d · 갱신 %2$d · 이동 %3$d · 연결 끊김 %4$d · 오류 %5$d"), counts)
+        + AppLanguage.text(c, stored.substring(m.end()));
   }
 
   static String signature(String value) {

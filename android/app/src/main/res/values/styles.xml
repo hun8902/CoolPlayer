@@ -5,6 +5,8 @@
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowSoftInputMode">adjustResize</item>
+        <item name="brandPrimary">#1E2A40</item>
+        <item name="brandAccent">#4870C2</item>
     </style>
     <style name="DarkTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
@@ -12,6 +14,8 @@
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowSoftInputMode">adjustResize</item>
+        <item name="brandPrimary">#EEF3FC</item>
+        <item name="brandAccent">#82A6E8</item>
     </style>
     <color name="icon_background">#FAFCFF</color>
 </resources>

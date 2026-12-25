@@ -21,6 +21,11 @@ final class Bridge {
     s = studio;
   }
 
+  /** Whether this phone has been linked with a Mac; its menus stay away until then. */
+  static boolean paired(android.content.Context c) {
+    return PlaylistLink.prefs(c).contains("pair") || !MacPair.saved(c).isEmpty();
+  }
+
   static SSLSocketFactory trust(String pem) throws Exception {
     KeyStore store = KeyStore.getInstance(KeyStore.getDefaultType());
     store.load(null, null);
@@ -37,76 +42,79 @@ final class Bridge {
     return ctx.getSocketFactory();
   }
 
-  void pair() {
-    s.readText(
-        value -> {
-          try {
-            JSONObject data = new JSONObject(value);
-            if (!"coolplayer.pair.1".equals(data.getString("schema"))) throw new IOException();
-            URL list = RemoteMusic.address(data.getString("url"));
-            String host = list.getHost();
-            if (!host.matches("(?:192\\.168\\.|10\\.|172\\.(?:1[6-9]|2\\d|3[01])\\.)[0-9.]+")
-                || !list.getPath().matches("/[A-Za-z0-9_-]{43}/list\\.m3u"))
-              throw new IOException();
-            String cert = data.getString("certificate");
-            if (cert.length() > 8192) throw new IOException();
-            SSLSocketFactory tls = trust(cert);
-            URL exchange = new URL(list, "exchange");
-            s.confirm(
-                "내 Mac 연결 · " + host,
-                "직접 만든 페어링 파일인지 확인하세요. 이 연결에만 파일의 인증서를 사용합니다.",
-                () -> {
-                  if (data.optBoolean("sync")) {
-                    PlaylistLink.enable(s, value);
-                    return;
-                  }
-                  RemoteMusic music = new RemoteMusic(s);
-                  music.tls = tls;
-                  s.menu(
-                      host,
-                      Studio.parts(
-                          "음악 탐색 · 저장|Mac 교환 목록 받기|재생목록 보내기|현재 곡과 위치 보내기|현재 곡의 AI 분석 결과 받기|Mac"
-                              + " 리모컨"),
-                      i -> {
-                        if (i == 5) remote(music, list);
-                        if (i == 0) music.open(list);
-                        if (i == 1 || i == 4)
-                          s.a.io.execute(
-                              () -> {
-                                try {
-                                  HttpsURLConnection c =
-                                      music.connect(i == 1 ? exchange : new URL(list, "studio"));
-                                  try (InputStream in = c.getInputStream()) {
-                                    String raw =
-                                        new String(
-                                            Library.readBytes(in, 2000000), StandardCharsets.UTF_8);
-                                    s.a.organizer.ui(
-                                        () -> {
-                                          if (i == 1) Exchange.receive(s, raw);
-                                          else StudioResult.open(s, s.a.current(), raw);
-                                        });
-                                  } finally {
-                                    c.disconnect();
-                                  }
-                                } catch (Exception e) {
-                                  s.a.toast("Mac에서 교환 파일을 지정했는지 확인하세요");
-                                }
-                              });
-                        if (i == 2)
-                          s.pickList(n -> send(music, exchange, n, s.a.library.playlist(n)));
-                        if (i == 3 && s.a.current() != null)
-                          send(
-                              music,
-                              exchange,
-                              s.a.current().title,
-                              Collections.singletonList(s.a.current()));
-                      });
-                });
-          } catch (Exception ex) {
-            s.a.toast("Mac 페어링 파일을 확인하세요");
-          }
-        });
+  /** Everything a linked Mac can do. */
+  void show(String raw) {
+    MainActivity a = s.a;
+    URL list;
+    RemoteMusic music = new RemoteMusic(s);
+    try {
+      JSONObject data = MacPair.check(raw);
+      list = MacPair.address(data.getString("url"));
+      music.tls = trust(data.getString("certificate"));
+    } catch (Exception e) {
+      MacPair.prefs(a).edit().clear().apply();
+      MacPair.connect(s);
+      return;
+    }
+    Panel panel = new Panel(a, "Mac 무선 연결");
+    panel.note(list.getHost() + " · " + a.tr("연결됨"));
+    if (MacPair.prefs(a).getBoolean("sync", false)) {
+      PlaylistLink.rows(s, panel, raw);
+    } else {
+      panel.section("Mac의 음악");
+      row(panel, "music", "Mac 음악 듣기", "바로 듣거나 이 기기에 저장합니다", () -> music.open(list));
+      row(panel, "play", "Mac 재생 조작", "이 휴대폰을 리모컨으로 씁니다", () -> remote(music, list));
+      panel.section("재생목록과 곡 정보");
+      row(panel, "export", "재생목록 보내기", "제목과 가수, 길이만 보냅니다", () ->
+          s.pickList(n -> send(music, list, n, a.library.playlist(n))));
+      row(panel, "download", "Mac 목록 받기", "보관함에 있는 같은 곡을 찾아 목록을 만듭니다", () -> receive(music, list, "exchange"));
+      if (a.current() != null) {
+        Track now = a.current();
+        row(panel, "clock", "듣던 곳을 Mac으로 보내기", now.title, () -> send(music, list, now.title, Collections.singletonList(now)));
+        row(panel, "wave", "Mac AI 분석 결과 받기", now.title, () -> receive(music, list, "studio"));
+      }
+    }
+    panel.section("연결");
+    row(panel, "search", "다른 Mac 연결", "새 QR 코드를 찍습니다", () -> MacPair.connect(s));
+    row(panel, "close", "연결 끊기", "받은 목록은 그대로 둡니다", () -> MacPair.forget(s));
+    panel.show();
   }
+
+  static void row(Panel panel, String glyph, String title, String detail, Runnable run) {
+    panel.view(new SheetRow(panel.a, glyph, title, detail, () -> { panel.dismiss(); run.run(); }).view);
+  }
+
+  private void receive(RemoteMusic music, URL list, String what) {
+    boolean songs = what.equals("exchange");
+    s.a.io.execute(() -> {
+      try {
+        HttpsURLConnection c = music.connection(new URL(list, what));
+        try {
+          int code = c.getResponseCode();
+          if (code == 404) {
+            s.a.toast(songs ? "Mac에서 보낼 목록을 정하지 않았습니다. --exchange 옵션으로 다시 켜세요"
+                : "Mac에서 분석 결과를 공유하지 않았습니다. --studio 옵션으로 다시 켜세요");
+            return;
+          }
+          if (code != 200) throw new IOException();
+          String raw;
+          try (InputStream in = c.getInputStream()) {
+            raw = new String(Library.readBytes(in, 2000000), StandardCharsets.UTF_8);
+          }
+          s.a.organizer.ui(() -> {
+            if (songs) Exchange.receive(s, raw);
+            else StudioResult.open(s, s.a.current(), raw);
+          });
+        } finally {
+          c.disconnect();
+        }
+      } catch (Exception e) {
+        s.a.toast(LOST);
+      }
+    });
+  }
+
+  static final String LOST = "Mac과 연결되지 않습니다. Mac에서 연결을 다시 켜고 QR 코드를 새로 찍으세요";
 
   void remote(RemoteMusic music, URL list) {
     android.widget.LinearLayout box = s.a.column();
@@ -134,22 +142,22 @@ final class Bridge {
                             c.disconnect();
                           }
                         } catch (Exception e) {
-                          s.a.toast("Mac 리모컨과 연결을 확인하세요");
+                          s.a.toast("Mac이 답하지 않습니다. --remote 옵션으로 켰는지 확인하세요");
                         }
                       })));
     }
     new SheetDialog.Builder(s.a)
-        .setTitle("Mac 리모컨")
-        .setMessage("Mac의 Android 메뉴에서 Control 파일을 연결하세요.")
+        .setTitle("Mac 재생 조작")
+        .setMessage("Mac 앱의 Android 메뉴에서 CoolPlayer-Control 파일을 한 번 열어 두어야 합니다.")
         .setView(box)
         .setNegativeButton("닫기", null)
         .show();
   }
 
-  void send(RemoteMusic music, URL exchange, String name, List<Track> tracks) {
+  void send(RemoteMusic music, URL list, String name, List<Track> tracks) {
     s.menu(
-        exchange.getHost() + " · " + tracks.size() + "곡 전송",
-        Studio.parts("제목 · 가수 · 길이 · 재생 위치 보내기|가사와 즐겨찾기도 보내기"),
+        name + " · " + String.format(s.a.tr("%d곡"), tracks.size()),
+        Studio.parts("제목 · 가수 · 길이 · 재생 위치 보내기|가사와 즐겨찾기도 함께 보내기"),
         i -> {
           try {
             byte[] raw =
@@ -164,7 +172,7 @@ final class Bridge {
                 () -> {
                   try {
                     if (!music.allowed()) throw new IOException();
-                    HttpsURLConnection c = music.connection(exchange);
+                    HttpsURLConnection c = music.connection(new URL(list, "exchange"));
                     try {
                       c.setDoOutput(true);
                       c.setRequestMethod("POST");
@@ -174,12 +182,12 @@ final class Bridge {
                         out.write(raw);
                       }
                       if (c.getResponseCode() != 201) throw new IOException();
-                      s.a.toast("Mac 수신 폴더에 저장했습니다");
+                      s.a.toast("Mac으로 보냈습니다");
                     } finally {
                       c.disconnect();
                     }
                   } catch (Exception e) {
-                    s.a.toast("Mac 수신 옵션과 Wi-Fi 연결을 확인하세요");
+                    s.a.toast("Mac이 받지 못했습니다. --receive 옵션으로 켰는지 확인하세요");
                   }
                 });
           } catch (Exception e) {

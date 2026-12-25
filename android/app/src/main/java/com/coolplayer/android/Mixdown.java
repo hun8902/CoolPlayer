@@ -56,40 +56,56 @@ final class Mixdown {
   }
 
   static void show(Rehearsal r, Library.Track song, File recording) {
-    r.s.form(
-        "곡과 녹음 믹싱 · 16 kHz 모노 WAV",
-        Studio.parts("원곡 시작 위치 (초)|녹음 지연 보정 ms · 양수는 앞당김|원곡 음량 %|녹음 음량 %"),
-        new String[] {"0", "0", "40", "60"},
-        v -> {
-          try {
-            int from = Integer.parseInt(v[0]),
-                shift = Integer.parseInt(v[1]),
-                back = Integer.parseInt(v[2]),
-                mic = Integer.parseInt(v[3]);
-            if (from < 0
-                || from > 86400
-                || shift < -10000
-                || shift > 10000
-                || back < 0
-                || back > 100
-                || mic < 0
-                || mic > 100
-                || song.duration > 0 && from * 1000L >= song.duration)
-              throw new IllegalArgumentException();
-            start(r, song.copy(), recording, from, shift, back, mic);
-          } catch (Exception e) {
-            r.a.toast("곡 범위, 지연 ±10000 ms, 음량 0~100%를 확인하세요");
-          }
-        });
+    show(r, song, recording, new int[] {0, 0, 40, 60});
+  }
+
+  /** @param set where the song starts in seconds, how many twentieths of a second the voice moves, two volumes */
+  static void show(Rehearsal r, Library.Track song, File recording, int[] set) {
+    MainActivity a = r.a;
+    Panel panel = new Panel(a, "원곡과 합치고 음 비교하기");
+    int last = song.duration > 0 ? (int) Math.max(1, (song.duration - 1) / 1000) : 3600;
+    panel.slider("녹음을 시작한 원곡 위치", Math.min(last, set[0]), 0, last, n -> Library.time(n * 1000L), n -> set[0] = n);
+    panel.slider("녹음 옮기기", set[1], -200, 200, n -> n == 0 ? "그대로"
+        : String.format(a.tr(n > 0 ? "%.2f초 앞으로" : "%.2f초 뒤로"), Math.abs(n) / 20f), n -> set[1] = n);
+    panel.note("합친 소리에서 목소리가 늦게 들리면 앞으로 옮기세요.");
+    panel.slider("원곡 크기", set[2], 0, 100, n -> n + "%", n -> set[2] = n);
+    panel.slider("녹음 크기", set[3], 0, 100, n -> n + "%", n -> set[3] = n);
+    panel.show("합치기", () -> {
+      start(r, song.copy(), recording, set);
+      return null;
+    });
+  }
+
+  /** How far from the song's note, in hundredths of a semitone, whichever octave was sung. */
+  static double[] distance(String csv) {
+    double total = 0;
+    int pairs = 0;
+    for (String row : csv.split("\n")) {
+      String[] cells = row.split(",", -1);
+      if (cells.length != 4 || cells[3].isEmpty() || cells[3].equals("cents")) continue;
+      double off = Math.abs(Double.parseDouble(cells[3])) % 1200;
+      total += Math.min(off, 1200 - off);
+      pairs++;
+    }
+    return new double[] {pairs, pairs == 0 ? 0 : total / pairs};
+  }
+
+  static String verdict(double[] distance) {
+    if (distance[0] < 5) return "비교할 만큼 또렷한 음을 찾지 못했습니다. 이어폰을 쓰고 조금 더 크게 불러 보세요.";
+    if (distance[1] < 35) return "원곡과 음이 아주 잘 맞습니다.";
+    if (distance[1] < 80) return "대체로 잘 맞습니다. 조금 벗어난 곳이 있습니다.";
+    if (distance[1] < 150) return "음이 벗어난 곳이 꽤 있습니다. 어려운 부분을 구간 반복으로 연습해 보세요.";
+    return "원곡과 다른 높이로 부른 곳이 많습니다. 녹음 위치가 맞는지도 확인해 보세요.";
   }
 
   static void start(
-      Rehearsal r, Library.Track t, File file, int from, int shift, int back, int mic) {
+      Rehearsal r, Library.Track t, File file, int[] set) {
     MainActivity a = r.a;
+    int from = set[0], shift = set[1] * 50, back = set[2], mic = set[3];
     AtomicBoolean stop = new AtomicBoolean();
     SheetDialog wait =
         new SheetDialog.Builder(a)
-            .setTitle("음정 비교 및 믹싱 중")
+            .setTitle("원곡과 합치는 중")
             .setNegativeButton("중지", (x, w) -> stop.set(true))
             .show();
     wait.setOnCancelListener(x -> stop.set(true));
@@ -123,39 +139,28 @@ final class Mixdown {
                     result.delete();
                     return;
                   }
-                  int pairs = 0;
-                  double total = 0;
-                  for (String row : csv.split("\n")) {
-                    String[] cells = row.split(",");
-                    if (cells.length == 4 && !cells[3].equals("cents")) {
-                      pairs++;
-                      total += Math.abs(Double.parseDouble(cells[3]));
-                    }
-                  }
-                  String summary =
-                      pairs == 0
-                          ? "비교 가능한 음정이 없습니다"
-                          : pairs + "구간 · 평균 절대 차이 " + Math.round(total / pairs) + "센트";
-                  r.s.menu(
-                      summary + " · 단일 선율 기준 추정",
-                      Studio.parts("믹스 듣기|믹스 WAV 저장|음정 비교 CSV 저장|다시 조절"),
-                      i -> {
-                        if (i == 0) r.listen(result);
-                        if (i == 1) {
-                          r.export = result;
-                          a.startActivityForResult(
-                              new Intent(Intent.ACTION_CREATE_DOCUMENT)
-                                  .setType("audio/wav")
-                                  .addCategory(Intent.CATEGORY_OPENABLE)
-                                  .putExtra(Intent.EXTRA_TITLE, "CoolPlayer-mix.wav"),
-                              308);
-                        }
-                        if (i == 2) r.s.writeText("Pitch.csv", csv);
-                        if (i == 3) {
-                          result.delete();
-                          show(r, t, file);
-                        }
-                      });
+                  Panel panel = new Panel(a, "합친 결과");
+                  TextView words = a.text(verdict(distance(csv)), 17, a.ink);
+                  words.setPadding(a.dp(4), 0, a.dp(4), a.dp(8));
+                  words.setLineSpacing(a.dp(3), 1);
+                  panel.view(words);
+                  panel.note("반주가 적고 한 사람이 부른 부분일수록 정확합니다.");
+                  panel.action("play", "합친 소리 듣기", () -> r.listen(result));
+                  panel.action("settings", "다시 맞추기", () -> {
+                    panel.dismiss();
+                    show(r, t, file, set);
+                  });
+                  panel.action("export", "합친 소리 저장", () -> {
+                    r.export = result;
+                    a.startActivityForResult(
+                        new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                            .setType("audio/wav")
+                            .addCategory(Intent.CATEGORY_OPENABLE)
+                            .putExtra(Intent.EXTRA_TITLE, "CoolPlayer-mix.wav"),
+                        308);
+                  });
+                  panel.action("export", "음 비교표 저장 (CSV)", () -> r.s.writeText("Pitch.csv", csv));
+                  panel.show();
                 });
           } catch (Exception e) {
             if (output != null) output.delete();

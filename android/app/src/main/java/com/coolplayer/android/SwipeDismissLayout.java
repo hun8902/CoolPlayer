@@ -10,6 +10,20 @@ final class SwipeDismissLayout extends LinearLayout {
   boolean dragging, eligible;
   Runnable close;
   View moving;
+  /** Takes the finger over from the built-in nudge, for a surface that can also be caught while it moves. */
+  interface Pull {
+    /** A finger came down; true if that stopped the surface in mid-air. */
+    boolean hold();
+    void begin();
+    void move(float distance);
+    void end(float speed, boolean dragged);
+  }
+  Pull pull;
+  /** On its way out: touches belong to whatever lies underneath. */
+  boolean closed;
+  private boolean caught;
+  private float grip;
+  private VelocityTracker speed;
   SwipeDismissLayout(Context context) { super(context); }
   boolean scrollsUp(View v, float x, float y) {
     if (v.canScrollVertically(-1)) return true;
@@ -40,6 +54,8 @@ final class SwipeDismissLayout extends LinearLayout {
     return false;
   }
   @Override public boolean dispatchTouchEvent(MotionEvent e) {
+    if (closed) return false;
+    if (pull != null) return follow(e);
     int action = e.getActionMasked();
     if (action == MotionEvent.ACTION_DOWN) {
       startX = e.getRawX(); startY = e.getRawY(); dragging = false;
@@ -71,6 +87,55 @@ final class SwipeDismissLayout extends LinearLayout {
     // Consume blank header/handle space as well as child controls, so every
     // starting point receives subsequent MOVE events.
     super.dispatchTouchEvent(e);
+    return true;
+  }
+
+  private boolean follow(MotionEvent e) {
+    int action = e.getActionMasked();
+    if (action == MotionEvent.ACTION_DOWN) {
+      startX = e.getRawX();
+      startY = e.getRawY();
+      dragging = false;
+      caught = pull.hold();
+      eligible = caught || !excluded(this, e.getX(), e.getY()) && !scrollsUp(this, e.getX(), e.getY());
+      if (speed != null) speed.recycle();
+      speed = VelocityTracker.obtain();
+    }
+    if (speed == null) return true;
+    // The view moves under the finger, so only screen coordinates give a true speed.
+    MotionEvent screen = MotionEvent.obtain(e);
+    screen.offsetLocation(e.getRawX() - e.getX(), e.getRawY() - e.getY());
+    speed.addMovement(screen);
+    screen.recycle();
+    if (action == MotionEvent.ACTION_POINTER_UP && e.getActionIndex() == 0 && e.getPointerCount() > 1) {
+      startX += e.getX(1) - e.getX(0);
+      startY += e.getY(1) - e.getY(0);
+      grip += e.getY(1) - e.getY(0);
+    }
+    float dx = Math.abs(e.getRawX() - startX), dy = e.getRawY() - startY;
+    int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+    if (!dragging && eligible && action == MotionEvent.ACTION_MOVE
+        && (caught ? Math.abs(dy) > slop : dy > slop * 1.5f && dy > dx * 1.3f)) {
+      dragging = true;
+      grip = e.getRawY();
+      MotionEvent cancel = MotionEvent.obtain(e);
+      cancel.setAction(MotionEvent.ACTION_CANCEL);
+      super.dispatchTouchEvent(cancel);
+      cancel.recycle();
+      pull.begin();
+    }
+    boolean over = action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL;
+    if (dragging) {
+      if (action == MotionEvent.ACTION_MOVE) pull.move(e.getRawY() - grip);
+    } else super.dispatchTouchEvent(e);
+    if (over) {
+      speed.computeCurrentVelocity(1000, ViewConfiguration.get(getContext()).getScaledMaximumFlingVelocity());
+      float velocity = speed.getYVelocity();
+      speed.recycle();
+      speed = null;
+      if (dragging || caught) pull.end(velocity, dragging && action == MotionEvent.ACTION_UP);
+      dragging = caught = false;
+    }
     return true;
   }
 }

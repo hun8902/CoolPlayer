@@ -1,17 +1,17 @@
 <!DOCTYPE html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cool Player Live</title>
 <style>body{background:#0d101a;color:#fff;font:17px system-ui;margin:4vw}header,button{display:flex;align-items:center;justify-content:space-between;gap:1em}header{color:#9bddfa}h1{font-size:clamp(22px,4vw,54px)}#line{font-size:clamp(24px,5vw,78px);color:#a4f2cc;min-height:1.5em}button{border:1px solid #383e50;border-radius:16px;background:#181e30;color:inherit;padding:16px;font:inherit;text-align:left}main button{width:100%;margin:8px 0}.on{border-color:#a4f2cc;color:#a4f2cc}.tv main{display:none}.tv{text-align:center}.tv h1{margin-top:20vh}</style>
-<header>COOL PLAYER · LIVE<button id="tv">TV 가사</button></header><h1 id="song"></h1><p id="line"></p><main>최대 5곡을 선택하세요. 다시 누르면 취소됩니다.<section></section></main>
+<header>COOL PLAYER<button id="tv">{{TV 가사}}</button></header><h1 id="song"></h1><p id="line"></p><main>{{듣고 싶은 곡을 5곡까지 고르세요. 다시 누르면 취소됩니다.}}<section></section></main>
 <script>
 const el=id=>document.getElementById(id),box=document.querySelector('section'),key=location.hash.slice(1);
-el('tv').onclick=()=>{el('tv').textContent=document.body.classList.toggle('tv')?'투표 보기':'TV 가사'};
+el('tv').onclick=()=>{el('tv').textContent=document.body.classList.toggle('tv')?'{{투표 보기}}':'{{TV 가사}}'};
 let serial=0;
 async function update(i){
  const n=++serial;
  try{let r=await fetch(i==null?'/state':'/vote/'+i,{method:i==null?'GET':'POST',headers:{'X-Party':key}});
  if(!r.ok)throw Error();let d=await r.json();if(n!==serial)return;
- el('song').textContent=d.song||'재생 대기 중';el('line').textContent=d.line;
+ el('song').textContent=d.song||'{{재생을 기다리는 중}}';el('line').textContent=d.line;
  d.list.forEach(([name,votes,pick],k)=>{let b=box.children[k];if(!b){b=document.createElement('button');b.onclick=()=>update(k);box.append(b)}
- b.textContent=(pick?'✓ ':'')+name+' · '+votes+'표';b.className=pick?'on':''});
- }catch(e){el('song').textContent='연결을 확인하세요';el('line').textContent='';box.replaceChildren()}}
+ b.textContent=(pick?'✓ ':'')+name+' · '+votes+'{{표}}';b.className=pick?'on':''});
+ }catch(e){el('song').textContent='{{함께 듣기가 끝났거나 연결이 끊겼습니다}}';el('line').textContent='';box.replaceChildren()}}
 update();setInterval(()=>update(),1200);
 </script></html>

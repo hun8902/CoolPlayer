@@ -25,6 +25,10 @@ android {
             }
         }
     }
+    // Post-quantum tables of the encryption library; nothing here uses them.
+    packaging { resources { excludes += 'org/bouncycastle/pqc/**' } }
+    // The app has no AppCompat theme; one of the libraries only brings the classes along.
+    lint { disable 'AppCompatCustomView' }
     buildTypes { release {
         minifyEnabled true
         shrinkResources true
@@ -39,6 +43,10 @@ dependencies {
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
     implementation 'com.google.ai.edge.litert:litert:1.4.0'
     implementation 'com.google.android.gms:play-services-wearable:20.0.1'
+    // Lyrics are translated on the phone; language files are fetched once on request.
+    implementation 'com.google.mlkit:translate:17.0.3'
+    implementation 'com.google.mlkit:language-id:17.0.6'
+    implementation 'com.google.android.gms:play-services-code-scanner:16.1.0'
     implementation files("libs/jump3r-1.0.5.jar")
     implementation 'androidx.core:core:1.17.0'
     implementation 'androidx.car.app:app:1.7.0'

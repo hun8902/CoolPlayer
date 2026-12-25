@@ -27,10 +27,10 @@ final class LibraryPanel {
   }
 
   void settings(LinearLayout box, LinearLayout files, LinearLayout records) {
-    a.settingRow(box, "album", "폴더 자동 동기화", FolderSync.trees(a).size() + "개", this::folders);
+    a.settingRow(box, "album", "폴더 자동 동기화", String.format(a.tr("%d개"), FolderSync.trees(a).size()), this::folders);
     a.settingRow(files, "link", "연결 끊긴 파일 찾기", "", this::check);
     a.settingRow(records, "queue", "M3U · M3U8 가져오기", "", () -> pick(IMPORT, "*/*", null));
-    a.settingRow(files, "history", "백업 및 복원", "ZIP", this::archive);
+    a.settingRow(files, "history", "백업 및 복원", "", this::archive);
     if (LibraryStore.get(a).undo != null) a.settingRow(
         box,
         "repeat",
@@ -42,11 +42,11 @@ final class LibraryPanel {
   void folders() {
     ArrayList<String> roots = new ArrayList<>(FolderSync.trees(a));
     ArrayList<String> menu = new ArrayList<>(Arrays.asList("자동 동기화 폴더 추가", "지금 동기화"));
-    for (String root : roots) menu.add("관리 · " + Uri.decode(Uri.parse(root).getLastPathSegment()));
+    for (String root : roots) menu.add(BackupPanel.folder(a, root));
     new SheetDialog.Builder(a)
         .setTitle("폴더 자동 동기화")
         .setMessage(
-            "앱을 열 때와 백그라운드에서 매시간 확인합니다. 배터리 상태에 따라 늦어질 수 있습니다. 사라진 파일은 기록을 보존합니다.\n"
+            a.tr("앱을 열 때와 백그라운드에서 매시간 확인합니다. 배터리 상태에 따라 늦어질 수 있습니다. 사라진 파일은 기록을 보존합니다.") + "\n"
                 + FolderSync.prefs(a).getString("report", ""))
         .setItems(
             menu.toArray(new String[0]),
@@ -62,7 +62,7 @@ final class LibraryPanel {
               String root = roots.get(w - 2);
               new SheetDialog.Builder(a)
                   .setTitle("동기화 폴더")
-                  .setMessage(Uri.decode(root) + "\n해제해도 보관함과 원본 파일은 유지됩니다.")
+                  .setMessage(BackupPanel.folder(a, root) + "\n" + a.tr("해제해도 보관함과 원본 파일은 유지됩니다."))
                   .setNeutralButton("권한 다시 선택", (dd, ww) -> pick(TREE, null, null))
                   .setPositiveButton(
                       "동기화 해제",
@@ -86,7 +86,7 @@ final class LibraryPanel {
         force,
         () -> {
           if (!a.destroyed) {
-            if (force) a.toast(FolderSync.prefs(a).getString("report", ""));
+            if (force) a.toast(FolderSync.report(a));
             if (a.visibleScreen) a.render();
           }
         });
@@ -141,7 +141,7 @@ final class LibraryPanel {
           Set<String> absent = new HashSet<>();
           for (Library.Track t : snapshot.tracks) {
             if (a.destroyed) return;
-            if (!tested.add(MusicFiles.key(t.uri))) continue;
+            if (RemoteTracks.remote(t.uri) || !tested.add(MusicFiles.key(t.uri))) continue;
             try (android.os.ParcelFileDescriptor fd =
                 a.getContentResolver().openFileDescriptor(Uri.parse(t.uri), "r")) {
               if (fd == null) throw new IOException();
@@ -157,11 +157,11 @@ final class LibraryPanel {
                       android.os.Process.myUid(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
                           == android.content.pm.PackageManager.PERMISSION_GRANTED;
               if (accessible) absent.add(MusicFiles.key(t.uri));
-              broken.put(t.id, (accessible ? "파일을 찾지 못함 · " : "접근 권한 확인 · ") + t.title);
+              broken.put(t.id, a.tr(accessible ? "파일을 찾지 못함" : "접근 권한 확인") + " · " + t.title);
             } catch (SecurityException e) {
-              broken.put(t.id, "접근 권한 · " + t.title);
+              broken.put(t.id, a.tr("접근 권한") + " · " + t.title);
             } catch (Exception e) {
-              broken.put(t.id, "이동 또는 열기 실패 · " + t.title);
+              broken.put(t.id, a.tr("이동 또는 열기 실패") + " · " + t.title);
             }
           }
           ui(
@@ -177,14 +177,14 @@ final class LibraryPanel {
                 for (Library.Track t : snapshot.tracks)
                   if (absent.contains(MusicFiles.key(t.uri))) missing.add(t);
                 SheetDialog.Builder report = new SheetDialog.Builder(a)
-                    .setTitle("연결 끊긴 파일 · " + ids.size() + "개")
+                    .setTitle(String.format(a.tr("연결 끊긴 파일 · %d개"), ids.size()))
                     .setMessage("곡을 눌러 원본 파일을 다시 선택하세요. 읽기 권한이 없거나 일시적으로 열리지 않는 파일은 일괄 제거하지 않습니다.")
                     .setItems(broken.values().toArray(new String[0]), (d, w) -> {
                       Library.Track t = a.library.find(ids.get(w));
                       if (t != null) relink(t);
                     });
                 if (!missing.isEmpty())
-                  report.setPositiveButton("찾지 못한 항목 정리 · " + missing.size() + "개", (d,w) ->
+                  report.setPositiveButton(String.format(a.tr("찾지 못한 항목 정리 · %d개"), missing.size()), (d,w) ->
                       a.cleanup.confirm("연결 끊긴 항목 정리", "이동하거나 저장장치를 분리한 파일도 포함될 수 있습니다.", missing));
                 report.show();
               });
@@ -259,9 +259,10 @@ final class LibraryPanel {
                             t.title
                                 + " → "
                                 + n.title
-                                + "\n같은 원본을 참조하는 모든 구간과 가사, 표지, 기록을 유지합니다."
+                                + "\n"
+                                + a.tr("같은 원본을 참조하는 모든 구간과 가사, 표지, 기록을 유지합니다.")
                                 + (!t.fingerprint.isEmpty() && !t.fingerprint.equals(n.fingerprint)
-                                    ? "\n파일 내용이 이전과 다릅니다."
+                                    ? "\n" + a.tr("파일 내용이 이전과 다릅니다.")
                                     : ""))
                         .setNegativeButton("취소", null)
                         .setPositiveButton(
@@ -302,7 +303,7 @@ final class LibraryPanel {
                         return;
                       }
                       a.prompt(
-                          "가져오기 " + parsed.ids.size() + "곡 · 제외 " + parsed.skipped + "곡",
+                          String.format(a.tr("가져오기 %1$d곡 · 제외 %2$d곡"), parsed.ids.size(), parsed.skipped),
                           parsed.title,
                           value -> {
                             String key = value.trim();
@@ -326,25 +327,7 @@ final class LibraryPanel {
     return true;
   }
 
-  void archive() {
-    ArrayList<String> menu = new ArrayList<>(Arrays.asList("백업 만들기", "백업 파일에서 복원"));
-    if (LibraryArchive.previous(a).isFile()) menu.add("복원 직전 상태로 돌아가기");
-    new SheetDialog.Builder(a)
-        .setTitle("백업 및 복원")
-        .setMessage(
-            "재생목록, 저장한 구간, 가사, 앨범아트, 이퀄라이저, 앱 설정과 청취 기록을 ZIP 파일로 저장합니다. ZIP 파일은 암호화되지 않습니다.\n\n"
-                + "음악과 동영상 원본은 따로 복사하세요. 새 기기에서는 폴더 접근 권한을 다시 허용해야 합니다.")
-        .setItems(
-            menu.toArray(new String[0]),
-            (d, w) -> {
-              if (w == 0)
-                pick(
-                    BACKUP, "application/zip", "CoolPlayer-" + System.currentTimeMillis() + ".zip");
-              else if (w == 1) pick(RESTORE, "*/*", null);
-              else preview(null);
-            })
-        .show();
-  }
+  void archive() { a.backup.show(); }
 
   void backup(Library lib, Uri uri) {
     Listening.io.execute(
@@ -357,7 +340,7 @@ final class LibraryPanel {
             }
             a.toast("백업을 저장했습니다.");
           } catch (Exception e) {
-            a.toast("백업 실패 · " + e.getMessage());
+            a.toast(a.tr("백업하지 못했습니다") + " · " + a.tr(BackupPanel.reason(e)));
           }
         });
   }
@@ -380,10 +363,9 @@ final class LibraryPanel {
                       new SheetDialog.Builder(a)
                           .setTitle("현재 보관함을 교체할까요?")
                           .setMessage(
-                              next.library.tracks.size()
-                                  + "곡 · 재생목록 "
-                                  + next.library.playlists.size()
-                                  + "개\n현재 보관함과 설정을 먼저 기기에 백업합니다. 복원 후 폴더와 파일 접근 권한을 확인하세요.")
+                              String.format(a.tr("%1$d곡 · 재생목록 %2$d개"), next.library.tracks.size(), next.library.playlists.size())
+                                  + "\n"
+                                  + a.tr("현재 보관함과 설정을 먼저 기기에 백업합니다. 복원 후 폴더와 파일 접근 권한을 확인하세요."))
                           .setNegativeButton("취소", (d, w) -> next.discard())
                           .setPositiveButton("복원", (d, w) -> restore(next))
                           .show();
@@ -507,7 +489,7 @@ final class LibraryPanel {
             ui(
                 () -> {
                   wait.dismiss();
-                  a.toast("복원 실패 · " + e.getMessage());
+                  a.toast(a.tr("복원 실패") + " · " + a.tr(String.valueOf(e.getMessage())));
                 });
           }
         });

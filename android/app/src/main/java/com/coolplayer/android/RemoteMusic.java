@@ -1,19 +1,19 @@
 package com.coolplayer.android;
 
 import android.content.*;
+import android.graphics.Color;
 import android.net.*;
+import android.text.format.Formatter;
+import android.view.*;
 import android.widget.*;
-import androidx.media3.common.*;
-import androidx.media3.exoplayer.ExoPlayer;
+import com.coolplayer.android.Library.Track;
+import com.coolplayer.android.RemoteLogins.Login;
 import java.io.*;
 import java.net.URL;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicBoolean;
 import javax.net.ssl.HttpsURLConnection;
 
-/** Separate foreground audition. Only user-selected same-origin progressive files are opened. */
-@androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
+/** The list of music servers, their options, and the songs kept on the phone. */
 final class RemoteMusic {
   final MainActivity a;
   final Studio s;
@@ -81,71 +81,102 @@ final class RemoteMusic {
     if (!config.getBoolean("wifi", true)) return true;
     ConnectivityManager cm = a.getSystemService(ConnectivityManager.class);
     NetworkCapabilities n = cm.getNetworkCapabilities(cm.getActiveNetwork());
-    return n != null && n.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
+    return n != null && RemoteLogins.local(n);
+  }
+
+  /** A row with its own menu, for things that can be changed or removed. */
+  private void line(LinearLayout parent, String symbol, String title, String detail, Runnable open, Runnable more) {
+    LinearLayout row = a.row();
+    row.setPadding(a.dp(8), a.dp(8), a.dp(2), a.dp(8));
+    row.setMinimumHeight(a.dp(60));
+    row.setBackground(new android.graphics.drawable.RippleDrawable(
+        android.content.res.ColorStateList.valueOf(0x337D98C4), null, a.shape(Color.WHITE, 14)));
+    ImageView icon = new ImageView(a);
+    icon.setImageDrawable(new PlayerGlyph(symbol, a.accent, a.dp(22)));
+    icon.setScaleType(ImageView.ScaleType.CENTER);
+    icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    row.addView(icon, new LinearLayout.LayoutParams(a.dp(36), a.dp(36)));
+    LinearLayout labels = a.column();
+    labels.setPadding(a.dp(10), 0, a.dp(6), 0);
+    TextView name = a.text("", 15, a.ink), info = a.text("", 12, a.muted);
+    name.setText(title);
+    name.setMaxLines(2);
+    info.setText(detail);
+    info.setMaxLines(2);
+    info.setPadding(0, a.dp(4), 0, 0);
+    labels.addView(name);
+    labels.addView(info);
+    row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
+    row.setClickable(true);
+    row.setFocusable(true);
+    row.setOnClickListener(v -> open.run());
+    row.addView(a.icon("more", title + " " + a.tr("메뉴"), more));
+    parent.addView(row);
   }
 
   void show() {
-    ArrayList<String> names =
-        new ArrayList<>(
-            Arrays.asList(
-                "HTTPS M3U 서버 추가",
-                "오프라인 보관함",
-                "저장 한도 · 정리",
-                config.getBoolean("wifi", true) ? "Wi-Fi 전용 해제" : "Wi-Fi 전용 켜기",
-                "NAS 로그인 · SMB2 / WebDAV"));
-    for (String key : config.getAll().keySet())
-      if (key.startsWith("server.")) names.add(key.substring(7));
-    s.menu(
-        "네트워크 음악",
-        names.toArray(new String[0]),
-        i -> {
-          if (i == 0)
-            s.form(
-                "HTTPS · 인증 정보 없는 주소",
-                Studio.parts("서버 이름|목록 URL"),
-                new String[] {"", "https://"},
-                v -> {
-                  try {
-                    URL u = address(v[1]);
-                    if (v[0].isEmpty()) throw new IOException();
-                    config.edit().putString("server." + v[0], u.toString()).apply();
-                    open(u);
-                  } catch (Exception e) {
-                    a.toast("HTTPS 목록 주소를 확인하세요");
-                  }
-                });
-          else if (i == 1) offline();
-          else if (i == 2)
-            s.menu(
-                "다운로드 한도 · 직접 저장한 곡은 유지",
-                Studio.parts("1 GB|5 GB|10 GB|30 GB|미리 듣기 캐시 정리"),
-                n -> {
-                  if (n == 4) a.io.execute(() -> clean(0));
-                  else config.edit().putInt("gb", new int[] {1, 5, 10, 30}[n]).apply();
-                });
-          else if (i == 3) {
-            config.edit().putBoolean("wifi", !config.getBoolean("wifi", true)).apply();
-            show();
-          } else {
-            if (i == 4) {
-              new Nas(this).login();
-              return;
-            }
-            String key = "server." + names.get(i);
-            s.menu(
-                names.get(i),
-                Studio.parts("목록 열기|서버 등록 해제"),
-                n -> {
-                  if (n == 1) config.edit().remove(key).apply();
-                  else
-                    try {
-                      open(address(config.getString(key, "")));
-                    } catch (Exception e) {
-                      a.toast("주소를 확인하세요");
-                    }
-                });
-          }
-        });
+    LinearLayout box = a.column();
+    SheetDialog[] sheet = new SheetDialog[1];
+    Nas nas = new Nas(this);
+    List<Login> logins = RemoteLogins.all(a);
+    if (RemoteSaver.running()) {
+      RemoteSaver.Progress p = RemoteSaver.progress;
+      a.pages.row(box, "download", "기기에 저장하는 중", (p.done + p.failed) + " / " + p.total, a.accent, () -> Nas.saving(a));
+      a.space(box, 12);
+    }
+    if (logins.isEmpty()) {
+      TextView hint = a.text("집에 있는 NAS나 음악 서버를 추가하면 그 안의 곡을 이 앱에서 바로 듣고, 기기에 저장할 수 있습니다.", 14, a.muted);
+      hint.setLineSpacing(a.dp(3), 1);
+      hint.setPadding(a.dp(4), 0, a.dp(4), a.dp(14));
+      box.addView(hint);
+    }
+    for (Login l : logins)
+      line(box, "link", l.name, l.kind() + " · " + Nas.readable(l.address), () -> {
+        sheet[0].dismiss();
+        new RemoteBrowser(nas, l).show();
+      }, () -> s.menu(l.name, Studio.parts("열기|연결 정보 편집|서버 삭제"), i -> {
+        sheet[0].dismiss();
+        if (i == 0) new RemoteBrowser(nas, l).show();
+        else if (i == 1) nas.edit(l, null, null);
+        else {
+          RemoteLogins.remove(a, l);
+          a.undo.show(String.format(a.tr("%s 서버를 지웠습니다"), l.name), () -> RemoteLogins.restore(a, l));
+        }
+      }));
+    a.space(box, 6);
+    LinearLayout more = a.pages.card();
+    a.pages.row(more, "add", "서버 추가", "NAS, WebDAV, 음악 목록", a.accent, () -> {
+      sheet[0].dismiss();
+      nas.login();
+    });
+    a.pages.row(more, "download", "기기에 저장한 곡", "네트워크 없이 들을 수 있는 곡", a.accent, () -> {
+      sheet[0].dismiss();
+      offline();
+    });
+    List<RemoteSaver.Item> left = RemoteSaver.running() ? Collections.emptyList() : RemoteSaver.unfinished(a);
+    if (!left.isEmpty())
+      a.pages.row(more, "history", "중단된 저장 이어받기", String.format(a.tr("노래 %d곡"), left.size()), a.accent, () ->
+          s.menu("중단된 저장 이어받기", Studio.parts("이어받기|남은 저장 목록 비우기"), i -> {
+            sheet[0].dismiss();
+            if (i == 0) RemoteSaver.begin(a, left);
+            else RemoteLogins.work.execute(() -> RemoteSaver.forget(a));
+          }));
+    a.pages.row(more, "settings", "연결 설정", config.getBoolean("wifi", true) ? "Wi-Fi에서만 연결" : "모든 네트워크에서 연결",
+        a.accent, this::options);
+    box.addView(more);
+    sheet[0] = new SheetDialog.Builder(a).setTitle("음악 서버").setView(box).show();
+  }
+
+  void options() {
+    int[] sizes = {1, 5, 10, 30, 100};
+    int now = config.getInt("gb", 5), at = 1;
+    for (int i = 0; i < sizes.length; i++) if (sizes[i] == now) at = i;
+    new Panel(a, "연결 설정")
+        .toggle("Wi-Fi에서만 연결", config.getBoolean("wifi", true), on -> config.edit().putBoolean("wifi", on).apply())
+        .note("끄면 모바일 데이터로도 재생하고 저장합니다. 데이터 요금이 나올 수 있습니다.")
+        .choice("기기에 저장할 수 있는 크기", Studio.parts("1 GB|5 GB|10 GB|30 GB|100 GB"), at,
+            i -> config.edit().putInt("gb", sizes[i]).apply())
+        .show();
   }
 
   javax.net.ssl.SSLSocketFactory tls;
@@ -169,42 +200,21 @@ final class RemoteMusic {
     return c;
   }
 
+  /** A list from a paired Mac. Its certificate is used for this visit only. */
   void open(URL url) {
-    if (!allowed()) {
-      a.toast("Wi-Fi 연결을 확인하세요");
-      return;
-    }
-    a.toast("목록을 읽고 있습니다");
-    a.io.execute(
-        () -> {
-          try {
-            HttpsURLConnection c = connect(url);
-            List<Song> songs;
-            try (InputStream in = c.getInputStream()) {
-              songs =
-                  parse(url, new String(Library.readBytes(in, 2_000_000), StandardCharsets.UTF_8));
-            } finally {
-              c.disconnect();
-            }
-            a.organizer.ui(
-                () ->
-                    s.menu(
-                        url.getHost(),
-                        songs.stream().map(song -> song.title).toArray(String[]::new),
-                        i -> {
-                          Song song = songs.get(i);
-                          s.menu(
-                              song.title,
-                              Studio.parts("스트리밍 미리 듣기|서버 음원 저장|임시 캐시 저장"),
-                              n -> {
-                                if (n == 0) listen(song.title, Uri.parse(song.url.toString()));
-                                else download(song, n == 1);
-                              });
-                        }));
-          } catch (Exception e) {
-            a.toast("같은 서버의 음악 주소가 있는 HTTPS M3U 목록을 확인하세요");
-          }
-        });
+    RemoteLogins.SSLSocketFactoryPair trust = null;
+    if (tls != null)
+      try {
+        javax.net.ssl.TrustManagerFactory f = javax.net.ssl.TrustManagerFactory.getInstance(
+            javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm());
+        f.init((java.security.KeyStore) null);
+        // The socket factory decides what is trusted. OkHttp wants a manager for sorting chains.
+        trust = new RemoteLogins.SSLSocketFactoryPair(tls, (javax.net.ssl.X509TrustManager) f.getTrustManagers()[0]);
+      } catch (java.security.GeneralSecurityException e) {
+        a.toast(RemoteFiles.Problem.CERTIFICATE.words);
+        return;
+      }
+    new RemoteBrowser(new Nas(this), RemoteLogins.temporary(a, a.tr("Mac 음악"), url.toString(), trust)).show();
   }
 
   File folder(boolean pin) {
@@ -233,170 +243,139 @@ final class RemoteMusic {
     return used;
   }
 
+  private static void collect(File at, List<File> out) {
+    File[] list = at.listFiles();
+    if (list == null) return;
+    for (File f : list)
+      if (f.isDirectory()) collect(f, out);
+      else if (!f.getName().endsWith(".part")) out.add(f);
+  }
+
+  private String title(File f, Track t) {
+    return t != null ? t.title : RemoteTracks.stem(config.getString("file." + f.getName(), f.getName()));
+  }
+
+  /** Everything saved from a server, whether or not the library still lists it. */
   void offline() {
-    List<File> songs = files(true);
-    songs.addAll(files(false));
-    s.menu(
-        "기기 저장 · 별표는 고정",
-        songs.stream()
-            .map(
-                f ->
-                    (f.getParentFile().equals(folder(true)) ? "★ " : "")
-                        + config.getString("file." + f.getName(), f.getName()))
-            .toArray(String[]::new),
-        i -> {
-          File f = songs.get(i);
-          String title = config.getString("file." + f.getName(), f.getName());
-          s.menu(
-              title,
-              Studio.parts("재생|저장본 삭제|음악 파일로 저장 · 보관함 추가"),
-              w -> {
-                if (w == 0) {
-                  f.setLastModified(System.currentTimeMillis());
-                  listen(title, Uri.fromFile(f));
-                } else if (w == 2) {
-                  String ext = f.getName().substring(f.getName().lastIndexOf('.'));
-                  s.exportOffline = f;
-                  a.startActivityForResult(
-                      new Intent(Intent.ACTION_CREATE_DOCUMENT)
-                          .addCategory(Intent.CATEGORY_OPENABLE)
-                          .setType(
-                              ext.equalsIgnoreCase(".mp3")
-                                  ? "audio/mpeg"
-                                  : ext.equalsIgnoreCase(".m4a")
-                                      ? "audio/mp4"
-                                      : "audio/" + ext.substring(1))
-                          .putExtra(Intent.EXTRA_TITLE, title.endsWith(ext) ? title : title + ext),
-                      309);
-                } else
-                  s.confirm(
-                      "기기 저장본 삭제",
-                      title,
-                      () -> {
-                        if (f.delete()) config.edit().remove("file." + f.getName()).apply();
-                      });
-              });
-        });
+    RemoteLogins.work.execute(() -> {
+      List<File> songs = new ArrayList<>();
+      collect(folder(true), songs);
+      songs.addAll(files(false));
+      long bytes = RemoteSaver.used(folder(true));
+      a.organizer.ui(() -> offline(songs, bytes));
+    });
   }
 
-  void download(Song song, boolean pin) {
-    TextView label = a.text("연결 중", 16, a.ink);
-    AtomicBoolean stop = new AtomicBoolean();
+  private void offline(List<File> songs, long bytes) {
     LinearLayout box = a.column();
-    box.addView(label);
-    ProgressBar bar = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
-    bar.setIndeterminate(true);
-    box.addView(bar, new LinearLayout.LayoutParams(-1, a.dp(24)));
-    SheetDialog d =
-        new SheetDialog.Builder(a)
-            .setTitle(song.title)
-            .setView(box)
-            .setNegativeButton("중지", (v, w) -> stop.set(true))
-            .show();
-    d.setOnCancelListener(x -> stop.set(true));
-    a.io.execute(
-        () -> {
-          File tmp = null;
-          try {
-            File dir = folder(pin);
-            if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException();
-            long limit = config.getInt("gb", 5) * 1000000000L;
-            HttpsURLConnection c = connect(song.url);
-            try (InputStream in = c.getInputStream()) {
-              long expected = c.getContentLengthLong();
-              if (expected > limit) throw new IOException();
-              tmp = File.createTempFile("music-", ".part", dir);
-              long bytes = 0;
-              try (FileOutputStream out = new FileOutputStream(tmp)) {
-                byte[] buf = new byte[65536];
-                int n;
-                while ((n = in.read(buf)) != -1) {
-                  if (stop.get() || !allowed() || bytes + n > limit) throw new IOException();
-                  out.write(buf, 0, n);
-                  long received = bytes + n;
-                  if (bytes == 0 || bytes / 262144 != received / 262144 || received == expected) {
-                    a.organizer.ui(() -> {
-                      if (!d.isShowing()) return;
-                      String size = android.text.format.Formatter.formatShortFileSize(a, received);
-                      if (expected > 0) {
-                        bar.setIndeterminate(false);
-                        bar.setProgress((int) (100d * received / expected));
-                        size += " / " + android.text.format.Formatter.formatShortFileSize(a, expected);
-                      }
-                      label.setText(size);
-                    });
-                  }
-                  bytes += n;
-                }
-              }
-              if (bytes == 0
-                  || expected >= 0 && bytes != expected
-                  || clean(limit - bytes) + bytes > limit) throw new IOException();
-              String path = song.url.getPath(),
-                  name = UUID.randomUUID() + path.substring(path.lastIndexOf('.'));
-              if (!tmp.renameTo(new File(dir, name))) throw new IOException();
-              config.edit().putString("file." + name, song.title).apply();
-              a.toast("기기에 저장했습니다");
-            } finally {
-              c.disconnect();
-            }
-          } catch (Exception e) {
-            if (!stop.get()) a.toast("네트워크 또는 저장 한도를 확인하세요");
-          } finally {
-            if (tmp != null) tmp.delete();
-            a.organizer.ui(d::dismiss);
-          }
-        });
-  }
-
-  void listen(String name, Uri uri) {
-    boolean online = "https".equals(uri.getScheme());
-    if (online && !allowed()) {
-      a.toast("Wi-Fi 연결을 확인하세요");
+    SheetDialog[] sheet = new SheetDialog[1];
+    Map<File, Track> known = new HashMap<>();
+    List<File> outside = new ArrayList<>(), shown = new ArrayList<>(songs);
+    for (File f : songs) {
+      Track t = a.library.byDocument(Uri.fromFile(f).toString());
+      if (t == null) outside.add(f);
+      else known.put(f, t);
+    }
+    songs.sort((x, y) -> RemoteFiles.natural(title(x, known.get(x)), title(y, known.get(y))));
+    shown.clear();
+    shown.addAll(songs);
+    TextView count = a.text("", 13, a.muted);
+    count.setText(String.format(a.tr("노래 %d곡"), songs.size()) + " · " + Formatter.formatShortFileSize(a, bytes)
+        + " / " + config.getInt("gb", 5) + " GB");
+    count.setPadding(a.dp(4), 0, a.dp(4), a.dp(10));
+    if (songs.isEmpty()) {
+      TextView empty = a.text("저장한 곡이 없습니다. 서버의 폴더를 열고 ‘저장’을 누르면 여기에 모입니다.", 14, a.muted);
+      empty.setLineSpacing(a.dp(3), 1);
+      box.addView(empty);
+      new SheetDialog.Builder(a).setTitle("기기에 저장한 곡").setView(box).show();
       return;
     }
-    if (a.player != null) a.player.pause();
-    ExoPlayer.Builder builder = new ExoPlayer.Builder(a);
-    if (online)
-      builder.setMediaSourceFactory(
-          new androidx.media3.exoplayer.source.DefaultMediaSourceFactory(a)
-              .setDataSourceFactory(() -> new Bridge.Stream(this, uri)));
-    ExoPlayer p = builder.build();
-    p.setAudioAttributes(AudioAttributes.DEFAULT, true);
-    p.setHandleAudioBecomingNoisy(true);
-    LinearLayout box = a.column();
-    TextView status = a.text("준비 중", 16, a.ink);
-    box.addView(status);
-    box.addView(
-        a.button(
-            "재생 / 일시정지",
-            () -> {
-              if (p.isPlaying()) p.pause();
-              else {
-                if (p.getPlaybackState() == Player.STATE_ENDED) p.seekTo(0);
-                p.play();
-              }
-            }));
-    SheetDialog d =
-        new SheetDialog.Builder(a).setTitle(name).setView(box).setPositiveButton("종료", null).show();
-    d.setOnDismissListener(x -> p.release());
-    p.setMediaItem(MediaItem.fromUri(uri));
-    p.prepare();
-    p.play();
-    status.post(
-        new Runnable() {
-          public void run() {
-            if (!d.isShowing()) return;
-            if (!a.visibleScreen
-                || online && !allowed()
-                || a.player != null && a.player.isPlaying()) {
-              d.dismiss();
-              return;
-            }
-            status.setText(
-                p.getPlayerError() != null ? "재생 실패" : Library.time(p.getCurrentPosition()));
-            status.postDelayed(this, 500);
-          }
-        });
+    box.addView(count);
+    if (!outside.isEmpty()) {
+      TextView add = a.button("보관함에 없는 곡 모두 추가", () -> {
+        sheet[0].dismiss();
+        RemoteSaver.adopt(a, outside, this::offline);
+      });
+      box.addView(add, new LinearLayout.LayoutParams(-1, -2));
+      a.space(box, 10);
+    }
+    BaseAdapter rows = new BaseAdapter() {
+      @Override public int getCount() { return shown.size(); }
+      @Override public File getItem(int i) { return shown.get(i); }
+      @Override public long getItemId(int i) { return i; }
+      @Override public View getView(int i, View old, ViewGroup parent) {
+        File f = shown.get(i);
+        Track t = known.get(f);
+        LinearLayout holder = a.column();
+        line(holder, "music", title(f, t), (t == null ? a.tr("보관함에 없음") : t.artist) + " · "
+            + Formatter.formatShortFileSize(a, f.length()), () -> {
+              if (t != null) a.play(Collections.singletonList(t), 0);
+              else saved(f, null, sheet[0]);
+            }, () -> saved(f, t, sheet[0]));
+        return holder;
+      }
+    };
+    a.pages.search(box, "저장한 곡 검색", "", value -> {
+      String term = Studio.compact(value);
+      shown.clear();
+      for (File f : songs) {
+        Track t = known.get(f);
+        if (Studio.compact(title(f, t) + (t == null ? "" : t.artist + t.album)).contains(term)) shown.add(f);
+      }
+      rows.notifyDataSetChanged();
+    });
+    a.space(box, 8);
+    ListView list = new ListView(a);
+    list.setDivider(null);
+    list.setItemsCanFocus(true);
+    list.setAdapter(rows);
+    box.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
+    sheet[0] = new SheetDialog.Builder(a).setTitle("기기에 저장한 곡").setFlexibleView(box).show();
+  }
+
+  private void saved(File f, Track t, SheetDialog sheet) {
+    String title = title(f, t);
+    s.menu(title, Studio.parts(t == null ? "보관함에 추가|파일로 내보내기|저장한 파일 삭제" : "재생|파일로 내보내기|저장한 파일 삭제"), i -> {
+      if (i == 0 && t != null) a.play(Collections.singletonList(t), 0);
+      else if (i == 0) {
+        sheet.dismiss();
+        RemoteSaver.adopt(a, Collections.singletonList(f), this::offline);
+      } else if (i == 1) export(f, title);
+      else s.confirm("저장한 파일 삭제", title + "\n\n" + a.tr("기기에서 지우고 보관함에서도 뺍니다. 서버의 원본은 그대로 있습니다."), "삭제", () -> {
+        sheet.dismiss();
+        delete(f, t);
+      });
+    });
+  }
+
+  private void export(File f, String title) {
+    String ext = f.getName().substring(Math.max(0, f.getName().lastIndexOf('.')));
+    s.exportOffline = f;
+    a.startActivityForResult(
+        new Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(ext.equalsIgnoreCase(".mp3") ? "audio/mpeg"
+                : ext.equalsIgnoreCase(".m4a") ? "audio/mp4" : "audio/" + ext.replace(".", ""))
+            .putExtra(Intent.EXTRA_TITLE, title.endsWith(ext) ? title : title + ext),
+        309);
+  }
+
+  private void delete(File f, Track t) {
+    if (!f.delete()) {
+      a.toast("파일을 지우지 못했습니다");
+      return;
+    }
+    config.edit().remove("file." + f.getName()).apply();
+    if (t != null) {
+      Set<String> gone = Collections.singleton(t.id);
+      a.library.tracks.removeIf(x -> x.id.equals(t.id));
+      for (List<String> ids : a.library.playlists.values()) ids.removeAll(gone);
+      PlaybackService.removeDeleted(gone);
+      LibraryStore.get(a).irreversible();
+      a.library.save();
+      a.render();
+    }
+    a.toast("저장한 파일을 지웠습니다");
+    offline();
   }
 }

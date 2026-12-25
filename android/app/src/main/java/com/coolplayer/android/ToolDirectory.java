@@ -57,15 +57,16 @@ final class ToolDirectory {
     add(group, "eq", "음량 평준화", "곡이 바뀔 때 소리 크기가 비슷하도록 맞춥니다.", "볼륨 노멀라이즈", a.audioPanel::normalize);
     add(group, "shuffle", "스마트 셔플", "원하는 조건에 맞춰 재생 순서를 섞습니다.", "랜덤", () -> new SoundLab(s).mix());
     add(group, "bookmark", "북마크", "저장한 위치부터 다시 듣습니다.", "책갈피", s::bookmarks);
-    add(group, "history", "재생 설정", "재생 방식과 청취 기록 저장 여부를 설정합니다.", "이력", s::options);
     group = "음악 관리";
     add(group, "edit", "여러 곡 편집", "여러 곡을 골라 태그를 바꾸거나 재생목록에 넣습니다.", "선택 일괄", () ->
         s.select(a.tab.equals("곡") || a.tab.equals("즐겨찾기") || !a.playlistFilter.isEmpty()
             || !a.albumFilter.isEmpty() ? a.visible : a.library.tracks));
+    add(group, "music", "빠진 장르 채우기", "소리를 듣고 장르가 비어 있는 곡의 장르를 짐작합니다.", "ai 장르 악기 분석 자동", () -> SoundTags.missing(s));
     add(group, "playlist", "재생목록 편집", "이름이나 곡 순서를 바꾸고 목록을 합칩니다.", "플레이리스트 중복", () -> s.pickList(s::manage));
     add(group, "queue", "대기열 저장", "지금 듣는 순서로 재생목록을 만듭니다.", "큐", s::queue);
-    add(group, "history", "음악 추천", "스마트 재생목록을 만들거나 청취 통계를 확인합니다.", "리포트 자동화 라디오", () -> new Discovery(s).show());
-    add(group, "export", "여러 곡 음원 추출", "재생목록에 있는 곡을 각각 파일로 저장합니다.", "변환 일괄", () -> Concert.batch(s));
+    add(group, "wave", "음악 추천", "조건에 맞는 곡이 모이는 목록을 만들고 비슷한 곡을 듣습니다.", "스마트 재생목록 자동화 라디오", () -> new Discovery(s).show());
+    add(group, "history", "청취 통계", "많이 들은 곡과 시간을 기간별로 봅니다.", "리포트 연말 결산 기록", () -> new StatsPage(s).show());
+    add(group, "export", "여러 곡을 파일로 저장", "재생목록에 있는 곡을 원하는 형식으로 바꿔 저장합니다.", "변환 일괄", () -> Concert.batch(s));
     add(group, "lock", "비공개 보관함", "잠금을 풀어야 들을 수 있는 음악을 관리합니다.", "보안", () -> {
       if (android.os.Build.VERSION.SDK_INT >= 28) Vault.show(s);
       else a.toast("Android 9 이상에서 사용할 수 있습니다");
@@ -77,14 +78,16 @@ final class ToolDirectory {
     add(group, "sort", "중복 곡 정리", "여러 번 추가한 곡을 찾아 비교합니다.", "중복 파일", a::scanDuplicates);
     add(group, "settings", "저장공간 관리", "앱이 차지하는 용량을 확인하고 캐시를 비웁니다.", "용량 캐시", () -> StorageCare.show(a, false));
     group = "기기 연결";
-    add(group, "folder", "Mac으로 파일 전송", "Mac과 보관함 파일을 주고받습니다.", "전송", () -> Exchange.menu(s));
-    add(group, "link", "Mac 무선 연결", "Mac과 재생목록을 동기화합니다.", "원격 리모컨", () -> PlaylistLink.settings(s));
-    add(group, "music", "음악 서버", "서버에 있는 곡을 듣거나 기기에 저장합니다.", "nas smb 오프라인", () -> new RemoteMusic(s).show());
-    add(group, "link", "공유", "워치를 연결하거나 함께 들을 곡을 투표로 정합니다.", "wear tv", () -> new Social(s).show());
+    add(group, "link", "Mac 무선 연결", "Mac의 음악을 듣고 재생목록을 맞춥니다.", "원격 리모컨 qr 동기화", () -> MacPair.show(s));
+    add(group, "folder", "Mac과 곡 정보 주고받기", "가사, 즐겨찾기, 재생 위치를 파일로 옮깁니다. 음악 파일은 옮기지 않습니다.", "전송 파일", () -> Exchange.menu(s));
+    add(group, "music", "음악 서버", "서버에 있는 곡을 듣거나 기기에 저장합니다.", "nas smb webdav 오프라인 네트워크", () -> new RemoteMusic(s).show());
+    add(group, "play", "블루투스 자동 재생", "차나 이어폰을 연결하면 음악과 음색을 바꿉니다.", "차량 자동차 카 이어폰 연결", () -> AutoStart.show(a));
+    add(group, "link", "함께 듣기", "QR 코드로 초대해 다음 곡을 투표로 정합니다.", "wear tv 파티 공유 투표", () -> new Social(s).show());
+    add(group, "settings", "다른 앱에서 조작", "Tasker 같은 자동화 앱으로 재생을 조작합니다.", "tasker 자동화", () -> Tasker.setup(s));
     group = "개인 설정";
-    add(group, "history", "자동 백업", "보관함과 설정을 백업합니다.", "복구", s::backup);
-    add(group, "album", "화면 꾸미기", "앨범아트 모양과 배경색을 바꿉니다.", "테마 블랙", s::appearance);
-    add(group, "clock", "음악 알람", "알람이 울릴 때 들을 음악을 고릅니다.", "자동화 Tasker 예약", () -> MusicAlarm.list(s));
+    add(group, "history", "백업 및 복원", "보관함과 설정을 저장하고 되돌립니다.", "복구 자동 백업", a.backup::show);
+    add(group, "palette", "화면 꾸미기", "앨범아트 모양과 배경색을 바꿉니다.", "테마 강조색", s::appearance);
+    add(group, "clock", "음악 알람", "정한 시간에 좋아하는 음악으로 깨웁니다.", "예약 기상", () -> MusicAlarm.list(s));
   }
 
   private static final String[] GROUPS = {
@@ -94,7 +97,7 @@ final class ToolDirectory {
   private static final String[] DETAILS = {
       "가사 검색, 싱크 조절", "상세 검색, 허밍 검색", "음향 효과, 셔플, 북마크",
       "곡 편집, 재생목록, 음원 추출", "음악 가져오기, 보관함 정리, 저장공간",
-      "Mac, 음악 서버, 워치", "화면 꾸미기, 음악 알람, 자동 백업"
+      "Mac, 음악 서버, 블루투스, 함께 듣기", "화면 꾸미기, 음악 알람, 백업"
   };
 
   void render(LinearLayout box) {

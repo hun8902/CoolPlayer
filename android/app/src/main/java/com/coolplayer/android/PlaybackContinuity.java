@@ -140,6 +140,11 @@ final class PlaybackContinuity extends AudioDeviceCallback implements Player.Lis
         b -> p.edit().putBoolean("rememberLong", b).apply());
     a.settingSwitch(
         group,
+        "앱을 닫아도 계속 재생",
+        p.getBoolean("keepPlaying", false),
+        b -> p.edit().putBoolean("keepPlaying", b).apply());
+    a.settingSwitch(
+        group,
         "이어폰 분리 시 일시 정지",
         p.getBoolean("pauseDisconnect", true),
         b -> p.edit().putBoolean("pauseDisconnect", b).apply());
@@ -148,5 +153,23 @@ final class PlaybackContinuity extends AudioDeviceCallback implements Player.Lis
         "같은 이어폰 2분 내 재연결 시 재생",
         p.getBoolean("resumeConnect", false),
         b -> p.edit().putBoolean("resumeConnect", b).apply());
+    a.settingSwitch(group, "대기열이 끝나면 비슷한 곡 이어 듣기", EndlessQueue.on(a), on -> EndlessQueue.turn(a, on));
+    int keys = p.getInt(SessionKeys.PREF, 0);
+    a.settingRow(group, "queue", "알림과 잠금화면 버튼", SessionKeys.NAMES[keys], () -> {
+      Panel panel = new Panel(a, "알림과 잠금화면 버튼");
+      panel.choice("이전 · 다음 곡 버튼 옆에", SessionKeys.NAMES, keys, i -> {
+        p.edit().putInt(SessionKeys.PREF, i).apply();
+        if (PlaybackService.active() != null) PlaybackService.active().keys();
+      });
+      panel.onClose(a::render).show();
+    });
+    a.settingRow(group, "play", "블루투스 자동 재생", "차 · 이어폰", () -> AutoStart.show(a));
+    a.settingSwitch(group, "워치에서 조작", a.studio.on("watch"), on -> {
+      a.studio.put("watch", on ? "1" : "");
+      Social.watch(a, a.player);
+      if (!on) return;
+      if (!Tour.allowed(a)) Tour.ask(a);
+      a.toast("워치에 Cool Player 앱을 설치하거나 알림 공유를 켜세요");
+    });
   }
 }

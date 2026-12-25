@@ -30,7 +30,7 @@ final class Social {
         && c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
             != android.content.pm.PackageManager.PERMISSION_GRANTED) return;
     manager.createNotificationChannel(
-        new NotificationChannel("studio_controls", "워치 컨트롤", NotificationManager.IMPORTANCE_LOW));
+        new NotificationChannel("studio_controls", AppLanguage.text(c, "워치 컨트롤"), NotificationManager.IMPORTANCE_LOW));
     Notification.Builder n =
         new Notification.Builder(c, "studio_controls")
             .setSmallIcon(R.drawable.brand_mono)
@@ -53,7 +53,7 @@ final class Social {
       Notification.Action action =
           new Notification.Action.Builder(
                   android.graphics.drawable.Icon.createWithResource(c, icons[i]),
-                  names[i],
+                  AppLanguage.text(c, names[i]),
                   PendingIntent.getForegroundService(
                       c,
                       3054 + i,
@@ -70,34 +70,17 @@ final class Social {
   }
 
   void show() {
-    s.menu(
-        "함께 듣기",
-        Studio.parts(
-            "워치 앱 · 알림 제어 "
-                + (s.on("watch") ? "끄기" : "켜기")
-                + "|투표 목록 만들기|투표 파일 열기 · 응답 저장|응답 취합|득표순 듣기|재생목록 이전 · 내보내기|어두운 위젯 "
-                + (s.on("widgetDark") ? "끄기" : "켜기")
-                + "|실시간 QR 파티 · TV 가사"),
-        i -> {
-          if (i == 0) {
-            s.put("watch", s.on("watch") ? "" : "1");
-            watch(a, a.player);
-            if (s.on("watch")) a.toast("기기 알림과 연결된 워치의 알림 공유를 켜세요");
-          }
-          if (i == 1)
-            s.pickList(
-                name ->
-                    s.confirm("새 투표 시작", "이전 투표 결과는 지워집니다. 제목과 가수만 파일로 공유합니다.", () -> start(name)));
-          if (i == 2) s.readText(this::vote);
-          if (i == 3) s.readText(this::count);
-          if (i == 4) rank();
-          if (i == 5) new Migration(s).show();
-          if (i == 7) LiveParty.start(s);
-          if (i == 6) {
-            s.put("widgetDark", s.on("widgetDark") ? "" : "1");
-            PlayerWidget.updateAll(a, a.player);
-          }
-        });
+    s.menu("함께 듣기", Studio.parts("QR로 초대하기|파일로 투표 받기|다른 앱의 재생목록 옮겨 오기"), i -> {
+      if (i == 0) LiveParty.start(s);
+      else if (i == 1) s.menu("파일로 투표 받기", Studio.parts("투표 목록 만들기|받은 투표에 답하기|답장 모으기|득표순으로 듣기"), n -> {
+        if (n == 0) s.pickList(name ->
+            s.confirm("새 투표 시작", "이전 투표 결과는 지워집니다. 제목과 가수만 파일로 공유합니다.", () -> start(name)));
+        if (n == 1) s.readText(this::vote);
+        if (n == 2) s.readText(this::count);
+        if (n == 3) rank();
+      });
+      else new Migration(s).show();
+    });
   }
 
   SharedPreferences state() {
@@ -229,7 +212,7 @@ final class Social {
       }
       StringBuilder message = new StringBuilder();
       for (Track t : songs)
-        message.append(rank.get(t.id)).append("표   ").append(Studio.label(t)).append("\n");
+        message.append(String.format(a.tr("%d표"), rank.get(t.id))).append("   ").append(Studio.label(t)).append("\n");
       new SheetDialog.Builder(a)
           .setTitle("득표순")
           .setMessage(message.toString())

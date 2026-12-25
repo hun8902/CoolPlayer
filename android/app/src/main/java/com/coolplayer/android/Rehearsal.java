@@ -3,6 +3,7 @@ package com.coolplayer.android;
 import android.content.*;
 import android.media.*;
 import android.net.Uri;
+import android.view.View;
 import android.widget.*;
 import com.coolplayer.android.Library.Track;
 import java.io.*;
@@ -17,6 +18,10 @@ final class Rehearsal {
   ToneGenerator click;
   File active, export;
   SheetDialog recording, preview, metro;
+  private SheetDialog room;
+  private Runnable refill = () -> {}, waiting;
+  private long asked;
+  private boolean explained;
 
   Rehearsal(Studio studio) {
     s = studio;
@@ -32,67 +37,171 @@ final class Rehearsal {
         + "-";
   }
 
-  void show(Track t) {
-    s.menu(
-        "연습실",
-        Studio.parts("마이크 녹음|녹음 목록|메트로놈|기준음 듣기|악보 PDF 열기"),
-        i -> {
-          if (i == 0) {
-            if (a.vehicle || !a.visibleScreen) return;
-            if (a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
-                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-              s.confirm(
-                  "마이크 사용",
-                  "권한을 허용한 후 녹음 메뉴를 다시 선택하세요. 녹음은 기기에만 저장됩니다.",
-                  () ->
-                      a.requestPermissions(
-                          new String[] {android.Manifest.permission.RECORD_AUDIO}, 306));
-              return;
-            }
-            new SheetDialog.Builder(a)
-                .setTitle("연습 녹음")
-                .setMessage("이어폰을 권장합니다. 마이크만 녹음하며 화면을 떠나거나 10분이 되면 중지합니다.")
-                .setPositiveButton("녹음 시작", (d, w) -> start(t))
-                .setNegativeButton("취소", null)
-                .show();
-          }
-          if (i == 1) list(t);
-          if (i == 2)
-            a.prompt(
-                "메트로놈 BPM · 40~220",
-                "" + Math.max(40, AnalysisStore.bpm(t) > 0 ? AnalysisStore.bpm(t) : 100),
-                v -> {
-                  int bpm = Discovery.num(v);
-                  if (bpm >= 40 && bpm <= 220) beat(bpm);
-                  else a.toast("40~220으로 입력하세요");
-                });
-          if (i == 3)
-            s.menu(
-                "기준음 · 낮은 음량에서 시작하세요",
-                Studio.parts("A3 · 220 Hz|A4 · 440 Hz|A5 · 880 Hz|1 kHz"),
-                n -> tone(new int[] {220, 440, 880, 1000}[n]));
-          if (i == 4)
-            a.startActivityForResult(
-                new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                    .setType("application/pdf")
-                    .addCategory(Intent.CATEGORY_OPENABLE),
-                307);
-        });
+  /** Runs now when the microphone may be used, or as soon as the listener has allowed it. */
+  private void microphone(String why, Runnable then) {
+    if (allowed()) {
+      then.run();
+      return;
+    }
+    waiting = then;
+    s.confirm("마이크 사용", why, "계속", () -> {
+      asked = android.os.SystemClock.uptimeMillis();
+      explained = a.shouldShowRequestPermissionRationale(android.Manifest.permission.RECORD_AUDIO);
+      a.requestPermissions(new String[] {android.Manifest.permission.RECORD_AUDIO}, 306);
+    });
   }
 
-  boolean humming;
+  private boolean allowed() {
+    return a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+        == android.content.pm.PackageManager.PERMISSION_GRANTED;
+  }
+
+  /** The answer to the system's question. */
+  void permission() {
+    if (allowed()) {
+      resume();
+      return;
+    }
+    boolean again = a.shouldShowRequestPermissionRationale(android.Manifest.permission.RECORD_AUDIO);
+    // Once refused for good the system answers by itself, faster than anyone could.
+    boolean forGood = !again && (explained || android.os.SystemClock.uptimeMillis() - asked < 500);
+    if (!forGood) {
+      waiting = null;
+      a.toast("마이크를 허용하지 않아 녹음하지 않았습니다");
+      return;
+    }
+    s.confirm("마이크가 꺼져 있습니다",
+        "휴대전화 설정에서 이 앱의 마이크를 허용해야 녹음할 수 있습니다. 설정에서 '권한 → 마이크'를 켜고 돌아오면 바로 이어서 시작합니다.",
+        "앱 설정 열기", () -> a.startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", a.getPackageName(), null))));
+  }
+
+  /** Also called when the app comes back from the system settings. */
+  void resume() {
+    if (waiting == null || !allowed()) return;
+    Runnable go = waiting;
+    waiting = null;
+    a.handler.post(() -> {
+      if (a.visibleScreen && !a.destroyed) go.run();
+      else waiting = go;
+    });
+  }
+
+  void show(Track t) {
+    Panel panel = new Panel(a, "녹음 연습실");
+    refill = () -> {
+      panel.box.removeAllViews();
+      fill(panel, t);
+    };
+    refill.run();
+    panel.onClose(() -> refill = () -> {});
+    room = panel.show();
+  }
+
+  private void fill(Panel panel, Track t) {
+    TextView title = a.text("", 14, a.muted);
+    title.setText(Studio.label(t));
+    title.setPadding(a.dp(4), 0, a.dp(4), a.dp(10));
+    panel.view(title);
+    LinearLayout capture = a.pages.card();
+    a.pages.row(capture, "wave", "따라 부르며 녹음하기", "이어폰을 쓰면 내 목소리만 깨끗하게 담깁니다. 녹음은 이 기기에만 저장됩니다",
+        a.accent, () -> {
+          if (a.vehicle) a.toast("운전 중에는 녹음할 수 없습니다");
+          else microphone("따라 부르는 소리를 녹음하려면 마이크가 필요합니다. 녹음은 이 기기에만 저장됩니다.", () -> start(t));
+        });
+    panel.view(capture);
+    panel.section("내 녹음");
+    List<File> files = files(t);
+    if (files.isEmpty()) panel.note("아직 녹음이 없습니다.");
+    for (File f : files) {
+      String name = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+          .format(new Date(f.lastModified()));
+      SheetRow row = new SheetRow(a, "play", name, "0:00", () -> listen(f))
+          .key("more", name + " " + a.tr("더 보기"), () -> choices(t, f, name))
+          .key("trash", name + " " + a.tr("삭제"), () -> {
+            File gone = new File(f.getPath() + ".gone");
+            if (!f.renameTo(gone)) {
+              a.toast("삭제하지 못했습니다");
+              return;
+            }
+            refill.run();
+            SheetUndo.show(a, room, "녹음을 지웠습니다", () -> {
+              if (!gone.renameTo(f)) a.toast("되돌리지 못했습니다");
+              refill.run();
+            });
+            a.handler.postDelayed(gone::delete, 60000);
+          });
+      panel.view(row.view);
+      a.io.execute(() -> {
+        long length = length(f);
+        a.organizer.ui(() -> row.detail().setText(Library.time(length)));
+      });
+    }
+    panel.section("연습 도구");
+    LinearLayout tools = a.pages.card();
+    a.pages.row(tools, "clock", "박자 맞추기 (메트로놈)", "", a.accent, () -> beat(t));
+    a.pages.row(tools, "music", "기준음 듣기", "악기나 목소리 높이를 맞출 때", a.accent, this::tones);
+    a.pages.row(tools, "folder", "악보 열기 (PDF)", "", a.accent, () -> a.startActivityForResult(
+        new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/pdf").addCategory(Intent.CATEGORY_OPENABLE), 307));
+    panel.view(tools);
+  }
+
+  private static long length(File f) {
+    MediaMetadataRetriever r = new MediaMetadataRetriever();
+    try {
+      r.setDataSource(f.getPath());
+      String ms = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+      return ms == null ? 0 : Long.parseLong(ms);
+    } catch (RuntimeException e) {
+      return 0;
+    } finally {
+      try {
+        r.release();
+      } catch (Exception ignored) {
+      }
+    }
+  }
+
+  private List<File> files(Track t) {
+    File[] all = dir().listFiles();
+    List<File> out = new ArrayList<>();
+    if (all == null) return out;
+    for (File f : all) {
+      if (f.getName().endsWith(".gone")) {
+        if (System.currentTimeMillis() - f.lastModified() > 86400000L && room == null) f.delete();
+      } else if (f.isFile() && f.getName().startsWith(prefix(t)) && f.getName().endsWith(".m4a")) out.add(f);
+    }
+    out.sort(Comparator.comparingLong(File::lastModified).reversed());
+    return out;
+  }
+
+  private void choices(Track t, File f, String name) {
+    Panel panel = new Panel(a, name);
+    panel.action("left", "이전 화면으로 돌아가기", panel::dismiss);
+    panel.action("play", "녹음 듣기", () -> listen(f));
+    panel.action("queue", "원곡과 합치고 음 비교하기", () -> Mixdown.show(this, t, f));
+    panel.action("search", "이 녹음으로 곡 찾기", () -> Melody.search(s, Uri.fromFile(f)));
+    panel.action("export", "파일로 저장", () -> {
+      export = f;
+      a.startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("audio/mp4")
+          .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE, t.title + "-practice.m4a"), 308);
+    });
+    panel.show();
+  }
+
+  boolean humming, paused;
+  private long kept, since;
+
+  /** Time in the recording, without the pauses. */
+  private long recorded() {
+    return kept + (paused ? 0 : android.os.SystemClock.elapsedRealtime() - since);
+  }
 
   void hum() {
     if (!a.visibleScreen || a.vehicle || recorder != null) return;
-    if (a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
-        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-      s.confirm(
-          "마이크 사용",
-          "허밍은 기기에서만 분석합니다. 허용 후 다시 녹음을 선택하세요.",
-          () -> a.requestPermissions(new String[] {android.Manifest.permission.RECORD_AUDIO}, 306));
-      return;
-    }
-    s.confirm("허밍 녹음 시작", "음이 바뀌는 선율을 5~20초 동안 불러 주세요. 검색용 녹음은 분석 후 삭제됩니다.", () -> start(null));
+    microphone("흥얼거리는 소리로 곡을 찾으려면 마이크가 필요합니다. 소리는 이 기기 안에서만 살펴봅니다.",
+        () -> s.confirm("흥얼거려서 찾기", "기억나는 부분을 5~20초 동안 불러 주세요. 찾고 나면 이 녹음은 지워집니다.", "녹음 시작",
+            () -> start(null)));
   }
 
   void start(Track t) {
@@ -115,45 +224,87 @@ final class Rehearsal {
       recorder.setOutputFile(active);
       recorder.prepare();
       recorder.start();
+      kept = 0;
+      paused = false;
+      since = android.os.SystemClock.elapsedRealtime();
+      long limit = humming ? 20000 : 600000;
       LinearLayout box = a.column();
-      Chronometer clock = new Chronometer(a);
-      clock.setTextColor(a.ink);
-      clock.setTextSize(25);
+      TextView state = a.text("녹음 중", 14, a.muted), clock = a.text("0:00", 34, a.ink);
+      state.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+      clock.setTypeface(null, android.graphics.Typeface.BOLD);
+      box.addView(state);
+      a.space(box, 6);
       box.addView(clock);
-      clock.start();
-      if (!humming)
-        box.addView(
-            a.button(
-                "원곡 재생 / 일시정지",
-                () -> {
-                  if (a.current() == t) a.toggle();
-                  else a.play(Collections.singletonList(t), 0);
-                }));
+      a.space(box, 10);
+      ProgressBar level = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
+      level.setMax(100);
+      level.setProgressTintList(android.content.res.ColorStateList.valueOf(a.accent));
+      level.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+      box.addView(level, new LinearLayout.LayoutParams(-1, -2));
+      a.space(box, 14);
+      if (!humming) {
+        Panel.Flow keys = new Panel.Flow(a);
+        TextView[] hold = new TextView[1];
+        hold[0] = a.button("잠깐 멈추기", () -> {
+          if (recorder == null) return;
+          try {
+            if (paused) {
+              recorder.resume();
+              since = android.os.SystemClock.elapsedRealtime();
+            } else {
+              recorder.pause();
+              kept = recorded();
+              if (a.player != null) a.player.pause();
+            }
+            paused = !paused;
+          } catch (IllegalStateException e) {
+            a.toast("녹음을 멈추지 못했습니다");
+          }
+          state.setText(a.tr(paused ? "잠깐 멈춤" : "녹음 중"));
+          hold[0].setText(a.tr(paused ? "이어서 녹음" : "잠깐 멈추기"));
+        });
+        keys.addView(hold[0]);
+        keys.addView(a.button("원곡 재생 / 일시정지", () -> {
+          if (a.current() != null && a.current().id.equals(t.id)) a.toggle();
+          else a.play(Collections.singletonList(t), 0);
+        }));
+        box.addView(keys);
+        TextView note = a.text("화면을 떠나면 그때까지의 녹음을 저장합니다. 최대 10분까지 녹음합니다.", 13, a.muted);
+        note.setPadding(0, a.dp(12), 0, 0);
+        box.addView(note);
+      }
       recording =
           new SheetDialog.Builder(a)
-              .setTitle(humming ? "허밍 녹음 중 · 최대 20초" : "마이크 녹음 중")
+              .setTitle(humming ? "흥얼거려 주세요 (최대 20초)" : "따라 부르며 녹음하기")
               .setView(box)
-              .setPositiveButton(humming ? "중지 · 검색" : "중지 · 저장", null)
+              .setPositiveButton(humming ? "멈추고 찾기" : "멈추고 저장", null)
               .setNegativeButton("버리기", (d, w) -> finish(false))
               .show();
+      SheetDialog shown = recording;
       recording.setOnDismissListener(
           d -> {
             if (d == recording) finish(true);
           });
-      a.handler.postDelayed(timeout, humming ? 20000 : 600000);
+      clock.post(new Runnable() {
+        public void run() {
+          if (recorder == null || shown != recording) return;
+          long now = recorded();
+          clock.setText(Library.time(now));
+          try {
+            level.setProgress(paused ? 0 : (int) (100 * Math.sqrt(recorder.getMaxAmplitude() / 32767.)));
+          } catch (IllegalStateException ignored) {
+          }
+          if (now >= limit) shown.dismiss();
+          else clock.postDelayed(this, 100);
+        }
+      });
     } catch (Exception e) {
       finish(false);
       a.toast("녹음을 시작할 수 없습니다");
     }
   }
 
-  final Runnable timeout =
-      () -> {
-        if (recording != null) recording.dismiss();
-      };
-
   void finish(boolean save) {
-    a.handler.removeCallbacks(timeout);
     if (recorder == null) return;
     try {
       recorder.stop();
@@ -173,51 +324,7 @@ final class Rehearsal {
     else if (save) a.toast("연습실에 저장했습니다");
     active = null;
     recording = null;
-  }
-
-  void list(Track t) {
-    File[] files =
-        dir()
-            .listFiles(
-                f ->
-                    f.isFile()
-                        && f.getName().startsWith(prefix(t))
-                        && f.getName().endsWith(".m4a"));
-    if (files == null || files.length == 0) {
-      a.toast("연습 녹음이 없습니다");
-      return;
-    }
-    Arrays.sort(files, Comparator.comparingLong(File::lastModified).reversed());
-    String[] labels =
-        Arrays.stream(files)
-            .map(f -> java.text.DateFormat.getDateTimeInstance().format(new Date(f.lastModified())))
-            .toArray(String[]::new);
-    s.menu(
-        t.title,
-        labels,
-        i -> {
-          File f = files[i];
-          s.menu(
-              labels[i],
-              Studio.parts("녹음 듣기|M4A 내보내기|삭제|원곡 믹싱 · 음정 비교|이 녹음으로 허밍 검색"),
-              n -> {
-                if (n == 3) Mixdown.show(this, t, f);
-                if (n == 4) Melody.search(s, Uri.fromFile(f));
-                if (n == 0) listen(f);
-                if (n == 1) {
-                  export = f;
-                  a.startActivityForResult(
-                      new Intent(Intent.ACTION_CREATE_DOCUMENT)
-                          .setType("audio/mp4")
-                          .addCategory(Intent.CATEGORY_OPENABLE)
-                          .putExtra(Intent.EXTRA_TITLE, t.title + "-practice.m4a"),
-                      308);
-                }
-                if (n == 2)
-                  s.confirm(
-                      "녹음 삭제", labels[i], () -> a.toast(f.delete() ? "삭제했습니다" : "삭제하지 못했습니다"));
-              });
-        });
+    if (room != null && room.isShowing()) refill.run();
   }
 
   void result(int code, Uri uri) {
@@ -259,17 +366,51 @@ final class Rehearsal {
       player = new MediaPlayer();
       player.setDataSource(f.getAbsolutePath());
       player.prepare();
-      player.start();
-      preview = new SheetDialog.Builder(a).setTitle("녹음 듣기").setPositiveButton("닫기", null).show();
-      preview.setOnDismissListener(d -> stopListening());
-      player.setOnCompletionListener(
-          p -> {
-            if (preview != null) preview.dismiss();
+      MediaPlayer sound = player;
+      int length = Math.max(1, sound.getDuration());
+      Panel panel = new Panel(a, "녹음 듣기");
+      Panel.Dial at = panel.slider("위치", 0, 0, Math.max(1, length / 1000),
+          n -> Library.time(n * 1000L) + " / " + Library.time(length), n -> {
+            if (player == sound) sound.seekTo(Math.min(length, n * 1000));
           });
+      LinearLayout keys = a.row();
+      keys.setGravity(android.view.Gravity.CENTER);
+      keys.addView(a.button("5초 뒤로", () -> jump(sound, -5000, length)));
+      TextView[] play = new TextView[1];
+      play[0] = a.icon("pause", a.tr("일시정지"), () -> {
+        if (player != sound) return;
+        if (sound.isPlaying()) sound.pause();
+        else sound.start();
+      });
+      LinearLayout.LayoutParams middle = new LinearLayout.LayoutParams(a.dp(64), a.dp(56));
+      middle.setMargins(a.dp(10), 0, a.dp(10), 0);
+      keys.addView(play[0], middle);
+      keys.addView(a.button("5초 앞으로", () -> jump(sound, 5000, length)));
+      a.space(panel.box, 6);
+      panel.view(keys);
+      panel.onClose(() -> {
+        if (player == sound) stopListening();
+      });
+      preview = panel.show();
+      sound.start();
+      play[0].post(new Runnable() {
+        public void run() {
+          if (player != sound) return;
+          boolean playing = sound.isPlaying();
+          if (!at.bar.isPressed()) at.set(Math.min(at.bar.getMax(), sound.getCurrentPosition() / 1000));
+          a.setIcon(play[0], playing ? "pause" : "play", a.accent, 28);
+          play[0].setContentDescription(a.tr(playing ? "일시정지" : "재생"));
+          play[0].postDelayed(this, 150);
+        }
+      });
     } catch (Exception ex) {
       stopListening();
       a.toast("녹음을 열 수 없습니다");
     }
+  }
+
+  private void jump(MediaPlayer sound, int by, int length) {
+    if (player == sound) sound.seekTo(Math.max(0, Math.min(length, sound.getCurrentPosition() + by)));
   }
 
   void stopListening() {
@@ -278,40 +419,73 @@ final class Rehearsal {
     preview = null;
   }
 
-  void beat(int bpm) {
-    try {
-      click = new ToneGenerator(AudioManager.STREAM_MUSIC, 25);
-    } catch (Exception ex) {
-      a.toast("메트로놈을 사용할 수 없습니다");
-      return;
-    }
-    metro =
-        new SheetDialog.Builder(a)
-            .setTitle(bpm + " BPM · 4/4")
-            .setPositiveButton("중지", null)
-            .show();
-    metro.setOnDismissListener(d -> stopBeat());
-    long start = android.os.SystemClock.uptimeMillis();
-    a.handler.post(
-        new Runnable() {
-          long beat;
-
-          public void run() {
-            if (click == null || metro == null || !metro.isShowing()) return;
-            click.startTone(
-                beat % 4 == 0 ? ToneGenerator.TONE_PROP_ACK : ToneGenerator.TONE_PROP_BEEP, 50);
-            beat =
-                Math.max(
-                    beat + 1, (android.os.SystemClock.uptimeMillis() - start) * bpm / 60000 + 1);
-            a.handler.postAtTime(this, start + beat * 60000 / bpm);
-          }
-        });
+  private void beat(Track t) {
+    int measured = t == null ? 0 : AnalysisStore.bpm(t);
+    int[] set = {Math.max(40, Math.min(220, measured > 0 ? measured : 100)), 4};
+    long[] beat = {0, 0};
+    Panel panel = new Panel(a, "박자 맞추기 (메트로놈)");
+    TextView count = a.text("", 40, a.accent);
+    count.setTypeface(null, android.graphics.Typeface.BOLD);
+    count.setGravity(android.view.Gravity.CENTER);
+    count.setMinHeight(a.dp(64));
+    panel.view(count);
+    if (measured > 0) panel.note("이 곡의 빠르기에 맞춰 두었습니다.");
+    Runnable tick = new Runnable() {
+      public void run() {
+        if (click == null) return;
+        long place = beat[1] % set[1];
+        count.setText(String.valueOf(place + 1));
+        click.startTone(place == 0 ? ToneGenerator.TONE_PROP_ACK : ToneGenerator.TONE_PROP_BEEP, 50);
+        beat[1]++;
+        // Counted from the last beat, so a new speed takes over without a jump.
+        beat[0] = Math.max(android.os.SystemClock.uptimeMillis(), beat[0] + 60000 / set[0]);
+        a.handler.postAtTime(this, beat[0]);
+      }
+    };
+    TextView[] key = new TextView[1];
+    key[0] = a.button("시작", () -> {
+      if (click != null) stopBeat(tick);
+      else
+        try {
+          click = new ToneGenerator(AudioManager.STREAM_MUSIC, 25);
+          beat[0] = android.os.SystemClock.uptimeMillis();
+          beat[1] = 0;
+          tick.run();
+        } catch (RuntimeException e) {
+          a.toast("메트로놈을 사용할 수 없습니다");
+        }
+      key[0].setText(a.tr(click == null ? "시작" : "멈추기"));
+      if (click == null) count.setText("");
+    });
+    panel.slider("빠르기", set[0], 40, 220, v -> String.format(a.tr("1분에 %d번"), v), v -> set[0] = v);
+    panel.choice("한 마디", new String[] {"2", "3", "4", "6"}, 2, i -> {
+      set[1] = new int[] {2, 3, 4, 6}[i];
+      beat[1] = 0;
+    });
+    a.space(panel.box, 14);
+    panel.view(key[0]);
+    panel.onClose(() -> stopBeat(tick));
+    metro = panel.show();
   }
 
-  void stopBeat() {
+  private void stopBeat(Runnable tick) {
+    if (tick != null) a.handler.removeCallbacks(tick);
     if (click != null) click.release();
     click = null;
-    metro = null;
+  }
+
+  private void tones() {
+    Panel panel = new Panel(a, "기준음 듣기");
+    panel.note("소리를 작게 해 두고 누르세요. 1초 동안 들립니다.");
+    LinearLayout card = a.pages.card();
+    String[] names = {"낮은 라", "가운데 라 (조율할 때 쓰는 음)", "높은 라", "소리 확인용 높은 음"};
+    int[] hz = {220, 440, 880, 1000};
+    for (int i = 0; i < hz.length; i++) {
+      int note = hz[i];
+      a.pages.row(card, "music", names[i], "", a.accent, () -> tone(note));
+    }
+    panel.view(card);
+    panel.show();
   }
 
   void tone(int hz) {
@@ -356,8 +530,9 @@ final class Rehearsal {
     if (recording != null) recording.dismiss();
     if (preview != null) preview.dismiss();
     if (metro != null) metro.dismiss();
+    metro = null;
     finish(!humming);
     stopListening();
-    stopBeat();
+    stopBeat(null);
   }
 }

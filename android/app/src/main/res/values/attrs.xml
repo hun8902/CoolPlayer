@@ -1,0 +1,4 @@
+<resources>
+    <attr name="brandPrimary" format="color" />
+    <attr name="brandAccent" format="color" />
+</resources>

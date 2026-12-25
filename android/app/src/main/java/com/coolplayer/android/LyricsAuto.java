@@ -201,6 +201,16 @@ final class LyricsAuto {
     return null;
   }
 
+  /** Lyrics that came with the song: a file next to it, or words stored inside it. Needs no connection. */
+  static String local(Context context, Library.Track track) {
+    String beside = readSidecar(context, track);
+    if (beside != null || track.video || track.clip()) return beside;
+    String scheme = String.valueOf(Uri.parse(track.uri).getScheme());
+    if (!scheme.equals("content") && !scheme.equals("file")) return null;
+    String inside = TagFile.lyrics(context, track.uri);
+    return inside == null || inside.trim().isEmpty() || LyricData.rejected(track, LyricData.key(inside)) ? null : inside;
+  }
+
   static byte[] flacMd5(InputStream in) throws IOException {
     DataInputStream data = new DataInputStream(in);
     if (data.readInt() != 0x664c6143) return null; // fLaC
@@ -241,9 +251,12 @@ final class LyricsAuto {
     final Map<Long, List<Library.Track>> peers = new HashMap<>();
 
     Index(Library lib) {
-      for (Library.Track t : lib.page(0, lib.tracks.size()))
-        if (!t.clip() && !t.lyrics.trim().isEmpty() && !LyricData.flagged(t, "wrong"))
-          peers.computeIfAbsent(t.duration / 1000, k -> new ArrayList<>()).add(t);
+      for (Library.Track t : lib.page(0, lib.tracks.size())) add(t);
+    }
+
+    void add(Library.Track t) {
+      if (t != null && !t.clip() && !t.lyrics.trim().isEmpty() && !LyricData.flagged(t, "wrong"))
+        peers.computeIfAbsent(t.duration / 1000, k -> new ArrayList<>()).add(t);
     }
 
     List<Library.Track> near(long duration) {
@@ -254,6 +267,29 @@ final class LyricsAuto {
     }
   }
 
+  /** The same song on two albums, or in two files, is one question. */
+  static String recording(Library.Track t) {
+    Library.Track q = LyricData.query(t);
+    List<String> who = artists(q.artist);
+    return LyricData.norm(q.title) + "|" + (who.isEmpty() ? "" : Lyrics.norm(who.get(0))) + "|"
+        + versions(q.title) + "|" + t.duration / 2000 + "|" + t.startMs + "|" + t.lyricRejected;
+  }
+
+  static Library.Track twin(Library.Track track, Index index) {
+    if (track.clip() || track.duration <= 0) return null;
+    Library.Track best = null;
+    for (Library.Track peer : index.near(track.duration)) {
+      if (peer.id.equals(track.id) || Math.abs(peer.duration - track.duration) > 1000
+          || LyricData.instrumental(peer) || !artistMatches(track, peer.artist)
+          || LyricData.differentVersion(track, peer.title, peer.album)
+          || !sameTitle(track.title, peer.title, track.artist) || !usable(peer.lyrics, track)) continue;
+      boolean timed = LyricData.inspect(peer.lyrics, track.duration).valid();
+      if (timed) return peer;
+      if (best == null) best = peer;
+    }
+    return best;
+  }
+
   static String find(
       Context context, Library.Track source, boolean refresh, Fetcher fetch, Index index)
       throws Exception {
@@ -261,10 +297,23 @@ final class LyricsAuto {
     if (source.id.equals("cool-player-experience-morning-blue"))
       return Library.catalog(context).bundledLyrics("morning-blue.lrc");
     if (!source.clip() && !refresh) {
-      String local = readSidecar(context, source);
+      String local = local(context, source);
       if (local != null) return local;
     }
     Library.Track track = LyricData.query(source);
+    boolean wantsTime = refresh && !LyricData.missing(source) && !LyricData.flagged(source, "wrong")
+        && !LyricData.inspect(source.lyrics, source.duration).valid();
+    if (!refresh || wantsTime) {
+      Library.Track twin = twin(track, index);
+      if (twin != null && !LyricData.rejected(track, LyricData.key(twin.lyrics))
+          && (!refresh || LyricData.inspect(twin.lyrics, track.duration).valid())) {
+        String[] from = twin.lyricSource.split(":", 2);
+        if (from.length == 2 && !from[1].isEmpty() && !LyricData.rejected(track, twin.lyricSource))
+          source.match = Lyrics.Result.of(from[0], from[1], twin.title, twin.artist, twin.album,
+              twin.duration / 1000d, twin.lyrics);
+        return twin.lyrics;
+      }
+    }
     Lyrics.HttpFailure metadataWait = null;
     if (!source.clip() && !track.lyricRecording.isEmpty()) {
       try {
@@ -330,6 +379,10 @@ final class LyricsAuto {
 
   static String raw(JSONObject j) {
     String synced = j.optString("syncedLyrics", "");
+    if (!synced.trim().isEmpty() && !j.isNull("lyricsfile")) {
+      String words = Lyrics.fromLyricsfile(j.optString("lyricsfile", ""));
+      if (!words.isEmpty() && LyricData.body(words).equals(LyricData.body(synced))) return words;
+    }
     if (!synced.trim().isEmpty() && !synced.equals("null")) return synced;
     String plain = j.optString("plainLyrics", "");
     return plain.equals("null") ? "" : plain;
@@ -416,7 +469,7 @@ final class LyricsAuto {
                     Pattern.CASE_INSENSITIVE | Pattern.DOTALL)
                 .matcher(page);
         int checked = 0;
-        while (rows.find() && checked < 5) {
+        while (rows.find() && checked < 3) {
           String body = rows.group(2), id = rows.group(1);
           String title = Lyrics.match("track_title=\"([^\"]*)\"", body);
           String artist = Lyrics.match("artist_disp_nm=\"([^\"]*)\"", body);
@@ -432,6 +485,7 @@ final class LyricsAuto {
             return raw;
           }
         }
+        if (checked > 0) break; // The right song was there; asking by title alone returns it again.
       } catch (Lyrics.HttpFailure e) {
         if (e.status != 404) throw e;
       } catch (InterruptedException | InterruptedIOException e) {

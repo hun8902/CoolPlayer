@@ -9,6 +9,8 @@ import org.json.*;
 /** All decisions concern search metadata, never the name shown in the user's library. */
 final class LyricData {
   static final Pattern STAMP = Pattern.compile("\\[(\\d{1,9}):([0-5]\\d)(?:[.:](\\d{1,3}))?\\]");
+  /** The time of one word inside a line, in either of the two ways it is written. */
+  static final Pattern WORD = Pattern.compile("[<\\[](\\d{1,3}):([0-5]\\d)(?:[.:](\\d{1,3}))?[>\\]]");
   static final Pattern META =
       Pattern.compile("(?i)^\\[(ar|al|ti|by|re|ve|offset|length|au|la|tool|id):[^\\]]*\\]$");
   static final Pattern MALFORMED = Pattern.compile("^\\[\\d+:[^\\]]*\\]");
@@ -64,7 +66,10 @@ final class LyricData {
       prior = first;
       String body = STAMP.matcher(s).replaceAll("").trim();
       if (body.isEmpty()) continue;
+      int end = m.start();
       do {
+        if (!s.substring(end, m.start()).trim().isEmpty()) break; // Word times follow.
+        end = m.end();
         long ms = stamp(m);
         if (!marks.add(ms)) q.reason = "중복 시각";
         q.timed++;
@@ -96,7 +101,7 @@ final class LyricData {
   static String body(String raw) {
     StringBuilder b = new StringBuilder();
     for (String line : raw.split("\\r?\\n"))
-      if (!META.matcher(line.trim()).matches()) b.append(STAMP.matcher(line).replaceAll(""));
+      if (!META.matcher(line.trim()).matches()) b.append(WORD.matcher(STAMP.matcher(line).replaceAll("")).replaceAll(""));
     return norm(b.toString());
   }
 

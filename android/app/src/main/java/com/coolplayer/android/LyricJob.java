@@ -27,13 +27,13 @@ public final class LyricJob extends JobService {
 
   static class Journal extends SQLiteOpenHelper {
     Journal(Context c) {
-      super(c, "lyricJobs.db", null, 3);
+      super(c, "lyricJobs.db", null, 4);
     }
 
     public void onCreate(SQLiteDatabase db) {
       db.execSQL(
           "CREATE TABLE work(id TEXT PRIMARY KEY,run TEXT,op INTEGER,sig TEXT,status TEXT,note"
-              + " TEXT,attempt INTEGER DEFAULT 0,retryAt INTEGER NOT NULL DEFAULT 0,limited INTEGER NOT NULL DEFAULT 0)");
+              + " TEXT,attempt INTEGER DEFAULT 0,retryAt INTEGER NOT NULL DEFAULT 0,limited INTEGER NOT NULL DEFAULT 0,at INTEGER NOT NULL DEFAULT 0)");
     }
 
     public void onUpgrade(SQLiteDatabase d, int from, int to) {
@@ -47,7 +47,38 @@ public final class LyricJob extends JobService {
         d.execSQL("UPDATE work SET status='skipped',note='이전 검색 종료 · 기존 가사 유지',retryAt=0"
             + " WHERE status='waiting' AND op IN (?,?)", new Object[]{UPGRADE, CHECK});
       }
+      if (from < 4 && to >= 4) d.execSQL("ALTER TABLE work ADD COLUMN at INTEGER NOT NULL DEFAULT 0");
     }
+  }
+
+  /** How long a song that no service knows is left alone, unless the user asks for it again. */
+  static final long QUIET = TimeUnit.DAYS.toMillis(30);
+
+  /** What earlier searches already settled: "review" has a find waiting, "none" had no match. */
+  static Map<String, String> settled(Context c, List<Track> tracks, int op) {
+    if (op != FILL && op != UPGRADE || !c.getDatabasePath("lyricJobs.db").exists()) return Collections.emptyMap();
+    try (Journal h = new Journal(c)) {
+      return settled(h.getReadableDatabase(), tracks, op, System.currentTimeMillis());
+    } catch (RuntimeException e) {
+      return Collections.emptyMap();
+    }
+  }
+
+  static Map<String, String> settled(SQLiteDatabase db, List<Track> tracks, int op, long now) {
+    Map<String, String[]> rows = new HashMap<>();
+    try (Cursor row = db.rawQuery("SELECT id,sig,status,op,at FROM work WHERE status IN ('review','none')", null)) {
+      while (row.moveToNext())
+        if (row.getString(2).equals("review") || row.getInt(3) == op && now - row.getLong(4) < QUIET)
+          rows.put(row.getString(0), new String[] {row.getString(1), row.getString(2)});
+    }
+    Map<String, String> out = new HashMap<>();
+    if (rows.isEmpty()) return out;
+    for (Track t : tracks) {
+      String[] row = rows.get(t.id);
+      // An edited title, artist or file is a new question.
+      if (row != null && Objects.equals(row[0], LyricData.signature(t))) out.put(t.id, row[1]);
+    }
+    return out;
   }
 
   static String status(Context c) {
@@ -108,6 +139,44 @@ public final class LyricJob extends JobService {
   }
 
   static final String IDLE = "대기 중인 가사 검색이 없습니다";
+
+  private static final String[] SHAPES = {
+    "남은 곡 %d", "확인 중 %1$d / %2$d", "저장 %d", "검토 %d", "재시도 대기 %d", "완료 %d곡", "못 찾음 %d", "제외 %d",
+    "%d곡", "%d줄", "%s 이후 다시 검색합니다", "%s 이후 재시도", "%s 이후 검색 가능", "%s 요청 제한", "%s 일시 장애",
+    "%1$s 응답 %2$d"
+  };
+
+  /** Statuses and notes are stored and compared as written; this is how they read on screen. */
+  static String shown(Context c, String stored) {
+    if (stored.isEmpty() || AppLanguage.language(c).equals("ko")) return stored;
+    if (stored.contains("\n")) return shownParts(c, stored, "\n");
+    String whole = AppLanguage.text(c, stored);
+    if (!whole.equals(stored)) return whole;
+    if (stored.contains(" · ")) return shownParts(c, stored, " · ");
+    for (String shape : SHAPES) {
+      String pattern = "\\Q" + shape.replaceAll("%(\\d\\$)?d", "\\\\E(\\\\d+)\\\\Q")
+          .replaceAll("%(\\d\\$)?s", "\\\\E(.+?)\\\\Q") + "\\E";
+      java.util.regex.Matcher m = java.util.regex.Pattern.compile(pattern).matcher(stored);
+      if (!m.matches()) continue;
+      Object[] values = new Object[m.groupCount()];
+      for (int i = 0; i < values.length; i++) {
+        String part = m.group(i + 1);
+        values[i] = part.matches("\\d{1,9}") ? (Object) Integer.valueOf(part) : shown(c, part);
+      }
+      return String.format(Locale.getDefault(), AppLanguage.text(c, shape), values);
+    }
+    // A review note joins its reason and the kind of lyrics with a space.
+    for (String kind : new String[] {"싱크 가사", "싱크 없음", "싱크 오류", "일부 줄에 시간 없음", "연주곡"})
+      if (stored.endsWith(" " + kind))
+        return (shown(c, stored.substring(0, stored.length() - kind.length() - 1)) + " " + AppLanguage.text(c, kind)).trim();
+    return stored;
+  }
+
+  private static String shownParts(Context c, String stored, String between) {
+    String[] parts = stored.split(between, -1);
+    for (int i = 0; i < parts.length; i++) parts[i] = shown(c, parts[i]);
+    return String.join(between, parts);
+  }
 
   static boolean transientStatus(String label) {
     return label.startsWith("확인 중") || label.startsWith("검색 준비") || label.startsWith("Wi-Fi 대기")
@@ -201,6 +270,10 @@ public final class LyricJob extends JobService {
   }
 
   static void enqueue(Context context, List<Track> tracks, int op, boolean automatic) {
+    enqueue(context, tracks, op, automatic, false);
+  }
+
+  static void enqueue(Context context, List<Track> tracks, int op, boolean automatic, boolean again) {
     Context c = context.getApplicationContext();
     List<Track> snapshots = new ArrayList<>();
     for (Track t : tracks) if (t != null) snapshots.add(t.copy());
@@ -211,10 +284,12 @@ public final class LyricJob extends JobService {
             SQLiteDatabase db = h.getWritableDatabase();
             String run = op == UNDO ? prefs(c).getString("last", "") : UUID.randomUUID().toString();
             int prior = pending(db);
+            Map<String, String> settled = again || op != FILL && op != UPGRADE
+                ? Collections.emptyMap() : settled(db, snapshots, op, System.currentTimeMillis());
             db.beginTransaction();
             try {
               for (Track t : snapshots) {
-                if (!eligible(t, op)) continue;
+                if (!eligible(t, op) || settled.containsKey(t.id)) continue;
                 db.execSQL(
                     "INSERT OR REPLACE INTO work(id,run,op,sig,status,note) SELECT"
                         + " ?,?,?,?,'waiting','대기' WHERE NOT EXISTS(SELECT 1 FROM work WHERE id=?"
@@ -228,7 +303,8 @@ public final class LyricJob extends JobService {
             if (pending(db) > prior) {
               if (op != UNDO) prefs(c).edit().putString("last", run).apply();
               if (!automatic || !prefs(c).getBoolean("paused", false) || prior == 0) schedule(c);
-            } else if (prior == 0) prefs(c).edit().putString("status", "대상 곡이 없습니다").apply();
+            } else if (prior == 0) prefs(c).edit().putString("status", settled.isEmpty() ? "검색할 곡이 없습니다"
+                : "이미 검색한 곡이라 다시 요청하지 않았습니다").apply();
           } catch (Exception e) {
             prefs(c).edit().putString("status", "작업 목록 저장 실패").apply();
           } finally {
@@ -245,10 +321,10 @@ public final class LyricJob extends JobService {
           try (Journal h = new Journal(c)) {
             SQLiteDatabase db = h.getWritableDatabase();
             db.execSQL(
-                "UPDATE work SET status='waiting',attempt=0,retryAt=0,limited=0,note='재시도' WHERE status='failed'");
+                "UPDATE work SET status='waiting',attempt=0,retryAt=0,limited=0,note='재시도' WHERE status IN ('failed','none')");
             prune(c, db);
             if (pending(db) > 0) schedule(c);
-            else prefs(c).edit().putString("status", "실패한 곡이 없습니다").apply();
+            else prefs(c).edit().putString("status", "다시 검색할 곡이 없습니다").apply();
           } catch (Exception e) {
             prefs(c).edit().putString("status", "재시도 목록을 읽지 못했습니다").apply();
           } finally {
@@ -322,16 +398,32 @@ public final class LyricJob extends JobService {
     return new java.text.SimpleDateFormat("MM/dd HH:mm", Locale.getDefault()).format(new Date(at));
   }
 
-  // A rate limit is not a failed match. Allow one delayed pass, then leave it for manual retry.
+  static final int PATIENCE = 6;
+
+  // A rate limit is not a failed match, and it says nothing about the song. Wait longer each time.
   static boolean defer(SQLiteDatabase db, Item item, Lyrics.HttpFailure limit) {
-    if (item.limited > 0) {
-      mark(db, item, "failed", limit.getMessage() + " · 자동 재시도 종료");
+    if (item.limited >= PATIENCE) {
+      mark(db, item, "failed", limit.getMessage() + " · 나중에 다시 검색해 주세요");
       return false;
     }
-    long at = Math.max(limit.until, System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(15));
-    db.execSQL("UPDATE work SET note=?,retryAt=?,limited=1 WHERE id IS ? AND run IS ? AND status='waiting'",
+    long at = Math.max(limit.until,
+        System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(15L << Math.min(4, item.limited)));
+    db.execSQL("UPDATE work SET note=?,retryAt=?,limited=limited+1 WHERE id IS ? AND run IS ? AND status='waiting'",
         new Object[] {limit.getMessage() + " · " + retryTime(at) + " 이후 재시도", at, item.id, item.run});
     return true;
+  }
+
+  /** While the services rest, nothing is asked and no song is charged for it. */
+  static long resting(Context c) {
+    Lyrics.HttpFailure main = cooldown(c, "lrclib.net"), other = cooldown(c, "music.bugs.co.kr");
+    if (main == null) return 0;
+    if (other != null) return Math.min(main.until, other.until);
+    return main.until - System.currentTimeMillis() < TimeUnit.MINUTES.toMillis(20) ? main.until : 0;
+  }
+
+  static void hold(SQLiteDatabase db, long until) {
+    db.execSQL("UPDATE work SET retryAt=? WHERE status='waiting' AND op<>? AND retryAt<?",
+        new Object[] {until, UNDO, until});
   }
 
   static Lyrics.HttpFailure cooldown(Context c, String host) {
@@ -351,18 +443,35 @@ public final class LyricJob extends JobService {
   }
 
   static String fetch(Context c, String url, LyricsAuto.Fetcher network) throws Exception {
+    return fetch(c, url, network, LyricCache.FOUND);
+  }
+
+  static String fetch(Context c, String url, LyricsAuto.Fetcher network, long maxAge) throws Exception {
     if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException();
     SharedPreferences p = prefs(c);
     String host = new java.net.URL(url).getHost();
+    String known = LyricCache.get(c, url, maxAge);
+    if (known != null) {
+      if (known.isEmpty()) throw new Lyrics.HttpFailure(404, host, 0);
+      return known;
+    }
     String key = "cooldown:" + host;
     Lyrics.HttpFailure restricted = cooldown(c, host);
     if (restricted != null) throw restricted;
     try {
-      return network.get(url);
+      String answer = network.get(url);
+      LyricCache.put(c, url, answer);
+      return answer;
     } catch (Lyrics.HttpFailure e) {
-      if (e.cooling())
-        p.edit().putLong(key, e.until).putInt(key + ":code", e.status).apply();
-      throw e;
+      if (e.status == 404) LyricCache.put(c, url, "");
+      if (!e.cooling()) throw e;
+      long now = System.currentTimeMillis();
+      // Being turned away again soon after a pause means the pause was too short.
+      int strikes = now - p.getLong(key, 0) < TimeUnit.HOURS.toMillis(1) ? p.getInt(key + ":strikes", 0) + 1 : 1;
+      long wait = strikes == 1 ? 0 : TimeUnit.MINUTES.toMillis(Math.min(60, 1L << 2 * (strikes - 1)));
+      Lyrics.HttpFailure pause = new Lyrics.HttpFailure(e.status, host, Math.max(e.until, now + wait), e.candidate);
+      p.edit().putLong(key, pause.until).putInt(key + ":code", e.status).putInt(key + ":strikes", strikes).apply();
+      throw pause;
     }
   }
 
@@ -370,8 +479,8 @@ public final class LyricJob extends JobService {
     long at = "waiting".equals(status)
         ? System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(i.attempt == 0 ? 2 : 10) : 0;
     db.execSQL(
-        "UPDATE work SET status=?,note=?,attempt=attempt+1,retryAt=? WHERE id IS ? AND run IS ?",
-        new Object[] {status, note, at, i.id, i.run});
+        "UPDATE work SET status=?,note=?,attempt=attempt+1,retryAt=?,at=? WHERE id IS ? AND run IS ?",
+        new Object[] {status, note, at, System.currentTimeMillis(), i.id, i.run});
   }
 
   static void auto(Context c, List<Track> songs) {
@@ -468,6 +577,7 @@ public final class LyricJob extends JobService {
     LyricsAuto.Index index = new LyricsAuto.Index(store.catalog());
     int total = pending(db), done = 0, saved = 0, reviews = 0, failures = 0;
     int checked = 0, deferred = total - due.size();
+    Map<String, String> missed = new HashMap<>();
     for (Item item : due) {
       if (stop.get() || prefs(c).getBoolean("paused", false)) return true;
       if (prefs(c).getBoolean("wifi", false) && !wifi(c)) {
@@ -482,6 +592,18 @@ public final class LyricJob extends JobService {
       }
       if (!eligible(t, item.op)) {
         mark(db, item, "skipped", "기존 가사 유지");
+        done++;
+        continue;
+      }
+      if (item.op != UNDO && resting(c) > 0) {
+        hold(db, resting(c));
+        waitingNotice(c, db, pending(db), done, total);
+        return true;
+      }
+      String recording = item.op + LyricsAuto.recording(t);
+      if (item.op != UNDO && item.op != CHECK && missed.containsKey(recording)) {
+        mark(db, item, "none", missed.get(recording));
+        failures++;
         done++;
         continue;
       }
@@ -544,7 +666,10 @@ public final class LyricJob extends JobService {
           ok = LyricFiles.commit(c, t, after, offset, offset, stop::get);
         }
         if (stop.get() && !ok) return true;
-        if (ok) saved++;
+        if (ok) {
+          saved++;
+          if (item.op != UNDO) index.add(store.catalog().find(item.id));
+        }
         mark(
             db,
             item,
@@ -578,7 +703,10 @@ public final class LyricJob extends JobService {
           continue;
         }
         failures++;
-        mark(db, item, "failed", reason);
+        boolean unknown = !transientError && e.getClass() == IOException.class && e.getCause() == null
+            && reason.equals(e.getMessage());
+        if (unknown) missed.put(recording, reason);
+        mark(db, item, unknown ? "none" : "failed", reason);
       }
       done++;
     }
@@ -598,7 +726,7 @@ public final class LyricJob extends JobService {
               + saved
               + " · 검토 "
               + reviews
-              + " · 실패 "
+              + " · 못 찾음 "
               + failures
               + " · 제외 "
               + (done - saved - reviews - failures),

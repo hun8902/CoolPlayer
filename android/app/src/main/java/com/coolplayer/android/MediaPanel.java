@@ -58,7 +58,7 @@ final class MediaPanel {
     parent.addView(frame, new LinearLayout.LayoutParams(-1, 0, 1));
     TextureView view = screen = new TextureView(a);
     view.setKeepScreenOn(true);
-    view.setContentDescription("동영상 · 눌러서 음악 모드로 전환");
+    view.setContentDescription(a.tr("동영상 · 눌러서 음악 모드로 전환"));
     frame.addView(view, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
     view.setOnClickListener(v -> toggle());
     view.setOnLongClickListener(
@@ -125,8 +125,8 @@ final class MediaPanel {
   void menu(Library.Track t) {
     ArrayList<String> names = new ArrayList<>();
     if (t.video) names.add("동영상으로 재생");
-    names.add("시간표로 곡 나누기");
-    names.add("구간 추출");
+    names.add("긴 음원을 곡별로 나누기");
+    names.add("음원 파일로 저장");
     names.add("앨범아트와 가사 찾기");
     if (t.video) names.add("영상 설정");
     new SheetDialog.Builder(a)
@@ -150,7 +150,7 @@ final class MediaPanel {
               }
               switch (i - (t.video ? 1 : 0)) {
                 case 0:
-                  split(t, "");
+                  Concert.show(a.studio, t);
                   break;
                 case 1:
                   range(t);
@@ -166,72 +166,125 @@ final class MediaPanel {
         .show();
   }
 
+  /** The timetable typed as text. The names are looked over once more before anything is saved. */
   void split(Library.Track src, String text) {
-    LinearLayout box = a.column();
-    EditText field = new EditText(a);
-    field.setHint("00:00 가수 - 첫 곡\n04:12 가수 - 두 번째 곡\n1:03:05 앙코르");
-    field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-    field.setGravity(Gravity.TOP);
-    field.setMinLines(6);
-    field.setMaxLines(12);
-    field.setText(text);
-    box.addView(field);
-    new SheetDialog.Builder(a)
-        .setTitle("시간표로 곡 나누기")
-        .setView(box)
-        .setMessage("한 줄에 시작 시각과 곡명을 입력하세요. 다음 시작 시각이 앞 곡의 끝입니다. 원본은 유지합니다.")
-        .validate(() -> {
-          try { Chapters.parse(src, field.getText().toString()); return true; }
-          catch (IllegalArgumentException e) { field.setError(e.getMessage()); return false; }
-        })
-        .setPositiveButton(
-            "미리 보기",
-            (d, w) -> {
-              String input = field.getText().toString();
-              try {
-                ArrayList<Library.Track> parts = Chapters.parse(src, input);
-                StringBuilder list = new StringBuilder();
-                for (Library.Track t : parts)
-                  list.append(Library.time(t.startMs - src.startMs))
-                      .append("  ")
-                      .append(t.title)
-                      .append("  ·  ")
-                      .append(Library.time(t.duration))
-                      .append('\n');
-                new SheetDialog.Builder(a)
-                    .setTitle(parts.size() + "곡 · 재생목록 만들기")
-                    .setMessage(list.toString())
-                    .setNegativeButton("수정", (dd, ww) -> split(src, input))
-                    .setPositiveButton("추가", (dd, ww) -> commit(src, parts))
-                    .show();
-              } catch (IllegalArgumentException e) {
-                a.toast(e.getMessage());
-                split(src, input);
-              }
-            })
-        .setNegativeButton("취소", null)
-        .show();
+    split(src, text, Collections.emptyList());
+  }
+
+  /** @param before the songs being changed, when this recording was split earlier. */
+  void split(Library.Track src, String text, List<Library.Track> before) {
+    Panel p = new Panel(a, before.isEmpty() ? "긴 음원을 곡별로 나누기" : "나눈 곡의 이름과 시간 고치기");
+    p.note("한 줄에 시작 시간과 곡 이름을 입력해 주세요. 다음 곡이 시작하는 곳에서 앞 곡이 끝납니다. 원본 파일은 바뀌지 않습니다.");
+    Panel.Field field = p.text("시간표", text).lines(8);
+    field.input.setHint(a.tr("00:00 가수 - 첫 곡\n04:12 가수 - 두 번째 곡\n1:03:05 앙코르"));
+    field.input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+    field.input.setMaxLines(14);
+    field.rule(v -> {
+      try {
+        Chapters.parse(src, v);
+        return null;
+      } catch (IllegalArgumentException e) {
+        return Chapters.words(a, e);
+      }
+    });
+    p.show("다음", () -> {
+      Concert.names(a.studio, src, Chapters.parse(src, field.text()), "", before);
+      return null;
+    });
   }
 
   void commit(Library.Track src, ArrayList<Library.Track> parts) {
+    commit(src, parts, Collections.emptyList(), Collections.emptyList());
+  }
+
+  /** Of the songs that share some of the sound, the one that began closest to where this one begins. */
+  private static Library.Track nearest(List<Library.Track> from, Library.Track part) {
+    Library.Track best = null;
+    long least = Long.MAX_VALUE;
+    for (Library.Track t : from) {
+      long apart = Math.abs(t.startMs - part.startMs);
+      if (Math.min(t.endMs, part.endMs) > Math.max(t.startMs, part.startMs) && apart < least) {
+        least = apart;
+        best = t;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * @param search the parts to look up lyrics for once they are saved.
+   * @param before songs from an earlier split. They keep their lyrics, stars and playlists and only
+   *     get new times; the ones that are no longer needed leave the library.
+   */
+  void commit(Library.Track src, ArrayList<Library.Track> parts, List<Library.Track> search, List<Library.Track> before) {
     if (a.library.find(src.id) == null || LibraryStore.get(a).failure != null) return;
     HashMap<String, Library.Track> known = new HashMap<>();
     for (Library.Track t : a.library.tracks) if (t.clip()) known.put(t.mediaKey(), t);
+    List<Library.Track> left = new ArrayList<>(), original = new ArrayList<>();
+    ArrayList<String> old = new ArrayList<>();
+    for (Library.Track t : before)
+      if (a.library.find(t.id) == t) {
+        left.add(t);
+        original.add(t.copy());
+        old.add(t.id);
+      }
+    for (Library.Track t : parts) left.remove(known.get(t.mediaKey()));
     ArrayList<String> ids = new ArrayList<>();
     ArrayList<Library.Track> saved = new ArrayList<>();
+    Set<String> moved = new HashSet<>(), dropped = new HashSet<>();
+    SharedPreferences settings = a.getSharedPreferences("settings", 0);
+    SharedPreferences.Editor offsets = settings.edit(), back = settings.edit(), positions = a.getSharedPreferences("positions", 0).edit();
     for (Library.Track t : parts) {
-      Library.Track item = known.get(t.mediaKey());
+      Library.Track item = known.get(t.mediaKey()), near = item == null ? nearest(left, t) : null;
+      if (near != null) {
+        left.remove(near);
+        item = near.copy();
+        item.startMs = t.startMs;
+        item.endMs = t.endMs;
+        item.duration = t.duration;
+        if (near.startMs != t.startMs && !near.lyrics.isEmpty()) {
+          String key = "offset:" + near.id;
+          long at = settings.getLong(key, 0);
+          offsets.putLong(key, at + near.startMs - t.startMs);
+          back.putLong(key, at);
+        }
+        positions.remove(near.id);
+        moved.add(near.id);
+        a.library.replace(item);
+      }
       if (item == null) {
         item = t;
         a.library.append(item);
+      } else {
+        item.title = t.title;
+        item.artist = t.artist;
+        item.album = t.album;
+        item.number = t.number;
+        if (item.art.isEmpty()) item.art = t.art;
+        item.invalidate();
       }
       ids.add(item.id);
-      saved.add(item);
+      if (search.contains(t)) saved.add(item);
     }
-    String name = src.title;
-    int n = 2;
-    while (a.library.playlists.containsKey(name) && !a.library.playlists.get(name).equals(ids))
-      name = src.title + " (" + (n++) + ")";
+    offsets.apply();
+    positions.apply();
+    String name = null;
+    if (!old.isEmpty())
+      for (Map.Entry<String, ArrayList<String>> e : a.library.playlists.entrySet())
+        if (e.getValue().equals(old)) name = e.getKey();
+    for (Library.Track t : left) dropped.add(t.id);
+    if (!dropped.isEmpty()) {
+      a.library.tracks.removeIf(t -> dropped.contains(t.id));
+      for (ArrayList<String> list : a.library.playlists.values()) list.removeAll(dropped);
+      a.library.reindex();
+      PlaybackService.removeDeleted(dropped);
+    }
+    if (name == null) {
+      name = src.title;
+      int n = 2;
+      while (a.library.playlists.containsKey(name) && !a.library.playlists.get(name).equals(ids))
+        name = src.title + " (" + (n++) + ")";
+    }
     a.library.playlists.put(name, ids);
     a.playlistFilter = name;
     a.albumFilter = a.query = "";
@@ -240,7 +293,23 @@ final class MediaPanel {
     a.library.save(
         null,
         ok -> {
-          if (ok && !a.destroyed) offer(saved);
+          if (!ok || a.destroyed) return;
+          FolderSync.reload(a.getApplicationContext(), moved);
+          if (dropped.isEmpty()) a.toast(TagEditor.say(a, "%1$d곡으로 나눠 재생목록에 담았습니다.", ids.size()));
+          else a.undo.show(TagEditor.say(a, "%1$d곡으로 바꾸고, 합친 %2$d곡은 보관함에서 뺐습니다.", ids.size(), dropped.size()), () -> {
+            back.apply();
+            Set<String> changed = new HashSet<>();
+            for (Library.Track t : original)
+              if (a.library.find(t.id) != null) {
+                a.library.replace(t);
+                changed.add(t.id);
+              }
+            LibraryStore.get(a).undo(a); // Brings the removed songs and the lists back, and saves.
+            FolderSync.reload(a.getApplicationContext(), changed);
+          });
+          if (saved.isEmpty()) return;
+          LyricJob.enqueue(a, saved, LyricJob.FILL);
+          a.lyricTools.progress();
         });
     a.render();
   }
@@ -255,78 +324,182 @@ final class MediaPanel {
     return field;
   }
 
-  void range(Library.Track t) {
-    LinearLayout box = a.column();
-    EditText start = time("시작", 0), end = time("종료", t.duration);
-    box.addView(a.text(a.tr("시작  ·  분:초.밀리초"), 13, a.muted));
-    box.addView(start);
-    box.addView(a.text(a.tr("종료"), 13, a.muted));
-    box.addView(end);
-    if (a.current() == t) {
-      box.addView(
-          a.button(
-              "현재 위치를 시작으로", () -> start.setText(Chapters.time(a.player.getCurrentPosition()))));
-      box.addView(
-          a.button("현재 위치를 끝으로", () -> end.setText(Chapters.time(a.player.getCurrentPosition()))));
+  /** The format and quality of a new file. The last choice is offered again. */
+  final class Format {
+    final AudioExport.Mode[] modes = {AudioExport.Mode.MP3, AudioExport.Mode.AAC, AudioExport.Mode.FLAC,
+        AudioExport.Mode.WAV, AudioExport.Mode.ORIGINAL};
+    final Map<AudioExport.Mode, View> qualities = new EnumMap<>(AudioExport.Mode.class);
+    final Map<AudioExport.Mode, Integer> rates = new EnumMap<>(AudioExport.Mode.class);
+    final TextView about;
+    final java.util.function.LongSupplier length;
+    AudioExport.Mode mode = AudioExport.Mode.MP3;
+
+    Format(Panel p, java.util.function.LongSupplier length) {
+      this.length = length;
+      SharedPreferences last = a.getSharedPreferences("settings", 0);
+      int selected = 0;
+      for (int i = 0; i < modes.length; i++)
+        if (modes[i].name().equals(last.getString("export.mode", ""))) selected = i;
+      mode = modes[selected];
+      p.choice("파일 형식", new String[] {"MP3", "M4A (AAC)", "FLAC", "WAV", "원본 그대로"}, selected, i -> {
+        mode = modes[i];
+        draw();
+      });
+      for (AudioExport.Mode m : new AudioExport.Mode[] {AudioExport.Mode.MP3, AudioExport.Mode.AAC}) {
+        int[] choices = AudioExport.rates(m);
+        int saved = last.getInt("export.kbps." + m, AudioExport.DEFAULT_KBPS), at = -1;
+        String[] names = new String[choices.length];
+        for (int i = 0; i < choices.length; i++) {
+          names[i] = choices[i] + " kbps";
+          if (choices[i] == saved || choices[i] == AudioExport.DEFAULT_KBPS && at < 0) at = i;
+        }
+        rates.put(m, choices[at]);
+        Panel inner = new Panel(a, "");
+        inner.section("음질 · 숫자가 클수록 좋고 파일이 커집니다");
+        inner.choice("", names, at, i -> {
+          rates.put(m, choices[i]);
+          draw();
+        });
+        inner.box.setPadding(0, a.dp(18), 0, 0);
+        qualities.put(m, inner.box);
+        p.view(inner.box);
+      }
+      p.note("");
+      about = (TextView) p.box.getChildAt(p.box.getChildCount() - 1);
+      about.setPadding(a.dp(4), a.dp(12), a.dp(4), a.dp(4));
+      draw();
     }
-    new SheetDialog.Builder(a)
-        .setTitle("구간 추출")
-        .setView(box)
-        .setMessage("원본 그대로 복사하면 시작과 끝이 조금 달라질 수 있습니다. M4A나 MP3를 고르면 파일을 다시 인코딩합니다.")
-        .validate(() -> {
-          EditText field = start;
-          try {
-            long from = Chapters.millis(start.getText().toString());
-            field = end;
-            long to = Chapters.millis(end.getText().toString());
-            if (to <= t.duration && to - from >= 250) return true;
-            field.setError(a.tr("곡 안에서 0.25초 이상 선택하세요."));
-          } catch (IllegalArgumentException e) {
-            field.setError(e.getMessage());
-          }
-          field.requestFocus();
-          return false;
-        })
-        .setPositiveButton(
-            "형식 선택",
-            (d, w) -> {
-              try {
-                long from = Chapters.millis(start.getText().toString()),
-                    to = Chapters.millis(end.getText().toString());
-                if (to > t.duration || to - from < 250)
-                  throw new IllegalArgumentException("곡 안에서 0.25초 이상 선택하세요.");
-                new SheetDialog.Builder(a)
-                    .setTitle("추출 형식")
-                    .setItems(
-                        new String[] {
-                          "원본 그대로 복사", "M4A · AAC", "MP3", "WAV · PCM 16", "FLAC · PCM 16"
-                        },
-                        (dd, ww) -> extract(t, from, to, AudioExport.Mode.values()[ww]))
-                    .show();
-              } catch (IllegalArgumentException e) {
-                a.toast(e.getMessage());
-              }
-            })
-        .setNegativeButton("취소", null)
-        .show();
+
+    int kbps() { return rates.getOrDefault(mode, 0); }
+
+    void draw() {
+      for (Map.Entry<AudioExport.Mode, View> e : qualities.entrySet())
+        e.getValue().setVisibility(e.getKey() == mode ? View.VISIBLE : View.GONE);
+      String words;
+      switch (mode) {
+        case MP3: words = "거의 모든 기기에서 재생됩니다."; break;
+        case AAC: words = "MP3와 비슷한 크기에서 소리가 조금 더 좋습니다."; break;
+        case FLAC: words = "음질이 떨어지지 않습니다. 파일이 큽니다."; break;
+        case WAV: words = "압축하지 않아 파일이 가장 큽니다. 표지와 곡 정보를 보여 주지 않는 앱이 많습니다."; break;
+        default: words = "변환하지 않고 그대로 복사합니다. 시작과 끝이 조금 달라질 수 있습니다.";
+      }
+      long size = kbps() * Math.max(0, length.getAsLong()) / 8;
+      about.setText(a.tr(words) + (size == 0 ? "" : "\n" + TagEditor.say(a, "예상 크기 약 %1$s",
+          android.text.format.Formatter.formatShortFileSize(a, size))));
+    }
+
+    void remember() {
+      SharedPreferences.Editor e = a.getSharedPreferences("settings", 0).edit().putString("export.mode", mode.name());
+      if (kbps() > 0) e.putInt("export.kbps." + mode, kbps());
+      e.apply();
+    }
   }
 
-  void extract(Library.Track source, long from, long to, AudioExport.Mode mode) {
-    SharedPreferences p = ExportService.state(a);
-    if (p.contains("source") || ExportService.busy) {
-      exportStatus();
+  /** Whether another export is still waiting. It is shown instead of starting a second one. */
+  private boolean occupied() {
+    if (TagEditor.busy.get()) {
+      a.toast("다른 파일을 저장하고 있습니다. 끝난 뒤 다시 시도해 주세요.");
+      return true;
+    }
+    if (!ExportService.busy && !ExportService.state(a).contains("source")) return false;
+    exportStatus();
+    return true;
+  }
+
+  /** One file per song, in a folder the user picks. */
+  void export(List<Library.Track> tracks) {
+    ArrayList<String> ids = new ArrayList<>();
+    long[] length = {0};
+    Library.Track only = null;
+    for (Library.Track t : tracks) {
+      if (t == null || t.missing || t.duration <= 0) continue;
+      ids.add(t.id);
+      length[0] += t.duration;
+      only = t;
+    }
+    if (ids.isEmpty()) {
+      a.toast("파일로 저장할 수 있는 곡이 없습니다.");
       return;
     }
-    p.edit()
+    if (tracks.size() == 1) {
+      range(only);
+      return;
+    }
+    if (occupied()) return;
+    Panel p = new Panel(a, TagEditor.say(a, "%1$d곡을 파일로 저장", ids.size()));
+    p.note("선택한 폴더에 곡마다 파일을 하나씩 만듭니다. 제목, 가수, 앨범, 표지, 가사도 함께 들어갑니다. 원본 파일은 바뀌지 않습니다.");
+    if (ids.size() < tracks.size())
+      p.note(TagEditor.say(a, "파일을 찾을 수 없는 %1$d곡은 빼고 저장합니다.", tracks.size() - ids.size()));
+    Format format = new Format(p, () -> length[0]);
+    p.show("저장할 폴더 선택", () -> {
+      format.remember();
+      a.getSharedPreferences("export_draft", 0).edit().putString("ids", new JSONArray(ids).toString())
+          .putString("mode", format.mode.name()).putInt("kbps", format.kbps()).apply();
+      try {
+        a.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), 304);
+        return null;
+      } catch (ActivityNotFoundException e) {
+        return "폴더를 고를 수 있는 앱이 없습니다.";
+      }
+    });
+  }
+
+  private String checkTime(Library.Track t, String text) {
+    try {
+      return Chapters.millis(text) > t.duration ? "곡 길이보다 긴 시간입니다." : null;
+    } catch (IllegalArgumentException e) {
+      return Chapters.words(a, e);
+    }
+  }
+
+  void range(Library.Track t) {
+    if (occupied()) return;
+    Panel p = new Panel(a, "음원 파일로 저장");
+    p.note("새 파일을 만듭니다. 원본 파일은 바뀌지 않습니다. 일부만 저장하려면 시작과 끝을 바꿔 주세요.");
+    Panel.Field start = p.text("시작", Chapters.time(0)).rule(v -> checkTime(t, v));
+    Panel.Field end = p.text("끝", Chapters.time(t.duration)).rule(v -> checkTime(t, v));
+    if (a.current() == t && a.player != null) {
+      p.space(8);
+      p.action("clock", "지금 듣는 위치를 시작으로", () -> start.input.setText(Chapters.time(a.player.getCurrentPosition())));
+      p.action("clock", "지금 듣는 위치를 끝으로", () -> end.input.setText(Chapters.time(a.player.getCurrentPosition())));
+    }
+    Format format = new Format(p, () -> {
+      try {
+        return Chapters.millis(end.text()) - Chapters.millis(start.text());
+      } catch (IllegalArgumentException e) {
+        return 0;
+      }
+    });
+    android.text.TextWatcher watcher = new android.text.TextWatcher() {
+      public void beforeTextChanged(CharSequence s, int from, int count, int after) {}
+      public void onTextChanged(CharSequence s, int from, int before, int count) {}
+      public void afterTextChanged(android.text.Editable s) { format.draw(); }
+    };
+    start.input.addTextChangedListener(watcher);
+    end.input.addTextChangedListener(watcher);
+    p.show("파일 만들기", () -> {
+      long from = Chapters.millis(start.text()), to = Chapters.millis(end.text());
+      if (to - from < 250) return "끝은 시작보다 0.25초 이상 뒤여야 합니다.";
+      format.remember();
+      extract(t, from, to, format.mode, format.kbps());
+      return null;
+    });
+  }
+
+  void extract(Library.Track source, long from, long to, AudioExport.Mode mode, int kbps) {
+    if (occupied()) return;
+    ExportService.state(a).edit()
         .clear()
         .putString("source", source.id)
         .putString("uri", source.uri)
         .putString("title", source.title)
+        .putString("name", AudioExport.fileName(source))
         .putLong("from", source.startMs + from)
         .putLong("to", source.startMs + to)
         .putBoolean("full", from == 0 && to == source.duration)
         .putInt("audio", Math.max(0, VideoLab.delay(a.studio.get("audio." + source.id))))
         .putString("mode", mode.name())
+        .putInt("kbps", kbps)
         .apply();
     ExportService.start(a, null);
     watch(true);
@@ -337,13 +510,19 @@ final class MediaPanel {
   void watch(boolean autoSave) {
     if (watching) return;
     watching = true;
-    TextView label = a.text("준비 중…", 15, a.ink);
+    LinearLayout box = a.column();
+    TextView label = a.text("준비하고 있습니다", 15, a.ink);
+    label.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(10));
+    ProgressBar bar = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
+    bar.setIndeterminate(true);
+    box.addView(label);
+    box.addView(bar, new LinearLayout.LayoutParams(-1, a.dp(24)));
+    box.addView(a.text("창을 닫아도 계속 진행합니다.", 13, a.muted));
     SheetDialog.Builder b =
         new SheetDialog.Builder(a)
-            .setTitle("음원 추출")
-            .setView(label)
-            .setNegativeButton("백그라운드로", null);
-    if (autoSave) b.setNeutralButton("중지", (d, w) -> ExportService.stop.set(true));
+            .setTitle(autoSave ? "음원 파일 만드는 중" : "음원 파일 저장 중")
+            .setView(box);
+    if (autoSave) b.setNeutralButton("멈추기", (d, w) -> ExportService.stop.set(true));
     SheetDialog dialog = b.show();
     dialog.setOnDismissListener(d -> watching = false);
     a.handler.postDelayed(
@@ -351,7 +530,11 @@ final class MediaPanel {
           public void run() {
             if (a.destroyed || !dialog.isShowing()) return;
             if (ExportService.busy) {
-              label.setText(autoSave ? "추출 중 " + ExportService.progress + "%" : "저장 중…");
+              if (autoSave) {
+                bar.setIndeterminate(ExportService.progress == 0);
+                bar.setProgress(ExportService.progress);
+                label.setText(ExportService.now + (ExportService.now.isEmpty() ? "" : "\n") + ExportService.progress + "%");
+              }
               a.handler.postDelayed(this, 350);
               return;
             }
@@ -364,6 +547,31 @@ final class MediaPanel {
         300);
   }
 
+  private void batchResult(SharedPreferences p) {
+    int saved = p.getInt("batchDone", 0), plain = p.getInt("untagged", 0);
+    JSONArray failed;
+    try {
+      failed = new JSONArray(p.getString("failed", "[]"));
+    } catch (JSONException e) {
+      failed = new JSONArray();
+    }
+    p.edit().clear().apply();
+    String done = TagEditor.say(a, "%1$d곡을 파일로 저장했습니다.", saved);
+    if (failed.length() == 0 && plain == 0) {
+      a.toast(done);
+      return;
+    }
+    StringBuilder b = new StringBuilder(done);
+    if (plain > 0) b.append("\n").append(TagEditor.say(a, "%1$d곡에는 곡 정보와 표지를 넣지 못했습니다.", plain));
+    if (failed.length() > 0) {
+      b.append("\n\n").append(TagEditor.say(a, "%1$d곡은 저장하지 못했습니다. 재생되는 파일인지 확인해 주세요.", failed.length()));
+      for (int i = 0; i < Math.min(8, failed.length()); i++) b.append("\n· ").append(failed.optString(i));
+      if (failed.length() > 8) b.append("\n").append(TagEditor.say(a, "외 %1$d곡", failed.length() - 8));
+    }
+    new SheetDialog.Builder(a).setTitle(failed.length() == 0 ? "저장했습니다" : "일부만 저장했습니다")
+        .setMessage(b.toString()).setNegativeButton("닫기", null).show();
+  }
+
   void exportStatus() {
     SharedPreferences p = ExportService.state(a);
     if (ExportService.busy) {
@@ -371,8 +579,7 @@ final class MediaPanel {
       return;
     }
     if (p.contains("batchDone")) {
-      a.toast(p.getInt("batchDone", 0) + "곡 저장 완료");
-      p.edit().remove("batchDone").apply();
+      batchResult(p);
       return;
     }
     if (p.contains("saved")) {
@@ -384,21 +591,21 @@ final class MediaPanel {
       return;
     }
     if (!p.contains("source")) {
-      a.toast("대기 중인 작업이 없습니다.");
+      a.toast("진행 중인 작업이 없습니다.");
       return;
     }
     File f = ExportService.staged(a);
-    boolean ready = f != null && f.isFile();
+    boolean ready = f != null && f.isFile(), batch = p.contains("batch");
+    StringBuilder words = new StringBuilder(p.getString("title", ""));
+    if (batch) words.append("\n").append(TagEditor.say(a, "%1$d곡까지 마쳤습니다. 나머지 곡부터 이어서 만듭니다.", p.getInt("index", 0)));
+    if (ready) words.append("\n").append(a.tr("파일은 다 만들었습니다. 저장할 위치만 고르면 됩니다."));
+    if (!p.getString("error", "").isEmpty()) words.append("\n\n").append(a.tr(p.getString("error", "")));
     new SheetDialog.Builder(a)
-        .setTitle(ready ? "저장할 위치 선택" : "음원 추출 다시 시도")
-        .setMessage(
-            p.getString("title", "")
-                + (p.contains("batch") ? " · " + p.getInt("index", 0) + "곡 완료 · 미완료 곡부터 재개" : "")
-                + "\n"
-                + p.getString("error", ""))
+        .setTitle(ready ? "저장할 위치 선택" : "파일을 다 만들지 못했습니다")
+        .setMessage(words.toString())
         .setNegativeButton("닫기", null)
         .setNeutralButton(
-            "작업 삭제",
+            "이 작업 삭제",
             (d, w) -> {
               if (!ExportService.busy) {
                 if (f != null) f.delete();
@@ -406,11 +613,11 @@ final class MediaPanel {
               }
             })
         .setPositiveButton(
-            ready ? "저장 위치 선택" : "다시 추출",
+            ready ? "저장할 위치 선택" : batch ? "이어서 만들기" : "다시 만들기",
             (d, w) -> {
               if (ready) chooseTarget();
               else {
-                p.edit().remove("file").apply();
+                p.edit().remove("file").remove("error").apply();
                 ExportService.start(a, null);
                 watch(true);
               }
@@ -422,36 +629,29 @@ final class MediaPanel {
     File f = ExportService.staged(a);
     if (f == null) return;
     String ext = f.getName().substring(f.getName().lastIndexOf('.') + 1);
-    String mime =
-        ext.equals("mp4")
-            ? "video/mp4"
-            : ext.equals("mp3") ? "audio/mpeg" : ext.equals("m4a") ? "audio/mp4" : "audio/" + ext;
+    SharedPreferences p = ExportService.state(a);
+    String name = p.getString("name", "");
+    if (name.isEmpty()) name = AudioExport.safeName(p.getString("title", "Audio"));
     try {
       a.startActivityForResult(
           new Intent(Intent.ACTION_CREATE_DOCUMENT)
               .addCategory(Intent.CATEGORY_OPENABLE)
-              .setType(mime)
-              .putExtra(
-                  Intent.EXTRA_TITLE,
-                  ExportService.state(a)
-                          .getString("title", "Audio")
-                          .replaceAll("[/\\\\:*?\"<>|]", "_")
-                      + "."
-                      + ext)
+              .setType(AudioExport.mime(ext))
+              .putExtra(Intent.EXTRA_TITLE, name + "." + ext)
               .addFlags(
                   Intent.FLAG_GRANT_READ_URI_PERMISSION
                       | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                       | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),
           SAVE);
     } catch (ActivityNotFoundException e) {
-      a.toast("파일 저장 앱을 찾을 수 없습니다.");
+      a.toast("파일을 저장할 수 있는 앱이 없습니다.");
     }
   }
 
   static void transfer(Context c, File tmp, Uri target) throws Exception {
     try (InputStream in = new FileInputStream(tmp);
         OutputStream out = c.getContentResolver().openOutputStream(target, "wt")) {
-      if (out == null) throw new IOException("저장 위치를 열 수 없습니다.");
+      if (out == null) throw new IOException("저장할 위치를 열 수 없습니다. 다른 위치를 골라 주세요.");
       byte[] buf = new byte[65536];
       int n;
       while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
@@ -460,7 +660,7 @@ final class MediaPanel {
 
   void result(Uri target) {
     if (target == null) {
-      a.toast("설정의 오디오 추출 작업에서 다시 저장할 수 있습니다.");
+      a.toast("만든 파일은 보관하고 있습니다. 설정의 ‘음원 추출 내역’에서 다시 저장할 수 있습니다.");
       return;
     }
     if (ExportService.busy || ExportService.staged(a) == null) return;
@@ -666,7 +866,7 @@ final class MediaPanel {
               return;
             }
           }
-          String summary = "표지 " + covers + "개 저장";
+          String summary = String.format(a.tr("표지 %d개 저장"), covers);
           a.runOnUiThread(
               () -> {
                 if (!a.destroyed && !stop.get()) {

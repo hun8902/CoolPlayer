@@ -154,6 +154,8 @@ final class MusicFiles {
     if ("file".equals(uri.getScheme())) {
       File f = new File(uri.getPath()).getCanonicalFile();
       if (!new File(c.getFilesDir(), "experience").getCanonicalFile().equals(f.getParentFile())
+              && !f.getPath().startsWith(Incoming.folder(c).getCanonicalPath() + "/")
+              && !RemoteSaver.owns(c, f)
           || !f.isFile()
           || !f.delete()) throw new IOException("Cannot delete bundled file");
     } else if (!DocumentsContract.isDocumentUri(c, uri)

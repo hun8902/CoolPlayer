@@ -43,12 +43,13 @@ final class LiveParty {
           Map<String, Track> songs = new LinkedHashMap<>();
           for (Track t : s.a.library.playlist(name)) if (!t.missing) songs.put(t.id, t);
           if (songs.isEmpty() || songs.size() > 500 || s.on("private")) {
-            s.a.toast("비공개 청취를 끄고 1~500곡을 선택하세요");
+            s.a.toast(s.on("private") ? "비공개 청취를 끄면 함께 들을 수 있습니다" : songs.isEmpty()
+                ? "이 재생목록에 재생할 수 있는 곡이 없습니다" : "500곡이 넘지 않는 재생목록을 골라 주세요");
             return;
           }
           s.menu(
-              "신뢰하는 Wi-Fi에서만 · 암호화되지 않은 로컬 웹으로 제목과 가수 공유",
-              Studio.parts("QR 투표 열기|QR 투표와 TV 가사 공유"),
+              "같은 Wi-Fi에 있는 사람에게 보여 줄 것",
+              Studio.parts("곡 제목과 가수|곡 제목과 가수, 지금 나오는 가사"),
               op -> {
                 LiveParty p = new LiveParty(s, new ArrayList<>(songs.values()), op == 1);
                 if (s.party != null) s.party.close();
@@ -71,7 +72,7 @@ final class LiveParty {
           addr = a.getAddress();
       if (addr == null) throw new IOException();
       try (InputStream in = s.a.getAssets().open("party.html")) {
-        html = new String(Library.readBytes(in, 30000), StandardCharsets.UTF_8);
+        html = words(new String(Library.readBytes(in, 30000), StandardCharsets.UTF_8));
       }
       server = new ServerSocket(0, 10, addr);
       if (closed) {
@@ -89,9 +90,18 @@ final class LiveParty {
       s.a.handler.post(
           () -> {
             close();
-            s.a.toast("같은 Wi-Fi의 내부 IPv4 연결을 확인하세요");
+            s.a.toast("Wi-Fi에 연결한 뒤 다시 시도하세요");
           });
     }
+  }
+
+  /** The guests' page speaks the host's language. */
+  private String words(String page) {
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\{\\{(.+?)\\}\\}").matcher(page);
+    StringBuffer out = new StringBuffer();
+    while (m.find()) m.appendReplacement(out, java.util.regex.Matcher.quoteReplacement(
+        s.a.tr(m.group(1)).replace("'", "\u2019").replace("<", "")));
+    return m.appendTail(out).toString().replace("lang=\"ko\"", "lang=\"" + AppLanguage.language(s.a) + "\"");
   }
 
   void accept() {
@@ -169,6 +179,8 @@ final class LiveParty {
     if (picks.isEmpty()) votes.remove(guest);
   }
 
+  synchronized int guests() { return votes.size(); }
+
   synchronized int[] counts() {
     int[] counts = new int[songs.size()];
     for (Set<Integer> choices : votes.values()) for (int i : choices) counts[i]++;
@@ -202,8 +214,14 @@ final class LiveParty {
     TextView link = a.text(url, 13, a.ink);
     link.setTextIsSelectable(true);
     box.addView(link);
+    TextView help = a.text("친구가 휴대폰 카메라로 QR 코드를 찍으면 투표 화면이 열립니다. 한 사람이 5곡까지 고를 수 있습니다. 암호화되지 않으니 믿는 Wi-Fi에서만 쓰세요.", 13, a.muted);
+    help.setPadding(0, a.dp(6), 0, a.dp(10));
+    box.addView(help);
     TextView top = a.text("", 16, a.ink);
     box.addView(top);
+    TextView left = a.text("", 13, a.muted);
+    left.setPadding(0, a.dp(4), 0, a.dp(10));
+    box.addView(left);
     box.addView(
         a.button(
             "득표순으로 재생",
@@ -217,11 +235,17 @@ final class LiveParty {
               if (!picked.isEmpty()) a.play(picked, 0);
               else a.toast("아직 투표가 없습니다");
             }));
+    TextView end = a.button("끝내기", () -> dialog.cancel());
+    end.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+    end.setTextColor(a.accent);
+    box.addView(end, new LinearLayout.LayoutParams(-1, a.dp(50)));
     dialog =
         new SheetDialog.Builder(a)
-            .setTitle("실시간 투표 · 기기 IP당 5곡")
+            .setTitle("함께 듣기")
             .setView(box)
-            .setNegativeButton("파티 종료", null)
+            // One stray tap must not throw everyone out.
+            .guard(() -> s.confirm("함께 듣기를 끝낼까요?", "모든 사람의 투표가 지워지고 QR 코드를 더는 쓸 수 없습니다.",
+                "끝내기", () -> dialog.dismiss()))
             .show();
     dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     dialog.setOnDismissListener(d -> close());
@@ -232,6 +256,7 @@ final class LiveParty {
                 || !a.visibleScreen
                 || s.on("private")
                 || android.os.SystemClock.elapsedRealtime() >= expires) {
+              if (!closed && a.visibleScreen) a.toast(s.on("private") ? "비공개 청취를 켜서 함께 듣기를 끝냈습니다" : "1시간이 지나 함께 듣기를 끝냈습니다");
               close();
               return;
             }
@@ -249,10 +274,12 @@ final class LiveParty {
             int[] count = counts();
             int best = 0;
             for (int i = 1; i < count.length; i++) if (count[i] > count[best]) best = i;
+            long minutes = (expires - android.os.SystemClock.elapsedRealtime() + 59_999) / 60_000;
+            left.setText(String.format(Locale.getDefault(), a.tr("%1$d분 뒤에 끝남 · %2$d명 참여"), minutes, guests()));
             top.setText(
                 count[best] == 0
-                    ? "투표 대기 중"
-                    : count[best] + "표 · " + Studio.label(songs.get(best)));
+                    ? a.tr("아직 투표가 없습니다")
+                    : String.format(a.tr("%d표"), count[best]) + " · " + Studio.label(songs.get(best)));
             a.handler.postDelayed(this, 600);
           }
         };

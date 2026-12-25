@@ -1,6 +1,7 @@
 package com.coolplayer.remote;
 
 import android.app.Activity;
+import android.content.Context;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.os.*;
@@ -17,6 +18,11 @@ public final class WatchActivity extends Activity
   String phone;
   boolean active;
   long last;
+
+  private static String words(Context context, String ko, String en, String ja) {
+    String language = context.getResources().getConfiguration().getLocales().get(0).getLanguage();
+    return language.equals("ko") ? ko : language.equals("ja") ? ja : en;
+  }
 
   int dp(int n) {
     return Math.round(n * getResources().getDisplayMetrics().density);
@@ -73,18 +79,18 @@ public final class WatchActivity extends Activity
     box.setPadding(dp(15), dp(26), dp(15), dp(36));
     box.addView(title = text("Cool Player", 16, Color.WHITE));
     title.setTypeface(Typeface.DEFAULT_BOLD);
-    box.addView(artist = text("휴대폰 연결 중", 12, 0xffaebbd7));
+    box.addView(artist = text(words(this, "휴대폰 연결 중", "Connecting to phone", "スマートフォンに接続中"), 12, 0xffaebbd7));
     box.addView(position = text("", 12, 0xffacc6ff));
     LinearLayout controls = line(box);
-    action(controls, "◀◀", "previous", "이전 곡");
-    toggle = action(controls, "▶", "toggle", "재생 또는 일시정지");
-    action(controls, "▶▶", "next", "다음 곡");
+    action(controls, "◀◀", "previous", words(this, "이전 곡", "Previous song", "前の曲"));
+    toggle = action(controls, "▶", "toggle", words(this, "재생 또는 일시정지", "Play or pause", "再生または一時停止"));
+    action(controls, "▶▶", "next", words(this, "다음 곡", "Next song", "次の曲"));
     LinearLayout seek = line(box);
-    action(seek, "−10초", "back", "10초 뒤로");
-    action(seek, "+10초", "forward", "10초 앞으로");
+    action(seek, words(this, "−10초", "−10 s", "−10秒"), "back", words(this, "10초 뒤로", "Back 10 seconds", "10秒戻る"));
+    action(seek, words(this, "+10초", "+10 s", "+10秒"), "forward", words(this, "10초 앞으로", "Forward 10 seconds", "10秒進む"));
     LinearLayout extra = line(box);
-    action(extra, "★", "favorite", "즐겨찾기 변경");
-    action(extra, "북마크", "bookmark", "북마크 저장");
+    action(extra, "★", "favorite", words(this, "즐겨찾기 변경", "Toggle favorite", "お気に入りを切り替え"));
+    action(extra, words(this, "북마크", "Bookmark", "ブックマーク"), "bookmark", words(this, "북마크 저장", "Save bookmark", "ブックマークを保存"));
     root.addView(box);
     setContentView(root);
   }
@@ -92,7 +98,7 @@ public final class WatchActivity extends Activity
   void send(String command) {
     if (!active) return;
     if (phone == null) {
-      if (!"status".equals(command)) Toast.makeText(this, "휴대폰을 연결하세요", Toast.LENGTH_SHORT).show();
+      if (!"status".equals(command)) Toast.makeText(this, words(this, "휴대폰을 연결하세요", "Connect your phone", "スマートフォンを接続してください"), Toast.LENGTH_SHORT).show();
       return;
     }
     Wearable.getMessageClient(this)
@@ -103,7 +109,7 @@ public final class WatchActivity extends Activity
               if (!active) return;
               resetControls();
               phone = null;
-              artist.setText("휴대폰 연결 확인");
+              artist.setText(words(WatchActivity.this, "휴대폰 연결 확인", "Check phone connection", "スマートフォンの接続を確認"));
             });
   }
 
@@ -124,14 +130,14 @@ public final class WatchActivity extends Activity
                           send("status");
                           return;
                         }
-                      artist.setText("휴대폰을 연결하세요");
+                      artist.setText(words(WatchActivity.this, "휴대폰을 연결하세요", "Connect your phone", "スマートフォンを接続してください"));
                     })
-                .addOnFailureListener(WatchActivity.this, e -> artist.setText("연결을 확인하세요"));
+                .addOnFailureListener(WatchActivity.this, e -> artist.setText(words(WatchActivity.this, "연결을 확인하세요", "Check the connection", "接続を確認してください")));
           } else send("status");
           if (SystemClock.elapsedRealtime() - last > 9000) {
             resetControls();
             title.setText("Cool Player");
-            artist.setText("휴대폰 앱 연결 확인");
+            artist.setText(words(WatchActivity.this, "휴대폰 앱 연결 확인", "Check the phone app", "スマートフォンのアプリを確認"));
             position.setText("");
             phone = null;
           }
@@ -150,7 +156,7 @@ public final class WatchActivity extends Activity
 
   void resetControls() {
     toggle.setText("▶");
-    toggle.setContentDescription("휴대폰 연결 필요");
+    toggle.setContentDescription(words(this, "휴대폰 연결 필요", "Phone connection needed", "スマートフォンの接続が必要です"));
     position.setText("");
   }
 
@@ -177,7 +183,7 @@ public final class WatchActivity extends Activity
       artist.setText(j.optString("status", j.optString("artist", "")));
       position.setText(j.optString("time", ""));
       toggle.setText(j.optBoolean("playing") ? "Ⅱ" : "▶");
-      toggle.setContentDescription(j.optBoolean("playing") ? "일시정지" : "재생");
+      toggle.setContentDescription(j.optBoolean("playing") ? words(this, "일시정지", "Pause", "一時停止") : words(this, "재생", "Play", "再生"));
       if (j.has("notice")) Toast.makeText(this, j.optString("notice"), Toast.LENGTH_SHORT).show();
     } catch (Exception ignored) {
     }

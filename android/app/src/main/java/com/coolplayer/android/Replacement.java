@@ -32,7 +32,8 @@ final class Replacement {
             + audio.title
             + " · "
             + delay
-            + " ms\n영상은 복사하고 소리는 AAC로 변환합니다. 화면 확대와 회전은 반영하지 않습니다.",
+            + " ms\n"
+            + a.tr("영상은 복사하고 소리는 AAC로 변환합니다. 화면 확대와 회전은 반영하지 않습니다."),
         () -> {
           SharedPreferences p = ExportService.state(a);
           if (ExportService.busy || p.contains("source")) {

@@ -1,18 +1,20 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="@android:color/transparent"
-        android:strokeWidth="9" android:strokeLineCap="round"
-        android:pathData="M78,29 C64,17 47,18 34,30 C19,44 19,66 34,79 C48,92 66,91 79,78">
-        <aapt:attr name="android:strokeColor">
-            <gradient android:type="linear" android:startX="73" android:startY="20"
-                android:endX="31" android:endY="91"
-                android:startColor="#537A9E" android:endColor="#ACC9E6" />
-        </aapt:attr>
-    </path>
-    <path android:fillColor="#A7C6E1" android:pathData="M40,49 a3,3 0,0 1,6 0 v10 a3,3 0,0 1,-6 0 z" />
-    <path android:fillColor="#B5CFE8" android:pathData="M51,43 a3,3 0,0 1,6 0 v22 a3,3 0,0 1,-6 0 z" />
-    <path android:fillColor="#927DC6" android:pathData="M62,37 a3,3 0,0 1,6 0 v34 a3,3 0,0 1,-6 0 z" />
-    <path android:fillColor="#709CC4" android:pathData="M73,46 a3,3 0,0 1,6 0 v16 a3,3 0,0 1,-6 0 z" />
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="80"
+    android:viewportHeight="80">
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="?attr/brandPrimary"
+        android:strokeWidth="8.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M29.8,35.89 A14,14 0 1,0 41.2,49.65 L41.2,20.75" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="?attr/brandAccent"
+        android:strokeWidth="8.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M41.2,20.75 Q41.2,14.35 46.8,17.65 L64.0,27.65 Q69.6,30.95 64.0,34.25 L52.0,41.25" />
 </vector>

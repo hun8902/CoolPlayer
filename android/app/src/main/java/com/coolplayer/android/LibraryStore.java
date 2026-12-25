@@ -232,7 +232,7 @@ final class LibraryStore {
       StringBuilder text = new StringBuilder();
       int part = 0;
       while (words.moveToNext()) {
-        Library.Track t = lib.find(words.getString(0));
+        Library.Track t = lib.own(words.getString(0));
         if (t == null) throw new IOException("Orphan lyric");
         if (t != last) {
           if (last != null) last.lyrics = text.toString();
@@ -286,13 +286,13 @@ final class LibraryStore {
     try {
       if (prior != null)
         for (Library.Track old : prior.tracks)
-          if (now.find(old.id) == null) {
+          if (now.own(old.id) == null) {
             d.delete("songs", "id=?", new String[] {old.id});
             d.delete("lyrics", "id=?", new String[] {old.id});
           }
       int n = 0;
       for (Library.Track t : now.tracks) {
-        Library.Track old = prior == null ? null : prior.find(t.id);
+        Library.Track old = prior == null ? null : prior.own(t.id);
         if (old == null || !old.same(t)) put(d, t, n, old == null || !old.lyrics.equals(t.lyrics));
         else if (n >= prior.tracks.size() || prior.tracks.get(n) != old)
           d.execSQL("UPDATE songs SET ordinal=? WHERE id=?", new Object[] {n, t.id});
@@ -356,7 +356,7 @@ final class LibraryStore {
     }
     Library now = a.library;
     for (Library.Track t : before.tracks) {
-      Library.Track live = now.find(t.id);
+      Library.Track live = now.own(t.id);
       if (live != null && !live.merged.equals(t.merged)) {
         live.merged = t.merged;
         live.favorite = t.favorite;
@@ -405,13 +405,14 @@ final class LibraryStore {
   }
 
   synchronized void save(Library source, Library.Track changed, Result result) {
+    if (RemoteTracks.saved(source, changed, result)) return;
     if (failure != null || !view.hydrated || source != editor) {
       respond(result, false);
       return;
     }
     Library previous = view;
     Library.Track single = changed == null ? null : changed.copy();
-    Library.Track old = single == null ? null : previous.find(single.id);
+    Library.Track old = single == null ? null : previous.own(single.id);
     if (single != null && old == null) {
       respond(result, false);
       return;
@@ -455,6 +456,7 @@ final class LibraryStore {
           if (removed && primary.getParentFile().equals(context.getFilesDir()))
             StorageCare.auto(context);
           if (listsChanged) main.post(() -> PlaylistWidget.updateAll(context));
+          if (single == null) main.post(PlaybackService::libraryChanged);
         });
   }
 

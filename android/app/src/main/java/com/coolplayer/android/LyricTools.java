@@ -39,6 +39,22 @@ final class LyricTools {
         check = new ArrayList<>(),
         all = new ArrayList<>();
     final Map<String, String> notes = new HashMap<>();
+    Map<String, String> fill = Collections.emptyMap(), sync = Collections.emptyMap();
+
+    Map<String, String> settled(int op) {
+      return op == LyricJob.FILL ? fill : op == LyricJob.UPGRADE ? sync : Collections.emptyMap();
+    }
+
+    /** Songs an earlier search already answered are shown as such, not offered as new work. */
+    void remember(Map<String, String> fill, Map<String, String> sync) {
+      this.fill = fill;
+      this.sync = sync;
+      for (Map<String, String> settled : Arrays.asList(fill, sync))
+        for (Map.Entry<String, String> e : settled.entrySet()) {
+          String note = e.getValue().equals("review") ? "비교할 가사 있음" : "최근에 찾지 못함";
+          if (!notes.getOrDefault(e.getKey(), "").contains(note)) notes.merge(e.getKey(), note, (x, y) -> x + " · " + y);
+        }
+    }
 
     void group(String key, Track t) {
       groups.computeIfAbsent(key, k -> new ArrayList<>()).add(t);
@@ -100,6 +116,9 @@ final class LyricTools {
         scan.group("가사 파일 연결 끊김", t);
       }
     }
+    scan.remember(LyricJob.settled(a, scan.missing, LyricJob.FILL),
+        LyricJob.settled(a, scan.upgrade, LyricJob.UPGRADE));
+    scan.notes.replaceAll((id, note) -> LyricJob.shown(a, note));
     return scan;
   }
 
@@ -120,13 +139,16 @@ final class LyricTools {
             s.pickList(name -> audit(name, a.library.playlist(name)));
             return;
           }
+          a.library.shelve();
           Map<String, List<Track>> groups = new TreeMap<>();
           for (Track t : a.library.tracks)
             groups
                 .computeIfAbsent(i == 1 ? Studio.folder(t) : t.albumLabel(), k -> new ArrayList<>())
                 .add(t);
           String[] names = groups.keySet().toArray(new String[0]);
-          s.menu(i == 1 ? "폴더" : "앨범", names, n -> audit(names[n], groups.get(names[n])));
+          String[] shown = new String[names.length];
+          for (int n = 0; n < names.length; n++) shown[n] = i == 1 ? names[n] : SongOrder.shown(a, names[n]);
+          s.menu(i == 1 ? "폴더" : "앨범", shown, n -> audit(names[n], groups.get(names[n])));
         });
   }
 
@@ -173,11 +195,52 @@ final class LyricTools {
     LinkedHashMap<String, Track> byId = new LinkedHashMap<>();
     for (Track t : list)
       if (LyricJob.eligible(t, op))
-        byId.put(t.id, t);
+        byId.put(t.id, t.copy());
     if (byId.isEmpty()) {
       a.toast("검색할 곡이 없습니다");
       return;
     }
+    if (op == LyricJob.CHECK) {
+      ask(byId, op, false);
+      return;
+    }
+    LyricFiles.io.execute(() -> {
+      Map<String, String> settled = LyricJob.settled(a, new ArrayList<>(byId.values()), op);
+      ui(() -> {
+        LinkedHashMap<String, Track> unknown = new LinkedHashMap<>();
+        for (Map.Entry<String, String> e : settled.entrySet()) {
+          Track t = byId.remove(e.getKey());
+          if (e.getValue().equals("none")) unknown.put(e.getKey(), t);
+        }
+        if (!byId.isEmpty()) ask(byId, op, false);
+        else nothingNew(unknown, settled.size() - unknown.size(), op);
+      });
+    });
+  }
+
+  private void nothingNew(LinkedHashMap<String, Track> unknown, int waiting, int op) {
+    String message = a.tr("모두 이미 검색한 곡입니다. 같은 요청을 되풀이하면 가사 서비스가 검색을 막을 수 있어 다시 보내지 않습니다.");
+    if (waiting > 0) message += "\n\n" + String.format(a.tr("찾은 가사를 비교해 주세요: %d곡"), waiting);
+    if (!unknown.isEmpty()) message += "\n\n" + String.format(a.tr("최근에 찾지 못한 곡: %d곡"), unknown.size());
+    SheetDialog.Builder sheet = new SheetDialog.Builder(a).setTitle("새로 검색할 곡이 없습니다").setMessage(message)
+        .setNegativeButton("닫기", null);
+    if (waiting > 0) sheet.setPositiveButton("찾은 가사 비교", (d, w) -> compareFound());
+    if (!unknown.isEmpty()) {
+      android.content.DialogInterface.OnClickListener again = (d, w) -> ask(unknown, op, true);
+      if (waiting > 0) sheet.setNeutralButton("못 찾은 곡 다시 검색", again);
+      else sheet.setPositiveButton("못 찾은 곡 다시 검색", again);
+    }
+    sheet.show();
+  }
+
+  private String firstFilter = "";
+
+  void compareFound() {
+    firstFilter = "review";
+    progress();
+  }
+
+  void ask(Map<String, Track> byId, int op, boolean again) {
     String detail =
         op == LyricJob.FILL
             ? "가사가 없는 곡만 찾습니다."
@@ -187,14 +250,15 @@ final class LyricTools {
     new SheetDialog.Builder(a)
         .setTitle("가사를 검색할까요?")
         .setMessage(
-            byId.size()
-                + "곡 · "
-                + detail
-                + "\n잠근 곡과 연주곡은 건너뜁니다. 검색에 필요한 곡명, 가수, 앨범명과 녹음 ID를 온라인 서비스에 보냅니다.")
+            String.format(a.tr("%d곡"), byId.size())
+                + " · "
+                + a.tr(detail)
+                + "\n"
+                + a.tr("잠근 곡과 연주곡은 건너뜁니다. 검색에 필요한 곡명, 가수, 앨범명과 녹음 ID를 온라인 서비스에 보냅니다."))
         .setPositiveButton(
             op == LyricJob.CHECK ? "검색 시작" : "가사 가져오기",
             (d, w) -> {
-              LyricJob.enqueue(a, new ArrayList<>(byId.values()), op);
+              LyricJob.enqueue(a, new ArrayList<>(byId.values()), op, false, again);
               progress();
             })
         .setNegativeButton("취소", null)
@@ -267,7 +331,7 @@ final class LyricTools {
       boolean scheduled;
       TextView action(String label, Runnable run) {
         TextView b = a.pages.link(label.startsWith("남은") ? "close" : label.startsWith("일시") ? "pause" :
-            label.startsWith("실패") ? "history" : "play", label, run);
+            label.startsWith("못") ? "history" : "play", label, run);
         PlayerGlyph.centerStartIcon(b);
         b.setVisibility(View.GONE);
         actions.addView(b, new LinearLayout.LayoutParams(0, -2, 1));
@@ -285,18 +349,18 @@ final class LyricTools {
         visible(cancel, false);
         visible(pause, false);
         visible(resume, false);
-        text.setText("남은 작업을 취소하고 있습니다");
+        text.setText(a.tr("남은 작업을 취소하고 있습니다"));
       }
-      final TextView retry = action("실패한 곡만 재시도", () -> {
+      final TextView retry = action("못 찾은 곡 다시 검색", () -> {
         LyricJob.retry(a);
         retryStarted();
       });
-      String filter = "";
+      String filter = firstFilter;
       final LinearLayout choices = a.row();
       Map<String,String> notes = new LinkedHashMap<>(), states = new HashMap<>();
 
       void select(String key, String label, int count) {
-        TextView v = a.button(label + " " + count, () -> { filter = key; rows(); });
+        TextView v = a.button(a.tr(label) + " " + count, () -> { filter = key; rows(); });
         v.setTextSize(13);
         v.setPadding(a.dp(3), 0, a.dp(3), 0);
         if (key.equals(filter)) {
@@ -310,17 +374,18 @@ final class LyricTools {
         choices.removeAllViews();
         if (notes.isEmpty()) {
           choices.addView(a.text("아직 검색한 곡이 없습니다", 14, a.muted));
-        } else if (!states.containsValue("review") && !states.containsValue("failed") && !states.containsValue("waiting")) {
+        } else if (!states.containsValue("review") && !states.containsValue("failed") && !states.containsValue("none")
+            && !states.containsValue("waiting")) {
           filter = "";
-          TextView caption = a.text("곡별 결과 · " + notes.size() + "곡", 14, a.muted);
+          TextView caption = a.text(String.format(a.tr("곡별 결과 · %d곡"), notes.size()), 14, a.muted);
           caption.setPadding(a.dp(4), a.dp(10), 0, a.dp(6));
           choices.addView(caption);
         } else {
           if (!states.containsValue(filter)) filter = "";
           select("", "전체", notes.size());
-          for (String key : new String[]{"waiting", "review", "failed"}) {
+          for (String key : new String[]{"waiting", "review", "none", "failed"}) {
             int count = Collections.frequency(states.values(), key);
-            if (count > 0) select(key, key.equals("waiting") ? "대기" : key.equals("review") ? "비교" : "실패", count);
+            if (count > 0) select(key, key.equals("waiting") ? "대기" : key.equals("review") ? "비교" : key.equals("none") ? "못 찾음" : "오류", count);
           }
         }
         List<Track> tracks = new ArrayList<>();
@@ -337,7 +402,7 @@ final class LyricTools {
       void retryStarted() {
         retry.setVisibility(View.GONE);
         last = null;
-        text.setText("재시도를 준비하고 있습니다");
+        text.setText(a.tr("재시도를 준비하고 있습니다"));
         bar.setVisibility(View.VISIBLE);
         bar.setIndeterminate(true);
       }
@@ -361,9 +426,9 @@ final class LyricTools {
         int total = prefs.getInt("total", 0);
         int done = prefs.getInt("done", 0);
         String status = LyricJob.displayStatus(a, waiting, next, scheduled);
-        text.setText(a.tr(preparing ? "검색할 곡을 확인하고 있습니다" : status));
+        text.setText(preparing ? a.tr("검색할 곡을 확인하고 있습니다") : LyricJob.shown(a, status));
         String availability = active && !paused ? LyricJob.providerStatus(a) : "";
-        providers.setText(availability);
+        providers.setText(LyricJob.shown(a, availability));
         providers.setVisibility(availability.isEmpty() ? View.GONE : View.VISIBLE);
         bar.setVisibility(preparing || live ? View.VISIBLE : View.GONE);
         bar.setIndeterminate(preparing || total == 0);
@@ -409,8 +474,8 @@ final class LyricTools {
                 if (waiting == 0 || rows.getLong(3) < due) due = rows.getLong(3);
                 waiting++;
               }
-              if ("failed".equals(key)) failed++;
-              details.put(id, rows.getString(1));
+              if ("failed".equals(key) || "none".equals(key)) failed++;
+              details.put(id, LyricJob.shown(a, rows.getString(1)));
               statuses.put(id, key);
             }
           } catch (RuntimeException error) {
@@ -426,6 +491,7 @@ final class LyricTools {
       }
     }
     Monitor monitor = new Monitor();
+    firstFilter = "";
     a.space(box, 8);
     box.addView(monitor.choices);
     monitor.run();
@@ -464,7 +530,7 @@ final class LyricTools {
     }
     s.confirm(
         "가사 변경 되돌리기",
-        list.size() + "곡을 확인합니다. 이후 편집한 곡은 유지됩니다.",
+        String.format(a.tr("%d곡을 확인합니다. 이후 편집한 곡은 유지됩니다."), list.size()),
         () -> {
           LyricJob.enqueue(a, list, LyricJob.UNDO);
           progress();
@@ -527,7 +593,7 @@ final class LyricTools {
     LinearLayout box = a.column();
     String diff =
         r.seconds > 0
-            ? String.format(Locale.ROOT, " · 길이 차이 %+.2f초", r.seconds - before.duration / 1000d)
+            ? String.format(Locale.ROOT, a.tr(" · 길이 차이 %+.2f초"), r.seconds - before.duration / 1000d)
             : "";
     box.addView(
         a.text(
@@ -537,10 +603,10 @@ final class LyricTools {
                 + "\n"
                 + r.album
                 + "\n"
-                + r.detail()
+                + LyricJob.shown(a, r.detail())
                 + diff
                 + "\n"
-                + r.reason,
+                + LyricJob.shown(a, r.reason),
             14,
             a.muted));
     boolean same = LyricData.body(before.lyrics).equals(LyricData.body(r.text));
@@ -653,8 +719,8 @@ final class LyricTools {
     };
     LinearLayout box = a.column();
     SheetDialog dialog = new SheetDialog.Builder(a).setTitle(t.title)
-        .setMessage(LyricData.inspect(t.lyrics, t.duration).label() + " · "
-            + (t.lyricSource.isEmpty() ? "기존 보관함" : t.lyricSource)
+        .setMessage(LyricJob.shown(a, LyricData.inspect(t.lyrics, t.duration).label() + " · "
+            + (t.lyricSource.isEmpty() ? "기존 보관함" : t.lyricSource))
             + (t.lyricSearchTitle.isEmpty() ? "" : "\n" + t.lyricSearchTitle + "  " + t.lyricArtist))
         .setView(box).create();
     java.util.function.IntConsumer choose = i -> {

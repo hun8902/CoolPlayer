@@ -3,6 +3,7 @@ package com.coolplayer.android;
 import android.app.job.*;
 import android.content.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.*;
 
 /** Each completed measurement is a persistent checkpoint, also after process death. */
 public final class AnalysisJob extends JobService {
@@ -16,8 +17,25 @@ public final class AnalysisJob extends JobService {
     return c.getSystemService(JobScheduler.class).getPendingJob(ID) != null;
   }
 
-  static String status(Context c) {
+  private static String stored(Context c) {
     return prefs(c).getString("state", "완료된 곡은 파일이 바뀔 때만 다시 분석합니다.");
+  }
+
+  static String status(Context c) {
+    return shown(c, stored(c));
+  }
+
+  private static String shown(Context c, String state) {
+    String paused = "일시 정지 · ";
+    if (state.startsWith(paused))
+      return AppLanguage.text(c, "일시 정지") + " · " + shown(c, state.substring(paused.length()));
+    Matcher running = Pattern.compile("(\\d+ / \\d+) · 실패 (\\d+)").matcher(state);
+    if (running.matches())
+      return running.group(1) + " · " + String.format(AppLanguage.text(c, "실패 %s"), running.group(2));
+    Matcher done = Pattern.compile("분석 완료 (\\d+)곡 · 실패 (\\d+)곡").matcher(state);
+    if (done.matches())
+      return String.format(AppLanguage.text(c, "분석 완료 %1$s곡 · 실패 %2$s곡"), done.group(1), done.group(2));
+    return AppLanguage.text(c, state);
   }
 
   static void launch(Context c) {
@@ -37,7 +55,7 @@ public final class AnalysisJob extends JobService {
 
   static void pause(Context c) {
     c.getSystemService(JobScheduler.class).cancel(ID);
-    prefs(c).edit().putString("state", "일시 정지 · " + status(c)).apply();
+    prefs(c).edit().putString("state", "일시 정지 · " + stored(c)).apply();
   }
 
   AtomicBoolean current;

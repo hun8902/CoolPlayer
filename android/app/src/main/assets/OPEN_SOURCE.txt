@@ -24,3 +24,6 @@ https://github.com/square/okhttp
 jcifs-ng 2.1.10 · LGPL 2.1 · lgpl-2.1.txt
 https://repo.maven.apache.org/maven2/eu/agno3/jcifs/jcifs-ng/2.1.10/
 SLF4J 1.7.36 · MIT · https://www.slf4j.org/license.html
+Google ML Kit Translate, Language Identification and Code Scanner · ML Kit Terms of Service
+https://developers.google.com/ml-kit/terms
+번역과 언어 감지는 기기 안에서 하며, 성능과 사용 진단 정보는 Google로 보냅니다.

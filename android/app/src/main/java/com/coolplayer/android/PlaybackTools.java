@@ -5,9 +5,7 @@ import android.media.AudioDeviceInfo;
 import android.media.AudioTrack;
 import android.os.*;
 import androidx.media3.common.*;
-import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.exoplayer.*;
-import androidx.media3.exoplayer.audio.*;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
@@ -22,6 +20,7 @@ final class PlaybackTools implements Player.Listener {
   final SharedPreferences settings;
   final Handler handler = new Handler(Looper.getMainLooper());
   ExoPlayer player;
+  RemoteGuard remote;
   volatile AudioTrack output;
   boolean closed;
   String device = ToneProcessor.GLOBAL, label = "기본 출력", loopId = "";
@@ -70,6 +69,7 @@ final class PlaybackTools implements Player.Listener {
     if ("studio.fade".equals(k)) owner.syncTimer();
     if (k == null
         || k.startsWith("studio.sound.")
+        || k.startsWith("studio.route.")
         || k.startsWith("tone.")
         || k.equals("skipSilence")
         || k.equals("albumGain")
@@ -92,24 +92,7 @@ final class PlaybackTools implements Player.Listener {
   }
 
   DefaultRenderersFactory renderers() {
-    return new DefaultRenderersFactory(owner) {
-      @Override
-      protected AudioSink buildAudioSink(
-          Context context, boolean enableFloat, boolean playbackParams) {
-        return new DefaultAudioSink.Builder(context)
-            .setEnableFloatOutput(false)
-            .setAudioProcessors(new AudioProcessor[] {tone})
-            .setAudioTrackProvider(
-                (config, attributes, session, ctx) -> {
-                  AudioTrack at =
-                      DefaultAudioSink.AudioTrackProvider.DEFAULT.getAudioTrack(
-                          config, attributes, session, ctx);
-                  handler.post(() -> observe(at));
-                  return at;
-                })
-            .build();
-      }
-    };
+    return SoundPath.renderers(owner, tone, at -> handler.post(() -> observe(at)));
   }
 
   boolean albumMode() {
@@ -144,6 +127,7 @@ final class PlaybackTools implements Player.Listener {
     player = p;
     continuity.start();
     player.addListener(this);
+    remote = new RemoteGuard(owner, p);
     settings.registerOnSharedPreferenceChangeListener(changed);
     car.start(this::vehicleSync);
     projection.observeForever(carChanged);
@@ -166,17 +150,7 @@ final class PlaybackTools implements Player.Listener {
   void update() {
     if (closed || player == null) return;
     Library.Track t = Library.catalog(owner).find(id());
-    ToneProcessor.Profile profile =
-        settings.getBoolean("advancedEq", false)
-            ? ToneProcessor.profile(settings, device)
-            : new ToneProcessor.Profile();
-    tone.config =
-        "1".equals(settings.getString("studio.sound.off", ""))
-            ? ""
-            : settings.getString(
-                "studio.route." + device + "." + Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
-                SoundLab.profile(settings, t));
-    tone.next = new ToneProcessor.Settings(profile, Signal.gain(owner, t));
+    SoundPath.tune(tone, owner, t, device);
     boolean skip = settings.getBoolean("skipSilence", false);
     if (player.getSkipSilenceEnabled() != skip) player.setSkipSilenceEnabled(skip);
     boolean need = t != null && settings.getBoolean("normalize", false);
@@ -250,17 +224,35 @@ final class PlaybackTools implements Player.Listener {
         Math.max(8, Math.min(500, (long) ((b - pos - 12) / player.getPlaybackParameters().speed))));
   }
 
+  /** Without a connection every song would fail in turn, so only broken songs are passed over. */
+  static boolean skips(SharedPreferences settings, PlaybackException error) {
+    return !"0".equals(settings.getString("studio.skipError", ""))
+        && !RemoteGuard.stops(error)
+        && error.errorCode != PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
+        && error.errorCode != PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT;
+  }
+
   String previousAlbum = "";
   int consecutiveErrors;
 
   @Override
   public void onPlayerError(PlaybackException error) {
-    if (!"1".equals(settings.getString("studio.skipError", ""))
-        || !player.hasNextMediaItem()
-        || ++consecutiveErrors >= player.getMediaItemCount()) return;
+    boolean last = !player.hasNextMediaItem() || ++consecutiveErrors >= player.getMediaItemCount();
+    if (owner.waking && last) {
+      // Nothing in the list can be played, but the alarm still has to be heard.
+      handler.post(() -> {
+        if (closed || !owner.waking || MusicAlarm.SOUND.equals(id())) return;
+        consecutiveErrors = 0;
+        MusicAlarm.fallback(player);
+      });
+      return;
+    }
+    if (last || !owner.waking && !skips(settings, error)) return;
     handler.post(
         () -> {
           if (!closed && player.getPlayerError() == error && player.hasNextMediaItem()) {
+            MainActivity screen = LyricJob.screen.get();
+            if (screen != null) screen.skipped(id(), error);
             player.seekToNextMediaItem();
             player.prepare();
           }
@@ -280,15 +272,18 @@ final class PlaybackTools implements Player.Listener {
       clearLoop();
     String stop = settings.getString("studio.stop", "");
     {
-      Library.Track song = item == null ? null : Library.catalog(owner).find(item.mediaId);
+      Library catalog = Library.catalog(owner);
+      catalog.shelve();
+      Library.Track song = item == null ? null : catalog.find(item.mediaId);
       String album = song == null ? "" : song.albumLabel();
       boolean same = !previousAlbum.isEmpty() && previousAlbum.equals(album);
       previousAlbum = album;
-      if ((reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO
-              || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT)
-          && ("1".equals(stop) || "2".equals(stop) && !same)) {
-        player.pause();
-        settings.edit().remove("studio.stop").apply();
+      if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
+        int left = QuickSheets.songs(stop);
+        if (left == 1 || "2".equals(stop) && !same) {
+          player.pause();
+          settings.edit().remove("studio.stop").apply();
+        } else if (left > 1) settings.edit().putString("studio.stop", "n" + (left - 1)).apply();
       }
     }
     scanning = "";
@@ -329,6 +324,7 @@ final class PlaybackTools implements Player.Listener {
     car.stop();
     if (output != null) output.removeOnRoutingChangedListener(listener);
     player.removeListener(this);
+    remote.close();
     history.sync(player, -1, driving());
   }
 }

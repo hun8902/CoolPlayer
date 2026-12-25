@@ -1,0 +1,13 @@
+<resources>
+    <style name="WheelPicker" parent="android:style/Widget.Material.TimePicker">
+        <item name="android:timePickerMode">spinner</item>
+    </style>
+    <style name="ClockWheel" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:timePickerStyle">@style/WheelPicker</item>
+        <item name="android:colorAccent">#7088C2</item>
+    </style>
+    <style name="ClockWheelDark" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:timePickerStyle">@style/WheelPicker</item>
+        <item name="android:colorAccent">#BDCAE9</item>
+    </style>
+</resources>

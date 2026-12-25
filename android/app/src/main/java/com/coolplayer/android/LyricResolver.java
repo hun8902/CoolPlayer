@@ -66,6 +66,27 @@ final class LyricResolver {
     return false;
   }
 
+  /** One request answers most songs. Searching by words is only for what this misses. */
+  Result exact(String title, String artist) throws Exception {
+    if (unavailable.contains("lrclib.net") || song.duration <= 0) return null;
+    try {
+      String raw = fetch.get("https://lrclib.net/api/get?track_name=" + Lyrics.enc(title) + "&artist_name="
+          + Lyrics.enc(artist) + "&duration=" + Math.round(song.duration / 1000d));
+      if (!raw.trim().startsWith("{")) return null;
+      JSONObject j = new JSONObject(raw);
+      String id = j.optString("id");
+      if (!id.matches("[0-9]+") || LyricData.rejected(song, "LRCLIB:" + id)
+          || !plausible(j) || !LyricsAuto.matches(j, song)) return null;
+      count++;
+      tried.add(id);
+      Result r = from(j);
+      return consider(r) ? r : null;
+    } catch (Exception e) {
+      failure(e);
+      return null;
+    }
+  }
+
   static boolean timed(JSONObject j) {
     return j.optBoolean("hasSyncedLyrics", !j.optString("syncedLyrics", "").isEmpty());
   }
@@ -109,7 +130,7 @@ final class LyricResolver {
 
   Result search(String title, String artist, boolean approximate) throws Exception {
     if (unavailable.contains("lrclib.net")) return null;
-    if (queries.size() >= 12 || tried.size() >= 6 || !queries.add(title + "\n" + artist))
+    if (queries.size() >= 8 || tried.size() >= 5 || !queries.add(title + "\n" + artist))
       return null;
     if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException();
     ArrayList<JSONObject> ranked = new ArrayList<>();
@@ -145,7 +166,7 @@ final class LyricResolver {
                         : 1)
             .thenComparingDouble(j -> Math.abs(j.optDouble("duration") - song.duration / 1000d)));
     for (JSONObject j : ranked) {
-      if (tried.size() >= 6 || unavailable.contains("lrclib.net")) break;
+      if (tried.size() >= 5 || unavailable.contains("lrclib.net")) break;
       try {
         Result r = details(j.optString("id"), true);
         if (r != null) return r;
@@ -178,6 +199,17 @@ final class LyricResolver {
       failure(e);
       return null;
     }
+  }
+
+  /** Messages with a count stay Korean where they are thrown; this words them for the screen. */
+  static String shown(java.util.function.UnaryOperator<String> words, String message) {
+    String[] counted = {"가사 서비스 연결 실패 · 후보 %d개", "비슷한 곡 %d개 가운데 같은 곡이 없습니다"};
+    for (String form : counted) {
+      java.util.regex.Matcher m = java.util.regex.Pattern
+          .compile(java.util.regex.Pattern.quote(form).replace("%d", "\\E(\\d+)\\Q")).matcher(message);
+      if (m.matches()) return String.format(words.apply(form), Integer.parseInt(m.group(1)));
+    }
+    return message;
   }
 
   Result find() throws Exception {
@@ -217,6 +249,10 @@ final class LyricResolver {
     LinkedHashSet<String> names = new LinkedHashSet<>(LyricsAuto.titles(song.title, song.artist));
     if (!song.alias.isEmpty()) names.addAll(LyricsAuto.titles(song.title, song.alias));
     if (!song.lyricSearchTitle.isEmpty()) names.add(song.lyricSearchTitle);
+    if (!names.isEmpty()) {
+      Result r = exact(names.iterator().next(), artists.iterator().next());
+      if (r != null) return r;
+    }
     for (String title : names)
       for (String artist : artists) {
         Result r = search(title, artist, false);
@@ -269,9 +305,7 @@ final class LyricResolver {
     if (review != null) return review;
     if (error instanceof IOException)
       throw new IOException("가사 서비스 연결 실패 · 후보 " + count + "개", error);
-    throw new IOException(
-        count == 0
-            ? "일치 후보 없음"
-            : "후보 " + count + "개 · 가수·제목·버전·길이 제외 " + rejected + "개 · 본문 확인 " + tried.size() + "개");
+    if (error != null) throw new IOException("가사 서비스 응답 오류", new IOException(error));
+    throw new IOException(count == 0 ? "맞는 가사가 없습니다" : "비슷한 곡 " + count + "개 가운데 같은 곡이 없습니다");
   }
 }

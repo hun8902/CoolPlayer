@@ -18,6 +18,20 @@ public class PlaybackService extends MediaLibraryService {
     return service.get();
   }
 
+  /** An alarm is ringing: nothing may leave it silent. */
+  boolean waking;
+
+  void wake(int fade) {
+    endRise();
+    waking = true;
+    if (fade <= 0) return;
+    wakeVolume = player.getVolume();
+    wakeStart = SystemClock.elapsedRealtime();
+    wakeLength = fade * 1000L;
+    player.setVolume(wakeVolume * .01f);
+    handler.postDelayed(rise, 150);
+  }
+
   float wakeVolume = -1;
   long wakeStart, wakeLength;
   final Runnable rise =
@@ -59,6 +73,27 @@ public class PlaybackService extends MediaLibraryService {
             .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, view == null)
             .build());
   }
+
+  /** Cars keep the lists they were given until they are told to ask again. */
+  /** Brings the extra buttons up to date, and the heart on the open screen with them. */
+  void keys() {
+    if (session != null) session.setMediaButtonPreferences(SessionKeys.buttons(this, player));
+  }
+
+  static void libraryChanged() {
+    PlaybackService live = active();
+    if (live == null) return;
+    live.handler.removeCallbacks(live.announce);
+    live.handler.postDelayed(live.announce, 1500);
+  }
+
+  private final Runnable announce = () -> {
+    if (this.session == null) return;
+    keys();
+    for (String parent : new String[] {AutoLibraryCallback.LIST, AutoLibraryCallback.ALBUM, AutoLibraryCallback.ARTIST,
+        AutoLibraryCallback.SONGS, AutoLibraryCallback.FAV, AutoLibraryCallback.RECENT})
+      this.session.notifyChildrenChanged(parent, Integer.MAX_VALUE, null);
+  };
 
   static void libraryRestored() {
     PlaybackService live = active();
@@ -113,7 +148,7 @@ public class PlaybackService extends MediaLibraryService {
     if (end > 0) {
       long delay = remaining(end, System.currentTimeMillis());
       handler.postDelayed(sleep, delay);
-      if ("1".equals(getSharedPreferences("settings", 0).getString("studio.fade", "")))
+      if (!"0".equals(getSharedPreferences("settings", 0).getString("studio.fade", "")))
         handler.postDelayed(fader, Math.max(0, delay - 15000));
     }
   }
@@ -173,6 +208,7 @@ public class PlaybackService extends MediaLibraryService {
     tools = new PlaybackTools(this);
     player =
         new ExoPlayer.Builder(this, tools.renderers())
+            .setMediaSourceFactory(RemoteSource.media(this))
             .setAudioAttributes(
                 new AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -184,6 +220,9 @@ public class PlaybackService extends MediaLibraryService {
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build();
     video(null);
+    SharedPreferences sound = getSharedPreferences("playback", 0);
+    player.setPlaybackParameters(new PlaybackParameters(
+        Math.max(.25f, Math.min(4, sound.getFloat("speed", 1))), Math.max(.25f, Math.min(4, sound.getFloat("pitch", 1)))));
     tools.attach(player);
     PendingIntent open =
         PendingIntent.getActivity(
@@ -194,6 +233,7 @@ public class PlaybackService extends MediaLibraryService {
     session =
         new MediaLibrarySession.Builder(this, player, new AutoLibraryCallback(this))
             .setSessionActivity(open)
+            .setMediaButtonPreferences(SessionKeys.buttons(this, player))
             .build();
     getSharedPreferences("settings", 0).registerOnSharedPreferenceChangeListener(eqListener);
     service = new java.lang.ref.WeakReference<>(this);
@@ -202,11 +242,27 @@ public class PlaybackService extends MediaLibraryService {
     player.addListener(
         new Player.Listener() {
           @Override
+          public void onMediaItemTransition(MediaItem item, int reason) {
+            keys();
+            EndlessQueue.check(PlaybackService.this);
+          }
+
+          @Override
+          public void onTimelineChanged(Timeline timeline, int reason) {
+            if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) EndlessQueue.check(PlaybackService.this);
+          }
+
+          @Override
+          public void onPlaybackParametersChanged(PlaybackParameters now) {
+            // Practising a passage changes the speed only for as long as it lasts.
+            if (tools.original == null)
+              getSharedPreferences("playback", 0).edit().putFloat("speed", now.speed).putFloat("pitch", now.pitch).apply();
+          }
+
+          @Override
           public void onShuffleModeEnabledChanged(boolean enabled) {
-            if (enabled)
-              player.setShuffleOrder(
-                  new androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder(
-                      player.getMediaItemCount()));
+            if (enabled) PlayQueue.mix(player);
+            keys();
           }
 
           @Override
@@ -229,6 +285,7 @@ public class PlaybackService extends MediaLibraryService {
                 Player.EVENT_IS_PLAYING_CHANGED,
                 Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
                 Player.EVENT_REPEAT_MODE_CHANGED,
+                Player.EVENT_PLAYBACK_PARAMETERS_CHANGED,
                 Player.EVENT_PLAYER_ERROR)) saveQueue();
             if (events.containsAny(
                 Player.EVENT_MEDIA_ITEM_TRANSITION,
@@ -237,6 +294,10 @@ public class PlaybackService extends MediaLibraryService {
                 Player.EVENT_PLAY_WHEN_READY_CHANGED,
                 Player.EVENT_PLAYER_ERROR)) PlayerWidget.updateAll(PlaybackService.this, p);
             if (events.contains(Player.EVENT_IS_PLAYING_CHANGED)) scheduleProgress();
+            if (waking && events.contains(Player.EVENT_PLAY_WHEN_READY_CHANGED) && !p.getPlayWhenReady()) {
+              waking = false;
+              MusicAlarm.quiet(PlaybackService.this);
+            }
           }
         });
     scheduleProgress();
@@ -273,6 +334,7 @@ public class PlaybackService extends MediaLibraryService {
                 .build());
       }
       if (action.startsWith(prefix) && !action.equals(prefix + "play")) endRise();
+      long settle = 1000;
       if (action.equals(prefix + "playlist")) {
         Library library = Library.catalog(this);
         ArrayList<String> ids = library.playlists.get(intent.getStringExtra("playlist"));
@@ -282,25 +344,16 @@ public class PlaybackService extends MediaLibraryService {
             Library.Track track = library.find(trackId);
             if (track != null) items.add(track.media());
           }
-        if (!items.isEmpty()) {
-          player.setMediaItems(
-              items,
-              0,
-              intent.hasExtra("wake")
-                  ? 0
-                  : PlaybackContinuity.position(
-                      this, Library.catalog(this).find(items.get(0).mediaId)));
-          int fade = intent.getIntExtra("wake", 0);
-          if (fade > 0) {
-            wakeVolume = player.getVolume();
-            wakeStart = SystemClock.elapsedRealtime();
-            wakeLength = fade * 1000L;
-            player.setVolume(wakeVolume * .01f);
-            handler.postDelayed(rise, 150);
-          }
-          player.prepare();
-          player.play();
-        }
+        if (!items.isEmpty())
+          PlayQueue.start(player, items, 0,
+              PlaybackContinuity.position(this, Library.catalog(this).find(items.get(0).mediaId)));
+      } else if (action.equals(prefix + "wake")) MusicAlarm.wake(this, intent.getStringExtra("alarm"));
+      else if (action.equals(prefix + "wake_stop")) MusicAlarm.answered(this, intent.getStringExtra("alarm"), false);
+      else if (action.equals(prefix + "wake_again")) MusicAlarm.answered(this, intent.getStringExtra("alarm"), true);
+      else if (action.equals(prefix + "connected")) {
+        String device = intent.getStringExtra("device");
+        settle = AutoStart.delay(this, device) + 1500;
+        handler.postDelayed(() -> AutoStart.play(this, device), settle - 1500);
       } else if (action.equals(prefix + "previous")) player.seekToPreviousMediaItem();
       else if (action.equals(prefix + "next")) player.seekToNextMediaItem();
       else if (action.equals(prefix + "pause")) player.pause();
@@ -312,15 +365,9 @@ public class PlaybackService extends MediaLibraryService {
               Library lib = Library.catalog(this);
               ArrayList<MediaItem> songs = new ArrayList<>();
               for (Library.Track t : lib.page(0, lib.tracks.size())) songs.add(t.media());
-              if (!songs.isEmpty()) {
-                player.setMediaItems(
-                    songs,
-                    0,
-                    PlaybackContinuity.position(
-                        this, Library.catalog(this).find(songs.get(0).mediaId)));
-                player.prepare();
-                player.play();
-              }
+              if (!songs.isEmpty())
+                PlayQueue.start(player, songs, 0,
+                    PlaybackContinuity.position(this, Library.catalog(this).find(songs.get(0).mediaId)));
             });
       }
       if (action.startsWith(prefix)) {
@@ -333,13 +380,13 @@ public class PlaybackService extends MediaLibraryService {
                 stopSelf();
               }
             },
-            1000);
+            settle);
       }
     }
     if (intent != null && SLEEP.equals(intent.getAction())) {
       handler.removeCallbacks(sleep);
       long minutes = intent.getLongExtra("minutes", 0);
-      minutes = Math.min(90, Math.max(0, minutes));
+      minutes = Math.min(1440, Math.max(0, minutes));
       getSharedPreferences("settings", 0)
           .edit()
           .putLong("sleepEnd", minutes > 0 ? System.currentTimeMillis() + minutes * 60_000 : 0)
@@ -374,8 +421,13 @@ public class PlaybackService extends MediaLibraryService {
       JSONArray a = new JSONArray();
       for (int i = 0; i < player.getMediaItemCount(); i++) a.put(player.getMediaItemAt(i).mediaId);
       edit.putString("queue", a.toString());
+      edit.putString("order", player.getShuffleModeEnabled() ? new JSONArray(PlayQueue.order(player)).toString() : "");
       queueDirty = false;
     }
+    // A practice loop that speeds up by itself must not become the speed of everything.
+    PlaybackParameters pace =
+        tools.original != null ? tools.original : player.getPlaybackParameters();
+    edit.putFloat("speed", pace.speed).putFloat("pitch", pace.pitch);
     edit.putInt("index", player.getCurrentMediaItemIndex())
         .putBoolean("shuffle", player.getShuffleModeEnabled())
         .putInt("repeat", player.getRepeatMode())
@@ -425,10 +477,20 @@ public class PlaybackService extends MediaLibraryService {
                   resume.getString("track", ""),
                   resume.getLong("position", 0));
         player.setMediaItems(items, index, Math.max(0, position));
-        player.prepare();
+        // A server is contacted when the listener presses play, not whenever the service starts.
+        if (!RemoteTracks.remote(items.get(index))) player.prepare();
       }
       player.setShuffleModeEnabled(p.getBoolean("shuffle", false));
+      if (player.getShuffleModeEnabled() && items.size() == a.length()) {
+        String text = p.getString("order", "");
+        JSONArray saved = new JSONArray(text.isEmpty() ? "[]" : text);
+        List<Integer> order = new ArrayList<>();
+        for (int i = 0; i < saved.length(); i++) order.add(saved.getInt(i));
+        if (order.size() == items.size() && new HashSet<>(order).size() == order.size()
+            && Collections.min(order) == 0 && Collections.max(order) == order.size() - 1) PlayQueue.order(player, order);
+      }
       player.setRepeatMode(p.getInt("repeat", Player.REPEAT_MODE_OFF));
+      player.setPlaybackParameters(SoundLab.pace(p.getFloat("speed", 1), p.getFloat("pitch", 1)));
       queueDirty = items.size() != a.length();
     } catch (Exception error) {
       restored = true;
@@ -438,7 +500,8 @@ public class PlaybackService extends MediaLibraryService {
 
   @Override
   public void onTaskRemoved(Intent rootIntent) {
-    // Removing the app from Recents explicitly ends playback.
+    if (player != null && player.isPlaying() && getSharedPreferences("settings", 0).getBoolean("keepPlaying", false)) return;
+    // Removing the app from Recents ends playback unless the listener chose otherwise.
     handler.removeCallbacks(sleep);
     restoreFade();
     getSharedPreferences("settings", 0).edit().remove("sleepEnd").apply();

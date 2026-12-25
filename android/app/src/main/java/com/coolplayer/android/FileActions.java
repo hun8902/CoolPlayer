@@ -183,7 +183,7 @@ final class FileActions {
             (d, w) -> {
               Library.Track keep = group.get(w);
               new SheetDialog.Builder(host)
-                  .setTitle(keep.title + " 유지")
+                  .setTitle(String.format(host.tr("%s 유지"), keep.title))
                   .setMessage(
                       "나머지 항목만 보관함에서 제거합니다. 재생목록과 즐겨찾기는 합치고 빈 가사·표지를 채웁니다. 청취 이력을 합칩니다. 서로 다른 편집"
                           + " 내용은 합쳐지지 않습니다. 원본 파일은 유지됩니다.")

@@ -13,8 +13,17 @@ final class Mp3Writer implements AudioExport.Sink {
   final byte[] packet = new byte[16384];
   final int[] left = new int[1152], right = new int[1152];
 
-  Mp3Writer(File file) {
+  final int kbps;
+
+  Mp3Writer(File file, int kbps) {
     this.file = file;
+    this.kbps = kbps > 0 ? kbps : AudioExport.DEFAULT_KBPS;
+  }
+
+  /** The chosen rate is for stereo. Lower sample rates and mono have smaller limits. */
+  static int bitrate(int kbps, int rate, int channels) {
+    int n = rate < 16000 ? 64 : rate < 32000 ? kbps / 2 : kbps;
+    return channels == 1 ? n / 2 : n;
   }
 
   public void open(int rate, int channels) throws Exception {
@@ -55,21 +64,18 @@ final class Mp3Writer implements AudioExport.Sink {
                             : rate >= 16000
                                 ? 16000
                                 : rate >= 12000 ? 12000 : rate >= 11025 ? 11025 : 8000;
-    state.brate =
-        state.out_samplerate < 16000
-            ? 48
-            : state.out_samplerate < 32000 ? 96 : channels == 1 ? 128 : 192;
+    state.brate = bitrate(kbps, state.out_samplerate, channels);
     state.quality = 3;
     state.bWriteVbrTag = false;
     state.write_id3tag_automatic = false;
     state.findReplayGain = false;
     id3.id3tag_init(state);
-    if (encoder.lame_init_params(state) < 0) throw new IOException("MP3 초기화 실패");
+    if (encoder.lame_init_params(state) < 0) throw new IOException("MP3 변환을 시작하지 못했습니다. 다른 형식을 선택해 주세요.");
     out = new BufferedOutputStream(new FileOutputStream(file));
   }
 
   void emit(int count) throws IOException {
-    if (count < 0) throw new IOException("MP3 인코딩 오류");
+    if (count < 0) throw new IOException("MP3로 변환하지 못했습니다. 다른 형식을 선택해 주세요.");
     out.write(packet, 0, count);
   }
 

@@ -60,8 +60,8 @@ final class DeviceMedia {
       return;
     }
     if (a.importing || a.library == null) { a.toast("보관함을 준비하고 있습니다"); return; }
-    String scope = (!audio ? "음악 접근 권한 없음\n" : "") +
-        (code == BOTH && !allVideo ? (video ? "선택한 동영상만 포함\n" : "동영상 접근 권한 없음\n") : "");
+    String scope = (!audio ? a.tr("음악 접근 권한 없음") + "\n" : "") +
+        (code == BOTH && !allVideo ? a.tr(video ? "선택한 동영상만 포함" : "동영상 접근 권한 없음") + "\n" : "");
     a.importing = true;
     Library snapshot = a.library.copy();
     AtomicBoolean stop = new AtomicBoolean();
@@ -79,9 +79,9 @@ final class DeviceMedia {
         if (a.destroyed || !busy.isShowing()) return;
         busy.dismiss();
         SheetDialog.Builder confirm = new SheetDialog.Builder(a).setTitle("검색 결과")
-            .setMessage(scope + "새 음악 " + result.audio + "개 · 새 동영상 " + result.video + "개\n"
-                + "이미 등록됨 " + result.existing + "개"
-                + (result.error ? "\n일부 저장소를 읽지 못했습니다. 권한을 확인해 주세요." : ""));
+            .setMessage(scope + String.format(a.tr("새 음악 %1$d개 · 새 동영상 %2$d개"), result.audio, result.video) + "\n"
+                + String.format(a.tr("이미 등록됨 %d개"), result.existing)
+                + (result.error ? "\n" + a.tr("일부 저장소를 읽지 못했습니다. 권한을 확인해 주세요.") : ""));
         if (!result.files.isEmpty()) confirm.setPositiveButton("보관함에 추가", (d,w) -> add(result));
         confirm.show();
       });
@@ -159,8 +159,9 @@ final class DeviceMedia {
     panel.addView(progress);
     panel.addView(bar);
     SheetDialog dialog = new SheetDialog.Builder(a).setTitle("보관함에 추가 중").setView(panel)
-        .setNegativeButton("여기까지 추가", (d,w) -> stopped.set(true)).show();
-    dialog.setOnDismissListener(d -> stopped.set(true));
+        .setNegativeButton("여기까지만 추가", (d,w) -> stopped.set(true)).show();
+    panel.addView(a.text("창을 닫아도 계속 가져옵니다.", 13, a.muted));
+    a.importStatus = dialog;
     a.io.execute(() -> {
       Library imported = Library.empty(a);
       int n = 0;
@@ -169,16 +170,16 @@ final class DeviceMedia {
         try {
           Track t = imported.add(file.getKey());
           t.mediaDocument = file.getValue();
-        } catch (Exception e) { imported.failedFiles.add(file.getKey().toString()); }
+        } catch (Exception e) { imported.failed(file.getKey(), e); }
         int current = ++n;
         if (current == 1 || current % 10 == 0 || current == result.files.size()) a.runOnUiThread(() -> {
-          if (!dialog.isShowing()) return;
           bar.setProgress(current);
           progress.setText(String.format(Locale.getDefault(), "%d / %d", current, bar.getMax()));
         });
       }
       a.runOnUiThread(() -> {
         a.importing = false;
+        a.importStatus = null;
         if (a.destroyed) return;
         dialog.dismiss();
         int added = 0;
@@ -191,10 +192,17 @@ final class DeviceMedia {
           a.library.append(t);
           added++;
         }
-        String message = "새로 추가 " + added + "개 · 읽지 못함 " + imported.failedFiles.size() + "개";
+        String message = String.format(a.tr("새로 추가 %1$d개 · 읽지 못함 %2$d개"), added, imported.failedFiles.size());
+        if (!imported.failedFiles.isEmpty()) new SheetDialog.Builder(a).setTitle("읽지 못한 파일")
+            .setMessage(String.join("\n\n", imported.failedFiles)).setPositiveButton("확인", null).show();
         if (added == 0) { a.toast(message); return; }
+        List<Track> fresh = new ArrayList<>(a.library.tracks.subList(a.library.tracks.size() - added, a.library.tracks.size()));
         a.library.save(null, ok -> {
-          if (!a.destroyed) a.toast(ok ? message : "보관함 저장 실패");
+          if (a.destroyed) return;
+          a.toast(ok ? message : "보관함 저장 실패");
+          if (!ok) return;
+          if (LyricJob.prefs(a).getBoolean("auto", false)) LyricJob.auto(a, fresh);
+          else if (imported.failedFiles.isEmpty()) a.offerNewLyrics(fresh);
         });
         a.render();
       });

@@ -173,7 +173,12 @@ public final class StudioRegression extends Instrumentation {
       dialog(() -> new Social(s).show());
       dialog(() -> new RemoteMusic(s).show());
       dialog(() -> s.preview("QA", a.library.tracks));
-      dialog(() -> s.select(a.library.tracks));
+      runOnMainSync(() -> {
+        close();
+        s.select(a.library.tracks);
+        check(a.selection.active && SheetDialog.open.isEmpty(), "songs are picked in the list itself");
+        a.selection.end();
+      });
       dialog(() -> s.reorder("Test", new ArrayList<>(a.library.tracks)));
       dialog(
           () ->

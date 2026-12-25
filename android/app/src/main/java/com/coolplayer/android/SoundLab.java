@@ -44,6 +44,73 @@ final class SoundLab {
     return p.getString(key + "off", "").equals("1") ? "" : base;
   }
 
+  /** Which entry decides how this song sounds: its own, its genre's, or the one for everything. */
+  static String slot(SharedPreferences p, Track t) {
+    if (t != null) {
+      if (p.contains("studio.sound.track" + t.id)) return "track" + t.id;
+      if (!t.genre.isEmpty() && p.contains("studio.sound.genre" + t.genre)) return "genre" + t.genre;
+    }
+    return "base";
+  }
+
+  /** The effects in force now, with the timetable and the main switch taken into account. */
+  static String active(SharedPreferences p, Track t, String device, int hour) {
+    if ("1".equals(p.getString("studio.sound.off", ""))) return "";
+    String planned = SoundSchedule.at(p, device, hour);
+    return planned == null ? profile(p, t) : planned;
+  }
+
+  static int bass(SharedPreferences p) {
+    String v = p.getString("studio.sound.bass", "");
+    return v.matches("\\d{1,2}") ? Math.min(12, Integer.parseInt(v)) : 0;
+  }
+
+  static PlaybackParameters pace(float speed, float pitch) {
+    //noinspection Range (0 is replaced by 1 here)
+    return new PlaybackParameters(
+        speed >= .5f && speed <= 2 ? speed : 1, pitch >= .49f && pitch <= 2.01f ? pitch : 1);
+  }
+
+  static float ratio(int semitones) {
+    return (float) Math.pow(2, semitones / 12.);
+  }
+
+  static int semitones(float pitch) {
+    return (int) Math.round(12 * Math.log(pitch) / Math.log(2));
+  }
+
+  /** Stretches a ten-band curve over the 31 fine bands. */
+  static int[] spread(int[] ten) {
+    int[] out = new int[31];
+    for (int i = 0; i < 31; i++) {
+      double x = Math.log(HZ[i] / (double) ToneProcessor.HZ[0]) / Math.log(2);
+      int k = (int) Math.max(0, Math.min(8, Math.floor(x)));
+      double part = Math.max(0, Math.min(1, x - k));
+      out[i] = (int) Math.round(ten[k] * (1 - part) + ten[k + 1] * part);
+    }
+    return out;
+  }
+
+  static final String[] CURVES = {"플랫", "저음 강조", "보컬 강조", "고음 강조"};
+  static final int[][] TEN = {
+    new int[10],
+    {5, 5, 4, 2, 0, 0, 0, 0, 0, 0},
+    {-2, -2, -1, 0, 1, 3, 4, 2, 0, 0},
+    {0, 0, 0, 0, 0, 0, 1, 3, 5, 5}
+  };
+  static final String[] MODES = {"스테레오", "모노", "좌우 바꾸기", "왼쪽만", "오른쪽만", "한쪽 소리 뒤집기"};
+
+  /** The settings that differ from plain playback, in words. */
+  static String words(MainActivity a, int[] v) {
+    StringJoiner j = new StringJoiner(" · ");
+    if (v[0] != 0) j.add(a.tr(MODES[v[0]]));
+    if (v[1] != 100) j.add(a.tr(v[1] < 100 ? "공간 좁게" : "공간 넓게"));
+    if (v[2] != 0) j.add(a.tr("밤 시간 모드"));
+    if (v[3] != 0) j.add(a.tr("헤드폰 울림 줄이기"));
+    for (int i = 4; i < v.length; i++) if (v[i] != 0) { j.add(a.tr("31칸 조절")); break; }
+    return j.length() == 0 ? a.tr("원래 소리") : j.toString();
+  }
+
   static final class Chain {
     final Signal.Filter[][] bands = new Signal.Filter[2][31];
     final int mode;
@@ -68,6 +135,16 @@ final class SoundLab {
           }
         }
       active = eq || mode != 0 || width != 1 || compression != 0 || feed != 0;
+    }
+
+    /** Takes over the state of the chain it replaces, so moving a slider does not click. */
+    void follow(Chain old) {
+      if (old == null) return;
+      level = compression > 0 ? old.level : 1;
+      lowL = old.lowL;
+      lowR = old.lowR;
+      for (int c = 0; c < 2; c++)
+        for (int k = 0; k < 31; k++) ToneProcessor.carry(bands[c][k], old.bands[c][k]);
     }
 
     void apply(double[] frame) {
@@ -156,171 +233,266 @@ final class SoundLab {
     a = s.a;
   }
 
+  private SheetDialog sheet;
+
   void show() {
+    Panel panel = new Panel(a, "음향 효과");
+    Runnable[] draw = new Runnable[1];
+    draw[0] = () -> {
+      panel.box.removeAllViews();
+      fill(panel, draw[0]);
+    };
+    draw[0].run();
+    sheet = panel.show();
+  }
+
+  private void fill(Panel panel, Runnable redraw) {
     Track t = a.current();
-    s.menu(
-        "음향 효과",
-        Studio.parts(
-            "재생 속도와 음높이|채널 설정|이퀄라이저|실시간 음량 분석|이 곡에 적용|이 장르에 적용|곡"
-                + " · 장르 설정 해제|"
-                + (s.on("sound.off") ? "효과 다시 켜기" : "추가 효과 끄기")
-                + "|추가 음향 초기화|크로스페이드"),
-        i -> {
-          int[] v = parse(s.get("sound.base"));
-          if (i == 0) {
-            if (a.player == null) { a.toast("재생 서비스를 준비하고 있습니다"); return; }
-            PlaybackParameters p = a.player.getPlaybackParameters();
-            s.form(
-                "재생 조절",
-                Studio.parts("속도 0.5~2.0|음높이 반음 단위 -12~12"),
-                new String[] {p.speed + "", "" + Math.round(12 * Math.log(p.pitch) / Math.log(2))},
-                vals -> {
-                  try {
-                    float speed = Float.parseFloat(vals[0]);
-                    int pitch = Integer.parseInt(vals[1]);
-                    if (!(speed >= .5 && speed <= 2) || Math.abs((long) pitch) > 12)
-                      throw new IllegalArgumentException();
-                    return true;
-                  } catch (IllegalArgumentException ex) {
-                    a.toast("속도는 0.5~2배, 음높이는 -12~12 사이로 입력하세요.");
-                    return false;
-                  }
-                },
-                vals -> {
-                  if (a.player == null) { a.toast("재생 서비스를 준비하고 있습니다"); return; }
-                  a.player.setPlaybackParameters(new PlaybackParameters(
-                      Float.parseFloat(vals[0]), (float) Math.pow(2, Integer.parseInt(vals[1]) / 12.)));
-                  a.toast("재생 설정을 적용했습니다");
-                });
-          }
-          if (i == 1)
-            s.menu(
-                "채널",
-                Studio.parts("스테레오|모노|좌우 교환|왼쪽만|오른쪽만|오른쪽 위상 반전"),
-                m -> {
-                  v[0] = m;
-                  s.form(
-                      "공간감 · 다이내믹",
-                      Studio.parts("스테레오 폭 0~200%|야간 압축 0~100%|헤드폰 크로스피드 0~60%"),
-                      new String[] {"" + v[1], "" + v[2], "" + v[3]},
-                      vals -> {
-                        try {
-                          for (int j = 1; j <= 3; j++) v[j] = Integer.parseInt(vals[j - 1]);
-                          if (!Arrays.equals(v, parse(encode(v))))
-                            throw new IllegalArgumentException();
-                          save(v);
-                        } catch (IllegalArgumentException e) {
-                          a.toast("각 항목에 표시된 범위 안에서 숫자를 입력하세요.");
-                        }
-                      });
-                });
-          if (i == 2) a.audioPanel.equalizer();
-          if (i == 3) meter();
-          if (i >= 4 && i <= 6) {
-            if (t == null) {
-              a.toast("먼저 곡을 재생하세요");
-              return;
-            }
-            if (i == 5 && t.genre.isEmpty()) {
-              a.toast("장르가 없습니다");
-              return;
-            }
-            if (i == 4 || i == 6) s.put("sound.track" + t.id, i == 6 ? "" : encode(v));
-            if ((i == 5 || i == 6) && !t.genre.isEmpty())
-              s.put("sound.genre" + t.genre, i == 6 ? "" : encode(v));
-            a.toast("적용했습니다");
-          }
-          if (i == 7) s.put("sound.off", s.on("sound.off") ? "" : "1");
-          if (i == 9)
-            s.menu(
-                "다른 로컬 음원 사이 · 차량과 타이머 제외",
-                Studio.parts("끄기|2초|3초|5초|8초"),
-                n -> s.put("overlap", new String[] {"", "2", "3", "5", "8"}[n]));
-          if (i == 8)
-            s.confirm(
-                "추가 음향 초기화",
-                "곡 · 장르별 추가 효과도 지웁니다",
-                () -> {
-                  for (String k : s.prefs().getAll().keySet())
-                    if (k.startsWith("studio.sound.")) s.put(k.substring(7), "");
-                });
-        });
+    SharedPreferences p = s.prefs();
+    int[] v = parse(profile(p, t));
+    boolean off = s.on("sound.off");
+    if (off) System.arraycopy(parse(p.getString("studio.sound." + slot(p, t), "")), 0, v, 0, v.length);
+    panel.toggle("음향 효과 사용", !off, on -> {
+      s.put("sound.off", on ? "" : "1");
+      redraw.run();
+    });
+
+    panel.section("속도와 음높이");
+    PlaybackParameters now = a.player == null ? PlaybackParameters.DEFAULT : a.player.getPlaybackParameters();
+    int[] pace = {Math.round(now.speed * 20), semitones(now.pitch)};
+    Runnable apply = () -> {
+      if (a.player == null) a.toast("재생 준비 중입니다. 잠시 후 다시 눌러 주세요.");
+      else a.player.setPlaybackParameters(pace(pace[0] / 20f, ratio(pace[1])));
+    };
+    // Every change rebuilds the stretcher, so wait until the finger settles.
+    Runnable soon = () -> {
+      a.handler.removeCallbacks(apply);
+      a.handler.postDelayed(apply, 150);
+    };
+    panel.slider("재생 속도", Math.max(10, Math.min(40, pace[0])), 10, 40,
+        n -> String.format(Locale.ROOT, "%.2f×", n / 20f), n -> { pace[0] = n; soon.run(); });
+    panel.slider("음높이", Math.max(-12, Math.min(12, pace[1])), -12, 12,
+        n -> n == 0 ? "원래 높이" : BandBoard.gain(n), n -> { pace[1] = n; soon.run(); });
+    panel.note("속도와 음높이는 모든 곡에 함께 적용됩니다. 음높이는 한 칸이 건반 하나만큼입니다.");
+
+    panel.section("소리 바꾸기를 적용할 곡");
+    String slot = slot(p, t);
+    int scope = slot.startsWith("track") ? 2 : slot.startsWith("genre") ? 1 : 0;
+    boolean genre = t != null && !t.genre.isEmpty();
+    String[] names = t == null ? new String[] {"모든 곡"}
+        : genre ? new String[] {"모든 곡", "이 장르에만 사용", "이 곡에만 사용"}
+        : new String[] {"모든 곡", "이 곡에만 사용"};
+    panel.chips(names, i -> (genre || i == 0 ? i : 2) == scope, true, (i, on) -> {
+      Map<String, String> before = remember();
+      int pick = genre || i == 0 ? i : 2;
+      String config = encode(v);
+      s.put("sound.track" + t.id, pick == 2 ? config : "");
+      if (genre && pick != 2) s.put("sound.genre" + t.genre, pick == 1 ? config : "");
+      redraw.run();
+      if (pick < scope) SheetUndo.show(a, sheet, "따로 저장한 소리를 지웠습니다", () -> {
+        restore(before);
+        redraw.run();
+      });
+    });
+    a.space(panel.box, 8);
+    TextView kept = a.text("", 13, a.muted);
+    kept.setPadding(a.dp(4), a.dp(2), a.dp(4), a.dp(4));
+    kept.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    Runnable tell = () -> kept.setText(
+        a.tr(scope == 2 ? "이 곡에 저장된 소리" : scope == 1 ? "이 장르에 저장된 소리" : "모든 곡에 쓰는 소리")
+            + (scope == 1 ? " (" + t.genre + ")" : "") + "\n" + words(a, v));
+    tell.run();
+    panel.view(kept);
+    Runnable save = () -> {
+      s.put("sound." + slot, encode(v));
+      if (s.on("sound.off")) s.put("sound.off", "");
+      tell.run();
+    };
+    PlaybackTools tools = a.audioPanel.tools();
+    int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+    if (!off && SoundSchedule.at(p, tools == null ? ToneProcessor.GLOBAL : tools.device, hour) != null)
+      panel.note("지금은 시간대별 소리가 먼저 적용되고 있습니다. 아래에서 바꾸는 소리는 그 시간이 지나면 들립니다.");
+
+    panel.choice("나오는 방식", MODES, v[0], i -> { v[0] = i; save.run(); });
+    panel.slider("공간감", v[1], 0, 200,
+        n -> n == 100 ? "원래대로" : a.tr(n < 100 ? "좁게" : "넓게") + " " + n + "%", n -> { v[1] = n; save.run(); });
+    panel.slider("밤 시간 모드", v[2], 0, 100, n -> n == 0 ? "끔" : n + "%", n -> { v[2] = n; save.run(); });
+    panel.note("큰 소리를 눌러 작은 소리와 차이를 줄입니다. 밤에 작게 들을 때 좋습니다.");
+    panel.slider("헤드폰 울림 줄이기", v[3], 0, 60, n -> n == 0 ? "끔" : n + "%", n -> { v[3] = n; save.run(); });
+    panel.note("양쪽 소리를 조금 섞어 스피커로 듣는 것처럼 들려줍니다.");
+
+    panel.section("곡과 곡 사이");
+    panel.slider("부드럽게 잇기", Overlap.seconds(s.get("overlap")), 0, 12,
+        n -> n == 0 ? "끔" : String.format(a.tr("%d초"), n), n -> s.put("overlap", n == 0 ? "" : "" + n));
+    panel.note("앞 곡이 작아지는 동안 다음 곡이 커집니다. 운전 중이거나 취침 타이머를 켠 동안에는 쓰지 않습니다.");
+
+    panel.section("음질");
+    panel.toggle("고음질 음원을 원본 그대로 재생", !p.contains(SoundPath.PLAIN), on -> {
+      if (on) p.edit().remove(SoundPath.PLAIN).apply();
+      else p.edit().putString(SoundPath.PLAIN, "1").apply();
+      a.toast("다음에 재생하는 곡부터 적용됩니다");
+    });
+    if (tools != null && a.player != null && a.player.isPlaying() && tools.tone.rate > 0)
+      panel.note(a.tr(tools.tone.fine ? "소리를 깎지 않고 그대로 내보내는 중" : "일반 방식으로 내보내는 중") + " · "
+          + String.format(Locale.ROOT, "%.4g kHz", tools.tone.rate / 1000f));
+
+    panel.section("더 보기");
+    panel.action("eq", "이퀄라이저", a.audioPanel::equalizer);
+    panel.action("clock", "시간대별 소리", () -> new SoundSchedule(s).show());
+    panel.action("wave", "지금 나오는 소리 크기 보기", this::meter);
+    panel.action("history", "모두 처음으로 되돌리기", () -> {
+      Map<String, String> before = remember();
+      PlaybackParameters old = a.player == null ? null : a.player.getPlaybackParameters();
+      SharedPreferences.Editor e = p.edit();
+      for (String k : before.keySet()) e.remove(k);
+      e.apply();
+      if (a.player != null) a.player.setPlaybackParameters(PlaybackParameters.DEFAULT);
+      redraw.run();
+      SheetUndo.show(a, sheet, "음향 효과를 처음으로 되돌렸습니다", () -> {
+        restore(before);
+        if (old != null && a.player != null) a.player.setPlaybackParameters(old);
+        redraw.run();
+      });
+    });
+  }
+
+  /** Everything this page can change, including the entries of single songs and genres. */
+  Map<String, String> remember() {
+    Map<String, String> all = new TreeMap<>();
+    for (Map.Entry<String, ?> e : s.prefs().getAll().entrySet())
+      if ((e.getKey().startsWith("studio.sound.") && !e.getKey().equals("studio.sound.bass")
+          || e.getKey().equals("studio.overlap")) && e.getValue() instanceof String)
+        all.put(e.getKey(), (String) e.getValue());
+    return all;
+  }
+
+  void restore(Map<String, String> before) {
+    SharedPreferences.Editor e = s.prefs().edit();
+    for (String k : remember().keySet()) e.remove(k);
+    for (Map.Entry<String, String> old : before.entrySet()) e.putString(old.getKey(), old.getValue());
+    e.apply();
   }
 
   void editBands() {
-    int[] v = parse(s.get("sound.base"));
-    s.menu(
-        "편집 채널",
-        Studio.parts("왼쪽|오른쪽|양쪽 동일"),
-        c -> {
-          String[] names = new String[31], gains = new String[31];
-          for (int j = 0; j < 31; j++) {
-            names[j] = HZ[j] + " Hz · ±12 dB";
-            gains[j] = "" + v[4 + j + (c == 1 ? 31 : 0)];
-          }
-          s.form(
-              "31밴드",
-              names,
-              gains,
-              vals -> {
-                try {
-                  for (int j = 0; j < 31; j++) {
-                    int db = Integer.parseInt(vals[j]);
-                    if (db < -12 || db > 12) throw new IllegalArgumentException();
-                    if (c != 1) v[4 + j] = db;
-                    if (c != 0) v[35 + j] = db;
-                  }
-                  save(v);
-                } catch (IllegalArgumentException ex) {
-                  a.toast("각 밴드는 -12~12 dB입니다");
-                }
-              });
-        });
+    editBands(() -> {});
   }
 
-  void save(int[] v) {
-    s.put("sound.base", encode(v));
-    s.put("sound.off", "");
-    a.toast("기본 효과를 저장했습니다. 곡 · 장르 설정이 우선합니다.");
+  /** Fine sliders for both ears. Everything is heard and stored while it moves. */
+  void editBands(Runnable closed) {
+    SharedPreferences p = s.prefs();
+    Track t = a.current();
+    String slot = slot(p, t);
+    int[] v = parse(p.getString("studio.sound." + slot, ""));
+    int[] side = {2};
+    Panel panel = new Panel(a, "31칸 이퀄라이저");
+    SheetDialog[] open = new SheetDialog[1];
+    BandBoard[] board = new BandBoard[1];
+    Runnable save = () -> {
+      s.put("sound." + slot, encode(v));
+      if (s.on("sound.off")) s.put("sound.off", "");
+    };
+    Runnable show = () -> board[0].set(Arrays.copyOfRange(v, side[0] == 1 ? 35 : 4, side[0] == 1 ? 66 : 35));
+    java.util.function.BiConsumer<String, Runnable> change = (message, act) -> {
+      int[] before = v.clone();
+      act.run();
+      if (Arrays.equals(before, v)) return;
+      save.run();
+      show.run();
+      SheetUndo.show(a, open[0], message, () -> {
+        System.arraycopy(before, 0, v, 0, v.length);
+        save.run();
+        show.run();
+      });
+    };
+    panel.action("left", "이전 화면으로 돌아가기", panel::dismiss);
+    if (!slot.equals("base")) panel.note(slot.startsWith("track")
+        ? "이 곡에만 쓰는 소리를 바꾸고 있습니다." : "이 장르에만 쓰는 소리를 바꾸고 있습니다.");
+    panel.choice("어느 쪽", new String[] {"왼쪽", "오른쪽", "양쪽 함께"}, side[0], i -> {
+      side[0] = i;
+      show.run();
+    });
+    a.space(panel.box, 12);
+    board[0] = new BandBoard(a, HZ, Arrays.copyOfRange(v, 4, 35), (band, gain) -> {
+      if (side[0] != 1) v[4 + band] = gain;
+      if (side[0] != 0) v[35 + band] = gain;
+      save.run();
+    });
+    panel.view(board[0]);
+    panel.note("왼쪽이 낮은 소리, 오른쪽이 높은 소리입니다. 막대를 위아래로 끌고, 옆으로 밀면 나머지가 보입니다.");
+    panel.section("빠른 선택");
+    LinearLayout.LayoutParams wide = new LinearLayout.LayoutParams(-1, -2);
+    Panel.Flow keys = new Panel.Flow(a);
+    for (int i = 0; i < CURVES.length; i++) {
+      int[] curve = spread(TEN[i]);
+      keys.addView(a.button(CURVES[i], () -> change.accept("이퀄라이저를 바꿨습니다", () -> {
+        for (int k = 0; k < 31; k++) {
+          if (side[0] != 1) v[4 + k] = curve[k];
+          if (side[0] != 0) v[35 + k] = curve[k];
+        }
+      })));
+    }
+    panel.box.addView(keys, wide);
+    panel.section("양쪽 맞추기");
+    panel.action("right", "왼쪽을 오른쪽에 복사", () -> change.accept("왼쪽을 오른쪽에 복사했습니다",
+        () -> System.arraycopy(v, 4, v, 35, 31)));
+    panel.action("left", "오른쪽을 왼쪽에 복사", () -> change.accept("오른쪽을 왼쪽에 복사했습니다",
+        () -> System.arraycopy(v, 35, v, 4, 31)));
+    panel.onClose(closed);
+    open[0] = panel.show();
   }
 
   void meter() {
-    PlaybackService p = PlaybackService.active();
-    if (p == null || p.tools == null) {
+    PlaybackTools tools = a.audioPanel.tools();
+    if (tools == null) {
       a.toast("먼저 곡을 재생하세요");
       return;
     }
-    ToneProcessor tone = p.tools.tone;
+    ToneProcessor tone = tools.tone;
     Meter m = new Meter();
     tone.meter = m;
-    TextView txt = a.text("재생 대기 중", 17, a.ink);
-    SheetDialog dialog =
-        new SheetDialog.Builder(a)
-            .setTitle("DSP 출력 · 스테레오 추정")
-            .setView(txt)
-            .setPositiveButton("닫기", null)
-            .show();
-    dialog.setOnDismissListener(
-        d -> {
-          if (tone.meter == m) tone.meter = null;
-        });
-    txt.post(
-        new Runnable() {
-          public void run() {
-            if (!dialog.isShowing()) return;
-            if (m.rate > 0)
-              txt.setText(
-                  String.format(
-                      Locale.ROOT,
-                      "PCM 16 · %d Hz\nL %.1f   R %.1f dBFS\n위상 상관 %.2f\n400 ms  %.1f LUFS",
-                      m.rate,
-                      m.l,
-                      m.r,
-                      m.phase,
-                      m.lufs));
-            txt.postDelayed(this, 250);
+    Panel panel = new Panel(a, "지금 나오는 소리 크기");
+    TextView state = a.text("재생 대기 중", 15, a.ink);
+    state.setPadding(a.dp(4), 0, a.dp(4), a.dp(10));
+    panel.view(state);
+    ProgressBar[] bars = new ProgressBar[3];
+    TextView[] values = new TextView[3];
+    String[] names = {"왼쪽", "오른쪽", "귀에 느껴지는 크기"};
+    for (int i = 0; i < 3; i++) {
+      LinearLayout head = a.row();
+      head.setPadding(a.dp(4), a.dp(10), a.dp(4), a.dp(6));
+      head.addView(a.text(names[i], 14, a.muted), new LinearLayout.LayoutParams(0, -2, 1));
+      head.addView(values[i] = a.text("", 14, a.ink));
+      panel.view(head);
+      bars[i] = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
+      bars[i].setMax(60);
+      bars[i].setProgressTintList(android.content.res.ColorStateList.valueOf(a.accent));
+      panel.view(bars[i]);
+    }
+    TextView warning = a.text("", 13, a.muted);
+    warning.setPadding(a.dp(4), a.dp(14), a.dp(4), 0);
+    panel.view(warning);
+    panel.onClose(() -> {
+      if (tone.meter == m) tone.meter = null;
+    });
+    SheetDialog dialog = panel.show();
+    state.post(new Runnable() {
+      public void run() {
+        if (!dialog.isShowing()) return;
+        if (m.rate > 0) {
+          state.setText(a.tr(tone.fine ? "소리를 깎지 않고 그대로 내보내는 중" : "일반 방식으로 내보내는 중") + " · "
+              + String.format(Locale.ROOT, "%.4g kHz", m.rate / 1000f));
+          double[] now = {m.l, m.r, m.lufs};
+          for (int i = 0; i < 3; i++) {
+            bars[i].setProgress((int) Math.max(0, Math.min(60, 60 + now[i])));
+            values[i].setText(now[i] <= -99 ? a.tr("조용함") : String.format(Locale.ROOT, "%.0f dB", now[i]));
           }
-        });
+          warning.setText(a.tr(m.phase < -.4
+              ? "양쪽 소리가 서로 지우고 있습니다. 스피커 하나로 들으면 작게 들릴 수 있습니다."
+              : "0에 가까울수록 큰 소리입니다."));
+        }
+        state.postDelayed(this, 250);
+      }
+    });
   }
 
   static List<Track> shuffle(

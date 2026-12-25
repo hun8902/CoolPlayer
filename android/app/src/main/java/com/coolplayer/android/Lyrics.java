@@ -8,12 +8,16 @@ import java.text.Normalizer;
 import java.util.*;
 import java.util.regex.*;
 import java.util.concurrent.TimeUnit;
+import java.util.function.*;
 import org.json.*;
 
 final class Lyrics {
   static class Line {
     long time;
     String text;
+    /** When each word starts and where it stands in the text; null for ordinary lyrics. */
+    long[] wordTimes;
+    int[] wordPlaces;
 
     Line(long t, String s) {
       time = t;
@@ -67,17 +71,29 @@ final class Lyrics {
     boolean more;
     String notice = "";
     final Set<String> providers = new LinkedHashSet<>();
-    final Set<String> warnings = new LinkedHashSet<>();
+    private final Map<String, Function<UnaryOperator<String>, String>> warnings = new LinkedHashMap<>();
 
     void warn(String provider, Exception e) {
-      warnings.add(e instanceof HttpFailure && ((HttpFailure) e).cooling()
-          ? ((HttpFailure) e).availableAfter() : provider + " 연결 오류");
-      notice = String.join(" · ", warnings);
+      Function<UnaryOperator<String>, String> line = e instanceof HttpFailure && ((HttpFailure) e).cooling()
+          ? ((HttpFailure) e)::availableAfter
+          : words -> String.format(words.apply("%s 연결 오류"), words.apply(provider));
+      warnings.put(line.apply(UnaryOperator.identity()), line);
+      notice = String.join(" · ", warnings.keySet());
     }
 
     String summary() {
-      String checked = providers.isEmpty() ? "" : String.join(", ", providers) + " 검색";
-      return notice.isEmpty() ? checked : checked.isEmpty() ? notice : checked + "\n" + notice;
+      return summary(UnaryOperator.identity());
+    }
+
+    /** The same summary in the language of the screen. */
+    String summary(UnaryOperator<String> words) {
+      List<String> names = new ArrayList<>();
+      for (String name : providers) names.add(words.apply(name));
+      String checked = names.isEmpty() ? "" : String.format(words.apply("%s 검색"), String.join(", ", names));
+      List<String> lines = new ArrayList<>();
+      for (Function<UnaryOperator<String>, String> line : warnings.values()) lines.add(line.apply(words));
+      String said = String.join(" · ", lines);
+      return said.isEmpty() ? checked : checked.isEmpty() ? said : checked + "\n" + said;
     }
   }
 
@@ -101,6 +117,8 @@ final class Lyrics {
       ArrayList<Long> times = new ArrayList<>();
       int end = 0;
       while (m.find()) {
+        // A stamp after the first word belongs to the next word, not to the line.
+        if (!times.isEmpty() && !row.substring(end, m.start()).trim().isEmpty()) break;
         String f = m.group(3);
         long fraction = f == null ? 0 : Long.parseLong((f + "00").substring(0, 3));
         long millis =
@@ -110,7 +128,8 @@ final class Lyrics {
         if (lines.size() + times.size() > 5000) return new ArrayList<>();
         end = m.end();
       }
-      String words = row.substring(end).trim();
+      Line marks = words(row.substring(end), offset);
+      String words = marks.text;
       if (includeUntimed
           && times.isEmpty()
           && !words.isEmpty()
@@ -118,7 +137,14 @@ final class Lyrics {
         if (lines.isEmpty()) lines.add(new Line(0, words));
         else lines.get(lines.size() - 1).text += "\n" + words;
       }
-      for (long time : times) lines.add(new Line(time, words));
+      for (long time : times) {
+        Line line = new Line(time, words);
+        if (times.size() == 1) {
+          line.wordTimes = marks.wordTimes;
+          line.wordPlaces = marks.wordPlaces;
+        }
+        lines.add(line);
+      }
     }
     lines.sort(Comparator.comparingLong(l -> l.time));
     if (includeUntimed)
@@ -128,6 +154,112 @@ final class Lyrics {
         }
       }
     return lines;
+  }
+
+  /** Takes the times of single words out of a line and remembers where they stood. */
+  private static Line words(String row, long offset) {
+    Line out = new Line(0, row.trim());
+    Matcher m = LyricData.WORD.matcher(row);
+    if (!m.find()) return out;
+    StringBuilder text = new StringBuilder();
+    List<Long> times = new ArrayList<>();
+    List<Integer> places = new ArrayList<>();
+    int end = 0;
+    do {
+      join(text, row.substring(end, m.start()));
+      end = m.end();
+      String f = m.group(3);
+      times.add(Math.max(0, Long.parseLong(m.group(1)) * 60000 + Long.parseLong(m.group(2)) * 1000
+          + (f == null ? 0 : Long.parseLong((f + "00").substring(0, 3))) + offset));
+      places.add(text.length());
+    } while (m.find());
+    join(text, row.substring(end));
+    out.text = text.toString().replaceFirst("\\s+$", "");
+    out.wordTimes = new long[times.size()];
+    out.wordPlaces = new int[times.size()];
+    for (int i = 0; i < times.size(); i++) {
+      out.wordTimes[i] = times.get(i);
+      out.wordPlaces[i] = Math.min(places.get(i), out.text.length());
+    }
+    return out;
+  }
+
+  /** Times often have spaces on both sides; one is enough once they are gone. */
+  private static void join(StringBuilder text, String more) {
+    if (text.length() == 0 || Character.isWhitespace(text.charAt(text.length() - 1))) more = more.replaceFirst("^\\s+", "");
+    text.append(more);
+  }
+
+  /** How much of a line has been sung, in characters. */
+  static int sung(Line line, long at) {
+    if (line.wordTimes == null) return line.text.length();
+    int place = 0;
+    for (int i = 0; i < line.wordTimes.length; i++) if (line.wordTimes[i] <= at)
+      place = i + 1 < line.wordPlaces.length ? line.wordPlaces[i + 1] : line.text.length();
+    return place;
+  }
+
+  /** When the next word starts, or -1. */
+  static long nextWord(Line line, long at) {
+    if (line.wordTimes != null) for (long t : line.wordTimes) if (t > at) return t;
+    return -1;
+  }
+
+  static String stamp(char open, long ms, char close) {
+    return String.format(Locale.ROOT, "%c%02d:%02d.%02d%c", open, ms / 60000, ms / 1000 % 60, ms % 1000 / 10, close);
+  }
+
+  /** LRCLIB's own format, when it knows the single words. @return lyrics with word times, or nothing */
+  static String fromLyricsfile(String yaml) {
+    StringBuilder out = new StringBuilder();
+    int lineIndent = -1;
+    String line = null, word = null;
+    long lineAt = -1, wordAt = -1;
+    StringBuilder words = new StringBuilder();
+    boolean any = false, inLines = false;
+    for (String row : (yaml + "\n- end:").split("\\r?\\n")) {
+      String body = row.trim();
+      int indent = row.length() - row.replaceFirst("^\\s+", "").length();
+      if (body.equals("lines:")) { inLines = true; continue; }
+      if (!inLines || body.isEmpty()) continue;
+      boolean item = body.startsWith("- ");
+      if (item) {
+        if (word != null && wordAt >= 0) { words.append(stamp('<', wordAt, '>')).append(word); any = true; }
+        word = null;
+        wordAt = -1;
+        if (lineIndent < 0 || indent <= lineIndent) {
+          if (line != null && lineAt >= 0) out.append(stamp('[', lineAt, ']')).append(words.length() > 0 ? words : line).append('\n');
+          lineIndent = indent;
+          line = "";
+          lineAt = -1;
+          words.setLength(0);
+          if (!body.contains("text:") && !body.contains("start_ms:")) break;
+        } else word = "";
+        body = body.substring(2).trim();
+      }
+      int colon = body.indexOf(':');
+      if (colon < 0) continue;
+      String name = body.substring(0, colon), value = unquote(body.substring(colon + 1).trim());
+      if (name.equals("text")) { if (word == null) line = value; else word = value; }
+      if (name.equals("start_ms")) try {
+        long ms = Long.parseLong(value);
+        if (word == null) lineAt = ms; else wordAt = ms;
+      } catch (NumberFormatException bad) {
+        return "";
+      }
+    }
+    return any ? out.toString() : "";
+  }
+
+  private static String unquote(String v) {
+    if (v.length() < 2) return v;
+    if (v.startsWith("'") && v.endsWith("'")) return v.substring(1, v.length() - 1).replace("''", "'");
+    if (!v.startsWith("\"") || !v.endsWith("\"")) return v;
+    try {
+      return new org.json.JSONArray("[" + v + "]").getString(0);
+    } catch (org.json.JSONException e) {
+      return v.substring(1, v.length() - 1);
+    }
   }
 
   static int active(List<Line> lines, long at) {
@@ -152,7 +284,7 @@ final class Lyrics {
     }
 
     HttpFailure(int status, String host, long until, Result candidate) {
-      super(provider(host) + (status == 429 ? " 요청 제한" : status == 503 ? " 일시 장애" : " 응답 " + status));
+      super(what(status, host, UnaryOperator.identity()));
       this.status = status;
       this.host = host;
       this.until = until;
@@ -160,6 +292,17 @@ final class Lyrics {
     }
 
     boolean cooling() { return status == 429 || status == 503; }
+
+    private static String what(int status, String host, UnaryOperator<String> words) {
+      String provider = words.apply(provider(host));
+      return status == 429 || status == 503
+          ? String.format(words.apply(status == 429 ? "%s 요청 제한" : "%s 일시 장애"), provider)
+          : String.format(words.apply("%1$s 응답 %2$s"), provider, status);
+    }
+
+    String shown(UnaryOperator<String> words) {
+      return what(status, host, words);
+    }
 
     private static String provider(String host) {
       if (host.equals("lrclib.net")) return "LRCLIB";
@@ -169,8 +312,12 @@ final class Lyrics {
     }
 
     String availableAfter() {
+      return availableAfter(UnaryOperator.identity());
+    }
+
+    String availableAfter(UnaryOperator<String> words) {
       String time = new java.text.SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(new Date(until));
-      return getMessage() + " · " + time + " 이후 검색 가능";
+      return String.format(words.apply("%1$s · %2$s 이후 검색 가능"), shown(words), time);
     }
 
     String waiting() {
@@ -238,7 +385,7 @@ final class Lyrics {
       }
     } finally {
       nextRequest.put(
-          host, System.currentTimeMillis() + (host.equals("musicbrainz.org") ? 1100 : 600));
+          host, System.currentTimeMillis() + (host.equals("musicbrainz.org") || host.equals("music.bugs.co.kr") ? 1200 : 600));
       c.disconnect();
     }
   }
@@ -442,7 +589,7 @@ final class Lyrics {
 
   static String automatic(android.content.Context context, Library.Track track, boolean refresh)
       throws Exception {
-    return LyricsAuto.automatic(context, track, refresh, url -> LyricJob.fetch(context, url, Lyrics::request));
+    return LyricsAuto.automatic(context, track, refresh, url -> LyricJob.fetch(context, url, Lyrics::request, 3_600_000));
   }
 
   static String automatic(android.content.Context context, Library.Track track) throws Exception {

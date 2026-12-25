@@ -36,6 +36,122 @@ public final class LyricManagerRegression extends Instrumentation {
     return t;
   }
 
+  /** What a search already answered is not asked again until the song changes or time passes. */
+  void settledAnswers(Context c, SQLiteDatabase db, String sql, Track song) {
+    db.execSQL("DELETE FROM work");
+    List<Track> one = Collections.singletonList(song);
+    long now = System.currentTimeMillis();
+    db.execSQL(sql, new Object[] {song.id, "a", LyricJob.FILL, LyricData.signature(song)});
+    LyricJob.mark(db, LyricJob.waiting(db).get(0), "none", "맞는 가사가 없습니다");
+    check("none".equals(LyricJob.settled(db, one, LyricJob.FILL, now).get(song.id)), "no match remembered");
+    check(LyricJob.settled(db, one, LyricJob.UPGRADE, now).isEmpty(), "a different question is still open");
+    check(LyricJob.settled(db, one, LyricJob.FILL, now + LyricJob.QUIET + 60000).isEmpty(), "asked again after a month");
+    Track renamed = song.copy();
+    renamed.title = "Corrected title";
+    check(LyricJob.settled(db, Collections.singletonList(renamed), LyricJob.FILL, now).isEmpty(), "edited tags reopen the search");
+    db.execSQL(sql, new Object[] {song.id, "a", LyricJob.FILL, LyricData.signature(song)});
+    LyricJob.mark(db, LyricJob.waiting(db).get(0), "review", "검토");
+    check("review".equals(LyricJob.settled(db, one, LyricJob.FILL, now + 10 * LyricJob.QUIET).get(song.id)),
+        "a find waiting for a decision is never searched again");
+    db.execSQL(sql, new Object[] {song.id, "a", LyricJob.FILL, LyricData.signature(song)});
+    LyricJob.mark(db, LyricJob.waiting(db).get(0), "failed", "연결 실패");
+    check(LyricJob.settled(db, one, LyricJob.FILL, now).isEmpty(), "a broken connection is not an answer");
+    db.execSQL("DELETE FROM work");
+  }
+
+  void resting(Context c, SQLiteDatabase db, String sql, Track song) throws Exception {
+    android.content.SharedPreferences p = LyricJob.prefs(c);
+    long until = System.currentTimeMillis() + 300000;
+    boolean wifi = p.getBoolean("wifi", false);
+    p.edit().putBoolean("wifi", false).putBoolean("paused", false).putLong("cooldown:lrclib.net", until)
+        .putLong("cooldown:music.bugs.co.kr", until + 60000).apply();
+    try {
+      db.execSQL(sql, new Object[] {song.id, "rest", LyricJob.FILL, LyricData.signature(song)});
+      check(LyricJob.process(c, db, new java.util.concurrent.atomic.AtomicBoolean(false)), "batch waits");
+      LyricJob.Item row = LyricJob.waiting(db).get(0);
+      check(row.limited == 0 && row.attempt == 0 && row.retryAt == until, "waiting costs the song nothing");
+    } finally {
+      p.edit().putBoolean("wifi", wifi).remove("cooldown:lrclib.net").remove("cooldown:music.bugs.co.kr").apply();
+      db.execSQL("DELETE FROM work");
+    }
+  }
+
+  void fewerRequests(Context c) throws Exception {
+    JSONObject match = new JSONObject().put("trackName", "Quiet Harbor").put("artistName", "Singer").put("id", "77")
+        .put("duration", 160).put("syncedLyrics", JP);
+    List<String> asked = new ArrayList<>();
+    LyricsAuto.Fetcher service = url -> {
+      asked.add(url);
+      if (url.contains("/api/get?")) return match.toString();
+      throw new AssertionError("needless request " + url);
+    };
+    Track song = song("Quiet Harbor", "Singer", 160000);
+    check(JP.equals(LyricResolver.resolve(song, service)) && asked.size() == 1, "one request finds a well tagged song");
+    asked.clear();
+    LyricsAuto.Fetcher silent = url -> {
+      asked.add(url);
+      if (url.contains("/api/get?")) throw new Lyrics.HttpFailure(404, "lrclib.net", 0);
+      return url.contains("lrclib") ? "[]" : "";
+    };
+    try {
+      LyricResolver.resolve(song("A Longer Unknown Title", "Singer", 160000), silent);
+      throw new AssertionError("must not invent lyrics");
+    } catch (java.io.IOException none) {
+      check(none.getClass() == java.io.IOException.class && none.getCause() == null
+          && none.getMessage().startsWith("맞는 가사"), "no match is a final answer");
+    }
+    check(asked.size() <= 10, "a miss stays within ten requests: " + asked.size());
+
+    // The same recording on a compilation is answered by the copy that already has lyrics.
+    Library shelf = Library.empty(c);
+    Track single = song("Quiet Harbor", "Singer", 160000), best = song("Quiet Harbor", "Singer", 160400);
+    best.album = "Best Of";
+    single.lyrics = JP;
+    single.lyricSource = "LRCLIB:77";
+    shelf.append(single);
+    shelf.append(best);
+    LyricsAuto.Fetcher offline = url -> { throw new AssertionError("unexpected network " + url); };
+    check(JP.equals(LyricsAuto.find(c, best, false, offline, new LyricsAuto.Index(shelf)))
+        && best.match != null && best.match.key().equals("LRCLIB:77"), "same song on two albums is fetched once");
+    Track live = song("Quiet Harbor (Live)", "Singer", 160000), longer = song("Quiet Harbor", "Singer", 163000);
+    check(LyricsAuto.twin(live, new LyricsAuto.Index(shelf)) == null
+        && LyricsAuto.twin(longer, new LyricsAuto.Index(shelf)) == null, "other versions are not copied");
+    check(LyricsAuto.recording(single).equals(LyricsAuto.recording(best))
+        && !LyricsAuto.recording(single).equals(LyricsAuto.recording(live)), "misses are shared per recording");
+    best.lyrics = "시간 표시가 없는 기존 가사입니다.";
+    best.match = null;
+    check(JP.equals(LyricsAuto.find(c, best, true, offline, new LyricsAuto.Index(shelf))), "timing is borrowed too");
+
+    String url = "https://cache.invalid/" + UUID.randomUUID();
+    int[] hits = {0};
+    for (int k = 0; k < 3; k++)
+      check(LyricJob.fetch(c, url, u -> { hits[0]++; return "answer"; }).equals("answer"), "answer " + k);
+    check(hits[0] == 1, "an answer is kept");
+    check(LyricJob.fetch(c, url, u -> { hits[0]++; return "newer"; }, 0).equals("newer") && hits[0] == 2, "a fresh look is possible");
+    String gone = url + "/gone";
+    for (int k = 0; k < 2; k++)
+      try {
+        LyricJob.fetch(c, gone, u -> { hits[0]++; throw new Lyrics.HttpFailure(404, "cache.invalid", 0); });
+        throw new AssertionError("404 must be reported");
+      } catch (Lyrics.HttpFailure e) { check(e.status == 404, "not found stays not found"); }
+    check(hits[0] == 3, "not found is asked once");
+    try {
+      long[] waits = new long[3];
+      for (int k = 0; k < 3; k++) {
+        LyricJob.prefs(c).edit().putLong("cooldown:busy.invalid", k == 0 ? 0 : System.currentTimeMillis() - 1).apply();
+        try {
+          LyricJob.fetch(c, "https://busy.invalid/" + k, u -> {
+            throw new Lyrics.HttpFailure(429, "busy.invalid", System.currentTimeMillis() + 60000);
+          });
+        } catch (Lyrics.HttpFailure e) { waits[k] = e.until - System.currentTimeMillis(); }
+      }
+      check(waits[0] < 61000 && waits[1] > 230000 && waits[2] > 950000, "pauses grow when the service keeps refusing");
+    } finally {
+      LyricJob.prefs(c).edit().remove("cooldown:busy.invalid").remove("cooldown:busy.invalid:code")
+          .remove("cooldown:busy.invalid:strikes").apply();
+    }
+  }
+
   static final String JP = "[00:01.00]これはテスト用に作成したサンプルです。\n[00:05.00]二番目のテスト用サンプルです。";
   static final String KO = "[00:01.00]첫 번째 단위 검사를 위한 가상의 문장입니다\n[00:05.00]두 번째 단위 검사를 위한 문장입니다.";
 
@@ -210,6 +326,7 @@ public final class LyricManagerRegression extends Instrumentation {
             });
     check(ranked.equals(KO) && test.match.source.equals("Bugs"), "second provider upgrades plain");
     Context c = getTargetContext();
+    fewerRequests(c);
     Library lib = LibraryStore.get(c).editing();
     java.io.File sidecar = java.io.File.createTempFile("lyrics", ".lrc", c.getCacheDir());
     java.nio.file.Files.write(sidecar.toPath(), JP.getBytes(StandardCharsets.UTF_8));
@@ -271,6 +388,9 @@ public final class LyricManagerRegression extends Instrumentation {
       check(android.database.DatabaseUtils.longForQuery(db,
           "SELECT count(*) FROM work WHERE status IN ('saved','review','failed')", null) == 3,
           "journal history intact");
+      schema.onUpgrade(db, 3, 4);
+      check(android.database.DatabaseUtils.longForQuery(db, "SELECT count(*) FROM work WHERE at=0", null) >= 3,
+          "older history gains a finish time without losing rows");
       LyricJob.prune(c, db);
       check(LyricJob.pending(db) == 0, "unavailable songs pruned even before their retry time");
       db.execSQL("DELETE FROM work");
@@ -306,7 +426,7 @@ public final class LyricManagerRegression extends Instrumentation {
       } catch (Lyrics.HttpFailure expected) {
         check(expected.until == until, "persisted cooldown blocks next request");
       } finally {
-        LyricJob.prefs(c).edit().remove("cooldown:test.invalid").remove("cooldown:test.invalid:code").apply();
+        LyricJob.prefs(c).edit().remove("cooldown:test.invalid").remove("cooldown:test.invalid:code").remove("cooldown:test.invalid:strikes").apply();
       }
       long at = LyricJob.nextRun(db);
       check(at >= until && at > System.currentTimeMillis() + 840000, "retry respects cooldown and minimum wait");
@@ -319,8 +439,17 @@ public final class LyricManagerRegression extends Instrumentation {
       check(LyricJob.process(c, db, new java.util.concurrent.atomic.AtomicBoolean(false))
           && !LyricJob.running && LyricJob.pending(db) == 1 && fresh.lyrics.isEmpty(),
           "early scheduler wake must not check the song or show a banner");
-      check(!LyricJob.defer(db, LyricJob.waiting(db, at).get(0), limited) && LyricJob.pending(db) == 0,
-          "repeated cooldown leaves song for explicit retry");
+      long previous = 0;
+      for (int k = 1; k < LyricJob.PATIENCE; k++) {
+        check(LyricJob.defer(db, LyricJob.waiting(db).get(0), limited), "a limit is not a failed match " + k);
+        long wait = LyricJob.nextRun(db) - System.currentTimeMillis();
+        check(wait >= previous - 1000, "each pause is at least as long");
+        previous = wait;
+      }
+      check(!LyricJob.defer(db, LyricJob.waiting(db).get(0), limited) && LyricJob.pending(db) == 0,
+          "endless cooldown leaves song for explicit retry");
+      settledAnswers(c, db, sql, before);
+      resting(c, db, sql, before);
       db.execSQL(sql, new Object[] {before.id, "batch", LyricJob.FILL, LyricData.signature(before)});
       LyricJob.process(c, db, stop);
       check(LyricJob.pending(db) == 1 && fresh.lyrics.isEmpty(), "interrupted queue preserved");

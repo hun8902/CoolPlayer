@@ -300,8 +300,9 @@ public final class PlayerRegression extends Instrumentation {
               jobs.edit().putBoolean("showProgress", original).apply();
             }
             a.player.clearMediaItems();
-            a.toggle();
           });
+      await(() -> PlayQueue.player().getMediaItemCount() == 0, "queue emptied");
+      runOnMainSync(a::toggle);
       await(
           () -> a.player.isPlaying() && a.player.getMediaItemCount() == a.library.tracks.size(),
           "empty queue restart");

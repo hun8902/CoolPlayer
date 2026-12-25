@@ -60,7 +60,7 @@ final class LibraryArchive {
         || k.equals("language")
         || k.equals("theme")
         || k.equals("carBluetoothAddress")) return "string";
-    if (Arrays.asList("sort", "eqPreset", "targetLufs", "lyricFontSize").contains(k)) return "int";
+    if (Arrays.asList("sort", "albumSort", SessionKeys.PREF, "eqPreset", "targetLufs", "lyricFontSize").contains(k)) return "int";
     if (Arrays.asList(
             "normalize",
             "limitGain",
@@ -71,6 +71,9 @@ final class LibraryArchive {
             "chargeOnly",
             "rememberLong",
             "pauseDisconnect",
+            "sortDown",
+            "albumSortDown",
+            "keepPlaying", EndlessQueue.PREF, LyricTranslate.MEANING, LyricTranslate.SOUND,
             "resumeConnect")
         .contains(k)) return "bool";
     return "";
@@ -125,7 +128,7 @@ final class LibraryArchive {
         throw new IOException("문서 선택기로 추가한 파일만 복원할 수 있습니다.");
       return Uri.fromFile(new File(new File(c.getFilesDir(), "experience"), name)).toString();
     }
-    content(raw);
+    if (!RemoteTracks.valid(raw)) content(raw);
     return raw;
   }
 
@@ -174,7 +177,7 @@ final class LibraryArchive {
         File f = new File(t.art);
         if (!f.getCanonicalPath().startsWith(c.getFilesDir().getCanonicalPath() + "/")
             || !f.getName().matches(".*\\.(jpg|png)"))
-          throw new IOException("표지를 확인하세요 · " + t.title);
+          throw new IOException(String.format(AppLanguage.text(c, "표지를 확인하세요 · %s"), t.title));
         entry.put("art", art.computeIfAbsent(t.art, k -> "art/" + art.size()));
       }
       tracks.put(entry);

@@ -41,8 +41,74 @@ final class AudioExport {
 
   static final ThreadLocal<Integer> exportAudio = new ThreadLocal<>();
 
+  static final int DEFAULT_KBPS = 256;
+
+  static int[] rates(Mode mode) {
+    return mode == Mode.MP3 ? new int[] {128, 192, 256, 320}
+        : mode == Mode.AAC ? new int[] {128, 192, 256} : new int[0];
+  }
+
+  /** Letters no file system accepts are replaced, and long names are cut between characters. */
+  static String safeName(String name) {
+    String s = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFC)
+        .replaceAll("[\\p{Cntrl}\u200e\u200f\u202a-\u202e\ufeff]", "")
+        .replaceAll("[\\\\/:*?\"<>|]", "_").replaceAll("\\s+", " ").trim();
+    int end = 0, bytes = 0;
+    while (end < s.length()) {
+      int c = s.codePointAt(end);
+      bytes += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+      if (bytes > 180) break;
+      end += Character.charCount(c);
+    }
+    s = s.substring(0, end).replaceAll("^[. ]+|[. ]+$", "");
+    if (s.matches("(?i)(con|prn|aux|nul|com[0-9]|lpt[0-9])(\\..*)?")) s = "_" + s;
+    return s.isEmpty() ? "음악" : s;
+  }
+
+  /** "03 가수 - 제목", leaving out whatever is not known. */
+  static String fileName(int number, int count, String artist, String title) {
+    String who = artist.trim().isEmpty() || artist.equals("알 수 없는 아티스트") ? "" : artist.trim() + " - ";
+    String at = number < 1 ? ""
+        : String.format(java.util.Locale.ROOT, "%0" + Math.max(2, String.valueOf(count).length()) + "d ", number);
+    return safeName(at + who + title.trim());
+  }
+
+  static String fileName(Library.Track t) {
+    int[] n = TagFile.pair(t.number);
+    return fileName(n == null ? 0 : n[0], 0, t.artist, t.title);
+  }
+
+  static String mime(String ext) {
+    String known = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
+    if (known != null) return known;
+    return ext.equals("mp4") ? "video/mp4"
+        : ext.equals("mp3") ? "audio/mpeg" : ext.equals("m4a") ? "audio/mp4" : "audio/" + ext;
+  }
+
+  /** Puts the details into a finished file. An untagged file is better than none, so this never fails. */
+  static File tagged(Context c, File made, Library.Track t, long from, long to) {
+    File next = null;
+    try {
+      TagFile.Tags tags = TagEditor.tags(c, t);
+      if (from > 0 || to < t.duration)
+        tags.lyrics = TagFile.timed(tags.lyrics) ? TagFile.shift(tags.lyrics, 0, from, to) : null;
+      if (tags.empty()) return made;
+      String name = made.getName();
+      next = File.createTempFile("audio-", name.substring(name.lastIndexOf('.')), made.getParentFile());
+      TagFile.write(made, next, tags);
+      TagFile.verify(made, next, tags);
+      made.delete();
+      return next;
+    } catch (Exception | OutOfMemoryError e) {
+      if (next != null) next.delete();
+      android.util.Log.w("CoolPlayer", "Exported without tags", e);
+      return made;
+    }
+  }
+
   static MediaFormat select(Context context, Uri uri, MediaExtractor extractor) throws Exception {
-    extractor.setDataSource(context, uri, null);
+    if (RemoteTracks.remote(uri.toString())) extractor.setDataSource(new RemoteSource.Pieces(context, uri));
+    else extractor.setDataSource(context, uri, null);
     int selected = exportAudio.get() == null ? 0 : exportAudio.get();
     for (int i = 0; i < extractor.getTrackCount(); i++) {
       MediaFormat f = extractor.getTrackFormat(i);
@@ -52,7 +118,7 @@ final class AudioExport {
         return f;
       }
     }
-    throw new IOException("지원하는 오디오 트랙이 없습니다.");
+    throw new IOException("재생할 수 있는 소리가 없는 파일입니다.");
   }
 
   static String copyExtension(String type) throws IOException {
@@ -61,7 +127,7 @@ final class AudioExport {
     if (MediaFormat.MIMETYPE_AUDIO_VORBIS.equals(type)) return "webm";
     if (MediaFormat.MIMETYPE_AUDIO_OPUS.equals(type) && android.os.Build.VERSION.SDK_INT >= 29)
       return "ogg";
-    throw new IOException("이 코덱의 원본 추출은 지원하지 않습니다. M4A 또는 MP3를 선택하세요.");
+    throw new IOException("이 파일은 원본 그대로 저장할 수 없습니다. MP3나 AAC를 선택해 주세요.");
   }
 
   static String extension(Context c, Uri uri, Mode mode) throws Exception {
@@ -86,18 +152,33 @@ final class AudioExport {
       AtomicBoolean cancel,
       Progress progress)
       throws Exception {
-    if (fromMs < 0 || toMs <= fromMs) throw new IOException("추출 구간을 확인하세요.");
+    export(c, uri, fromMs, toMs, mode, 0, file, cancel, progress);
+  }
+
+  /** @param kbps for stereo MP3 and AAC, 0 for the default. */
+  static void export(
+      Context c,
+      Uri uri,
+      long fromMs,
+      long toMs,
+      Mode mode,
+      int kbps,
+      File file,
+      AtomicBoolean cancel,
+      Progress progress)
+      throws Exception {
+    if (fromMs < 0 || toMs <= fromMs) throw new IOException("저장할 구간을 확인해 주세요.");
     check(cancel);
     if (mode == Mode.ORIGINAL) copy(c, uri, fromMs * 1000, toMs * 1000, file, cancel, progress);
     else
       try (Sink sink =
           mode == Mode.WAV || mode == Mode.FLAC
               ? new LosslessWriter(file, mode == Mode.FLAC, cancel)
-              : mode == Mode.MP3 ? new Mp3Writer(file) : new AacWriter(file, cancel)) {
+              : mode == Mode.MP3 ? new Mp3Writer(file, kbps) : new AacWriter(file, cancel, kbps)) {
         decode(c, uri, fromMs, toMs, sink, cancel, progress);
       }
     check(cancel);
-    if (file.length() == 0) throw new IOException("오디오 출력이 비어 있습니다.");
+    if (file.length() == 0) throw new IOException("저장할 소리가 없습니다.");
   }
 
   static void copy(
@@ -131,7 +212,7 @@ final class AudioExport {
           if (time >= start && time > last) {
             if (x.getSampleTrackIndex() >= 0
                 && (x.getSampleFlags() & MediaExtractor.SAMPLE_FLAG_ENCRYPTED) != 0)
-              throw new IOException("보호된 오디오입니다.");
+              throw new IOException("복사 방지가 걸린 파일이라 저장할 수 없습니다.");
             buffer.clear();
             int size = x.readSampleData(buffer, 0);
             if (size < 0) break;
@@ -144,7 +225,7 @@ final class AudioExport {
           }
           if (!x.advance()) break;
         }
-        if (base < 0) throw new IOException("구간에 오디오가 없습니다.");
+        if (base < 0) throw new IOException("선택한 구간에 소리가 없습니다.");
         if (mux != null) mux.stop();
       }
     } finally {
@@ -182,7 +263,7 @@ final class AudioExport {
             long time = x.getSampleTime();
             if (x.getSampleTrackIndex() >= 0
                 && (x.getSampleFlags() & MediaExtractor.SAMPLE_FLAG_ENCRYPTED) != 0)
-              throw new IOException("보호된 오디오입니다.");
+              throw new IOException("복사 방지가 걸린 파일이라 저장할 수 없습니다.");
             int size =
                 x.getSampleTrackIndex() < 0 || time >= end
                     ? -1
@@ -200,7 +281,7 @@ final class AudioExport {
         }
         int n = codec.dequeueOutputBuffer(info, 5000);
         if (n < 0) {
-          if (++stalls > 1500) throw new IOException("디코더 응답 시간 초과");
+          if (++stalls > 1500) throw new IOException("기기가 이 파일을 읽지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
           continue;
         }
         stalls = 0;
@@ -220,17 +301,13 @@ final class AudioExport {
                   || rate > 384000
                   || (encoding != AudioFormat.ENCODING_PCM_16BIT
                       && encoding != AudioFormat.ENCODING_PCM_FLOAT))
-                throw new IOException("지원하지 않는 PCM 규격입니다.");
-              if (android.os.Build.VERSION.SDK_INT >= 34
-                  && sink instanceof UsbOutput
-                  && (channels > 2 || encoding != AudioFormat.ENCODING_PCM_16BIT))
-                throw new IOException("PCM16 필요");
+                throw new IOException("이 파일의 소리 형식은 변환할 수 없습니다.");
               sink.open(rate, Math.min(channels, 2));
               opened = true;
             }
             if (rate != output.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                 || channels != output.getInteger(MediaFormat.KEY_CHANNEL_COUNT))
-              throw new IOException("중간에 오디오 규격이 변경된 파일입니다.");
+              throw new IOException("중간에 소리 형식이 바뀌는 파일이라 변환할 수 없습니다.");
             int stride = channels * (encoding == AudioFormat.ENCODING_PCM_FLOAT ? 4 : 2);
             long time = info.presentationTimeUs;
             int first =
@@ -284,7 +361,7 @@ final class AudioExport {
         }
         if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break;
       }
-      if (!got) throw new IOException("구간에 오디오가 없습니다.");
+      if (!got) throw new IOException("선택한 구간에 소리가 없습니다.");
       sink.finish();
     } finally {
       x.release();
@@ -301,13 +378,15 @@ final class AudioExport {
     final AtomicBoolean cancel;
     MediaCodec codec;
     MediaMuxer mux;
+    final int kbps;
     int rate, channels, track = -1;
     long frames;
     final MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
 
-    AacWriter(File f, AtomicBoolean stop) {
+    AacWriter(File f, AtomicBoolean stop, int kbps) {
       file = f;
       cancel = stop;
+      this.kbps = kbps > 0 ? kbps : DEFAULT_KBPS;
     }
 
     public void open(int r, int ch) throws Exception {
@@ -315,7 +394,7 @@ final class AudioExport {
       channels = ch;
       MediaFormat f = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, r, ch);
       f.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC);
-      f.setInteger(MediaFormat.KEY_BIT_RATE, Math.min(ch * 128000, r * ch * 4));
+      f.setInteger(MediaFormat.KEY_BIT_RATE, Math.min(ch * kbps * 500, r * ch * 4));
       codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC);
       codec.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
       codec.start();
@@ -335,7 +414,7 @@ final class AudioExport {
             b.clear();
             size = Math.min(b.remaining(), pcm.remaining());
             size -= size % (2 * channels);
-            if (size <= 0) throw new IOException("인코더 입력 오류");
+            if (size <= 0) throw new IOException("파일을 변환하지 못했습니다. 다른 형식을 선택해 주세요.");
             int limit = pcm.limit();
             pcm.limit(pcm.position() + size);
             b.put(pcm);
@@ -348,7 +427,7 @@ final class AudioExport {
               frames * 1000000L / rate,
               pcm == null ? MediaCodec.BUFFER_FLAG_END_OF_STREAM : 0);
           frames += size / (2 * channels);
-        } else if (++stalls > 1500) throw new IOException("인코더 응답 시간 초과");
+        } else if (++stalls > 1500) throw new IOException("파일 변환이 멈췄습니다. 잠시 뒤 다시 시도해 주세요.");
         drain(pcm == null && i >= 0);
         if (pcm == null && i >= 0) return;
       } while (pcm == null || pcm.hasRemaining());
@@ -369,7 +448,7 @@ final class AudioExport {
           codec.releaseOutputBuffer(n, false);
           if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) return;
         } else if (!eos) return;
-        else if (++stalls > 800) throw new IOException("인코더 종료 시간 초과");
+        else if (++stalls > 800) throw new IOException("파일 변환이 멈췄습니다. 잠시 뒤 다시 시도해 주세요.");
       }
     }
 

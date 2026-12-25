@@ -16,6 +16,14 @@ final class SheetDialog extends Dialog {
   final Builder spec;
   boolean dismissing;
   static final Set<SheetDialog> open = Collections.newSetFromMap(new WeakHashMap<SheetDialog, Boolean>());
+  private long shown;
+
+  static SheetDialog top(MainActivity activity) {
+    SheetDialog top = null;
+    for (SheetDialog d : open) if (d.a == activity && d.isShowing() && (top == null || d.shown > top.shown)) top = d;
+    return top;
+  }
+
   static void resizeOpen(MainActivity activity) {
     for (SheetDialog dialog : new ArrayList<>(open)) if (dialog.a == activity && dialog.isShowing()) {
       Window w = dialog.getWindow();
@@ -271,7 +279,9 @@ final class SheetDialog extends Dialog {
             return false;
           });
     }
-    if (v instanceof EditText) {
+    if ("search-field".equals(v.getTag())) {
+      // It already sits in a box with its own icon.
+    } else if (v instanceof EditText) {
       EditText e = (EditText) v;
       e.setTextColor(a.ink);
       e.setHintTextColor(a.muted);
@@ -291,6 +301,7 @@ final class SheetDialog extends Dialog {
   public void show() {
     dismissing = false;
     super.show();
+    shown = System.nanoTime();
     open.add(this);
     Window w = getWindow();
     if (w != null) {
@@ -319,12 +330,23 @@ final class SheetDialog extends Dialog {
   }
 
   @Override
+  public void cancel() {
+    if (spec.guard == null) {
+      super.cancel();
+      return;
+    }
+    getWindow().getDecorView().animate().translationY(0).setDuration(220).start();
+    spec.guard.run();
+  }
+
+  @Override
   public void dismiss() {
     Window window = getWindow();
     if (window != null) window.getDecorView().animate().cancel();
     dismissing = false;
     open.remove(this);
     super.dismiss();
+    a.undo.closed(this);
   }
 
   static class Action {
@@ -407,6 +429,13 @@ final class SheetDialog extends Dialog {
     final ArrayList<Action> actions = new ArrayList<>();
 
     java.util.function.BooleanSupplier valid = () -> true;
+    Runnable guard;
+
+    /** Asks first when the sheet is swiped, tapped or closed away. */
+    Builder guard(Runnable ask) {
+      guard = ask;
+      return this;
+    }
 
     Builder validate(java.util.function.BooleanSupplier check) {
       valid = check;

@@ -160,10 +160,7 @@ final class Listening {
     date.setTimeInMillis(now);
     int today = date.get(Calendar.YEAR) * 1000 + date.get(Calendar.DAY_OF_YEAR),
         slot = date.get(Calendar.HOUR_OF_DAY) / 3;
-    Map<String, String> aliases = new HashMap<>();
-    for (Library.Track t : songs)
-      for (String old : t.merged.split(",")) if (!old.isEmpty()) aliases.put(old, t.id);
-    for (Library.Track t : songs) aliases.remove(t.id);
+    Map<String, String> aliases = aliases(songs);
     try (Cursor row =
         database(c)
             .rawQuery(
@@ -194,6 +191,26 @@ final class Listening {
     return report;
   }
 
+  /** Songs that were merged count for the one that is left. */
+  private static Map<String, String> aliases(List<Library.Track> songs) {
+    Map<String, String> aliases = new HashMap<>();
+    for (Library.Track t : songs)
+      for (String old : t.merged.split(",")) if (!old.isEmpty()) aliases.put(old, t.id);
+    for (Library.Track t : songs) aliases.remove(t.id);
+    return aliases;
+  }
+
+  static List<Stats.Entry> entries(Context c, List<Library.Track> songs) {
+    Map<String, String> aliases = aliases(songs);
+    List<Stats.Entry> out = new ArrayList<>();
+    try (Cursor row = database(c).rawQuery("SELECT song,day,slot,plays,complete,skips,ms FROM daily", null)) {
+      while (row.moveToNext())
+        out.add(new Stats.Entry(aliases.getOrDefault(row.getString(0), row.getString(0)), row.getInt(1),
+            row.getInt(2), row.getInt(3), row.getInt(4), row.getInt(5), row.getLong(6)));
+    }
+    return out;
+  }
+
   void reset(Player p) {
     heard = unsaved = 0;
     counted = finished = false;
@@ -202,6 +219,7 @@ final class Listening {
 
   static void clear(Context c) {
     database(c).delete("daily", null, null);
+    Discovery.forget();
   }
 
   final Context c;

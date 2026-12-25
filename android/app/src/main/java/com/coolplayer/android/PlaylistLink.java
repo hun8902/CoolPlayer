@@ -28,36 +28,33 @@ public final class PlaylistLink extends JobService {
     c.getSystemService(JobScheduler.class).cancel(ID);
   }
 
-  static void settings(Studio s) {
+  /** The part of the Mac sheet that is about keeping one list the same on both sides. */
+  static void rows(Studio s, Panel panel, String pair) {
     SharedPreferences p = prefs(s.a);
+    panel.section("재생목록 자동 맞추기");
     if (!p.contains("pair")) {
-      new Bridge(s).pair();
+      Bridge.row(panel, "playlist", "맞출 재생목록 고르기", "Mac에서 만든 목록은 새 재생목록으로 받습니다", () -> enable(s, pair));
       return;
     }
-    s.menu(
-        p.getString("source", "") + " · " + p.getString("status", "대기 중"),
-        Studio.parts("지금 동기화|연결 해제 · 받은 목록은 유지|다른 Mac 기능 열기"),
-        i -> {
-          if (i == 0)
-            run(
-                s.a,
-                () -> {
-                  s.a.toast(p.getString("status", "동기화 중"));
-                  s.a.render();
-                });
-          if (i == 1) stop(s.a);
-          if (i == 2) new Bridge(s).pair();
-        });
+    panel.note(p.getString("source", "") + " · " + s.a.tr(p.getString("status", "곧 시작합니다")));
+    Bridge.row(panel, "history", "지금 맞추기", "앱을 쓰는 동안에는 20초마다 저절로 맞춥니다", () -> run(s.a, () -> {
+      s.a.toast(p.getString("status", "맞추는 중입니다"));
+      s.a.render();
+    }));
+    Bridge.row(panel, "playlist", "다른 재생목록으로 바꾸기", p.getString("source", ""), () -> enable(s, pair));
+    Bridge.row(panel, "close", "자동 맞추기 끄기", "받은 목록은 그대로 둡니다", () -> {
+      stop(s.a);
+      s.a.toast("자동 맞추기를 껐습니다");
+    });
   }
 
   static void enable(Studio s, String pair) {
     s.pickList(
         name ->
             s.confirm(
-                "목록 자동 동기화",
-                name
-                    + " · Wi-Fi에서 앱 사용 중 20초마다, 백그라운드에서는 시스템 일정에 따라 제목·가수·길이를 교환합니다. 각 기기의 원본을 유지하고"
-                    + " 상대 목록의 복사본을 갱신합니다.",
+                "재생목록 자동 맞추기",
+                "‘" + name + "’ · " + s.a.tr("Wi-Fi에서 제목, 가수, 길이를 Mac과 주고받습니다. 양쪽의 원래 목록은 바꾸지 않고, 상대편 목록을 복사본으로 만들어 새로 고칩니다."),
+                "시작",
                 () -> {
                   Context c = s.a;
                   stop(c);
@@ -74,7 +71,7 @@ public final class PlaylistLink extends JobService {
                               .setPersisted(true)
                               .setPeriodic(900000)
                               .build());
-                  run(c, () -> s.a.toast(prefs(c).getString("status", "연결 확인 중")));
+                  run(c, () -> s.a.toast(prefs(c).getString("status", "Mac을 확인하는 중입니다")));
                 }));
   }
 
@@ -129,7 +126,7 @@ public final class PlaylistLink extends JobService {
     SharedPreferences p = prefs(c);
     String dest = p.getString("dest", ""), before = p.getString("before", "");
     if (ids.isEmpty() && items.length() > 0) {
-      p.edit().putString("status", "일치하는 곡 없음 · 기존 목록 유지").apply();
+      p.edit().putString("status", "같은 곡이 없어 목록을 그대로 두었습니다").apply();
       return;
     }
     if (dest.isEmpty()
@@ -148,11 +145,10 @@ public final class PlaylistLink extends JobService {
     p.edit()
         .putString(
             "status",
-            ids.size()
-                + "/"
-                + items.length()
-                + "곡 일치 · "
-                + android.text.format.DateFormat.format("HH:mm", System.currentTimeMillis()))
+            String.format(
+                AppLanguage.text(c, "%1$d/%2$d곡 일치 · %3$s"),
+                ids.size(), items.length(),
+                android.text.format.DateFormat.format("HH:mm", System.currentTimeMillis())))
         .apply();
   }
 
@@ -194,12 +190,12 @@ public final class PlaylistLink extends JobService {
                     try {
                       apply(c, lib, result);
                     } catch (Exception e) {
-                      p.edit().putString("status", "형식 오류").apply();
+                      p.edit().putString("status", "Mac이 보낸 목록을 읽을 수 없습니다").apply();
                     }
                 });
           } catch (Exception e) {
             if (key.equals(p.getString("key", "")))
-              p.edit().putString("status", "Wi-Fi와 Mac 목록 연결 확인").apply();
+              p.edit().putString("status", "Mac을 찾지 못했습니다. 같은 Wi-Fi인지 확인하세요").apply();
           } finally {
             main.post(
                 () -> {

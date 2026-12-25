@@ -4,7 +4,7 @@
 
 **Mac과 Android에서 내 음악과 가사를 함께 듣는 플레이어입니다. Mac에서는 음원 정보 편집과 ALAC 변환도 지원합니다.**
 
-[홈페이지](https://hun8902.github.io/CoolPlayer/) · [Mac용 다운로드](https://github.com/hun8902/CoolPlayer/releases/download/v2.1.0/Cool-Player-Mac.zip) · [Android APK](https://github.com/hun8902/CoolPlayer/releases/download/android-v1.4.19-compat/Cool-Player-Android.apk) · [업데이트 내역](https://github.com/hun8902/CoolPlayer/releases) · [문제 제보](https://github.com/hun8902/CoolPlayer/issues)
+[홈페이지](https://hun8902.github.io/CoolPlayer/) · [Mac용 다운로드](https://github.com/hun8902/CoolPlayer/releases/download/v3.2.1/Cool-Player-Mac.zip) · [Android APK](https://github.com/hun8902/CoolPlayer/releases/download/android-v1.4.19-compat/Cool-Player-Android.apk) · [업데이트 내역](https://github.com/hun8902/CoolPlayer/releases) · [문제 제보](https://github.com/hun8902/CoolPlayer/issues)
 
 ## Android
 
@@ -25,11 +25,11 @@ Android 8.1 이상에서 FLAC/WAV/MP3/AAC/Ogg/Opus 재생, 앨범과 재생목�
 
 ## 설치
 
-1. [Mac 릴리스](https://github.com/hun8902/CoolPlayer/releases/tag/v2.1.0)에서 `Cool-Player-Mac.zip`을 다운로드합니다.
+1. [Mac 릴리스](https://github.com/hun8902/CoolPlayer/releases/tag/v3.2.1)에서 `Cool-Player-Mac.zip`을 다운로드합니다.
 2. 압축을 풀고 `Cool Player.app`을 응용 프로그램 폴더로 옮깁니다.
 3. 앱을 열고 음원 파일 또는 폴더를 추가합니다.
 
-현재 배포 파일은 ad-hoc 서명이며 Apple 공증은 적용되지 않았습니다. macOS의 실행 확인이 표시될 수 있습니다.
+현재 배포 파일은 ad-hoc 서명이며 Apple 공증은 적용되지 않았습니다. 처음 열 때 macOS가 막으면 `시스템 설정 → 개인정보 보호 및 보안`에서 `그래도 열기`를 누르세요.
 
 ## 사용법
 
@@ -110,7 +110,7 @@ xcodebuild -project CoolPlayer.xcodeproj -scheme CoolPlayer \
 | `Tests/` | 오디오 및 변환 스모크 도구 |
 | `scripts/package-release.sh` | 릴리스 앱과 ZIP 생성 |
 
-GitHub Pages는 `main` 브랜치의 `docs/` 폴더를 게시합니다. Mac 다운로드는 `v2.1.0`의 `Cool-Player-Mac.zip`, Android 다운로드는 해당 Android 릴리스의 APK로 연결됩니다.
+GitHub Pages는 `main` 브랜치의 `docs/` 폴더를 게시합니다. Mac 다운로드는 `v3.2.1`의 `Cool-Player-Mac.zip`, Android 다운로드는 해당 Android 릴리스의 APK로 연결됩니다.
 
 ## 홈페이지 음원
 

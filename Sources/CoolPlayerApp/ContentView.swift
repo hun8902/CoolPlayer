@@ -12,11 +12,16 @@ struct ContentView: View {
     @State private var playlistName = ""
     @State private var confirmRestore = false
     @State private var dropTarget = false
+    @AppStorage("artBackdrop") private var backdrop = true
+    @AppStorage("studioBlack") private var black = false
+    @Environment(\.colorScheme) private var scheme
+    /// The playing screen with the cover's colours behind it. They then run behind the whole window, sidebar and
+    /// playback bar included, so the window is one surface instead of a dark pane inside a light frame.
+    private var immersive: Bool { store.page == .nowPlaying && store.current != nil && backdrop }
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 sidebar.frame(width: 195)
-                Divider()
                 Group {
                     switch store.page {
                     case .nowPlaying: NowPlayingView()
@@ -45,7 +50,13 @@ struct ContentView: View {
             }
             LyricProgress(jobs:store.lyricJobs){store.lyricPanel=LyricPanelRequest()}
             PlaybackBar()
-        }.id(accent).background(Color.canvas).tint(Look.color(accent))
+        }.environment(\.immersive, immersive).environment(\.colorScheme, immersive ? .dark : scheme)
+        .id(accent).background {
+            ZStack {
+                store.page == .nowPlaying && black ? Color.black : Color.canvas
+                if immersive, let track = store.current { CoverField(url: track.artwork, moving: store.isPlaying).overlay(Color.black.opacity(black ? 0.4 : 0)) }
+            }.ignoresSafeArea()
+        }.background(WindowChrome(immersive: immersive)).tint(Look.color(accent))
         .disabled(!store.ready)
         .overlay {
             if store.loading { ProgressView("보관함 여는 중…") }
@@ -118,7 +129,8 @@ struct ContentView: View {
                 sideButton(.sound); sideButton(.convert); sideButton(.settings)
             }.padding(12)
             if store.importing { HStack { ProgressView().controlSize(.small); Text("음악을 추가하는 중…").font(.caption) }.padding(.horizontal, 20).padding(.bottom, 16) }
-        }.background(Color(nsColor: .windowBackgroundColor))
+        }.background((immersive ? Color.black.opacity(0.16) : Color(nsColor: .windowBackgroundColor)).ignoresSafeArea(edges: .top))
+        .overlay(alignment: .trailing) { Rectangle().fill(Color(nsColor: .separatorColor)).frame(width: 1).ignoresSafeArea(edges: .top) }
     }
     /// Opens a window or sheet, so it is never the selected page.
     private func sideLabel(_ title: String, _ icon: String) -> some View {
@@ -129,8 +141,8 @@ struct ContentView: View {
         Button { store.page = page; store.playlistID = nil; store.selection = []; store.search = "" } label: {
             HStack(spacing: 11) { Image(systemName: page.icon).frame(width: 18); Text(page.title); Spacer(); if page == .convert && store.converting { ProgressView().controlSize(.mini) } }
                 .font(.system(size: 13, weight: store.page == page && store.playlistID == nil ? .semibold : .regular)).padding(10)
-                .foregroundStyle(store.page == page && store.playlistID == nil ? Color.soriq : .primary)
-                .background(store.page == page && store.playlistID == nil ? Color.soriq.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: 7))
+                .foregroundStyle(store.page == page && store.playlistID == nil && !immersive ? Color.soriq : .primary)
+                .background(store.page == page && store.playlistID == nil ? (immersive ? Color.primary.opacity(0.14) : Color.soriq.opacity(0.10)) : .clear, in: RoundedRectangle(cornerRadius: 7))
         }.buttonStyle(.plain)
     }
 }
@@ -381,6 +393,8 @@ private struct PlaybackTimeline: View {
 struct PlaybackBar: View {
     @EnvironmentObject var store: MusicStore
     @EnvironmentObject var settings: AppSettings
+    @AppStorage("studioColor") private var accent = 0
+    @Environment(\.immersive) private var immersive
     var body: some View {
         HStack(spacing: 24) {
             Button { store.page = .nowPlaying; store.playlistID = nil } label: {
@@ -409,11 +423,13 @@ struct PlaybackBar: View {
                 }
             }.frame(width: 220)
 
-        }.padding(.horizontal, 24).padding(.vertical, 15).background(Color.surface)
+        }.padding(.horizontal, 24).padding(.vertical, 15).tint(immersive ? Color.white : Look.color(accent))
+        .background(immersive ? Color.black.opacity(0.2) : Color.surface)
     }
 }
 private struct PlayerTools: View {
     @EnvironmentObject var store: MusicStore
+    @Environment(\.immersive) private var immersive
     var body: some View {
         Menu {
             if let track = store.current {
@@ -431,7 +447,7 @@ private struct PlayerTools: View {
                 Button("ALAC으로 변환") { store.addConversion([track]) }
             }
         } label: {
-            Image(systemName: "ellipsis").foregroundStyle(store.pointA == nil ? Color.secondary : Color.soriq)
+            Image(systemName: "ellipsis").foregroundStyle(store.pointA == nil ? Color.secondary : immersive ? Color.primary : Color.soriq)
                 .frame(width: 22, height: 26)
         }
         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
@@ -442,7 +458,36 @@ private struct PlayerTools: View {
 struct ControlButton: View {
     let title: String; let icon: String; var active = false; let action: () -> Void
     init(_ title: String, icon: String, active: Bool = false, action: @escaping () -> Void) { self.title = title; self.icon = icon; self.active = active; self.action = action }
-    var body: some View { Button(action: action) { Image(systemName: icon).font(.system(size: 14)).foregroundStyle(active ? Color.soriq : .secondary).frame(width: 22, height: 26) }.buttonStyle(.plain).help(title).accessibilityLabel(title) }
+    @Environment(\.immersive) private var immersive
+    // Over a cover's colours the picked accent may not show, so a key that is on is white on a soft plate there.
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: 14)).foregroundStyle(active ? (immersive ? Color.primary : Color.soriq) : .secondary).frame(width: 22, height: 26)
+                .background(active && immersive ? Color.primary.opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: 6).inset(by: -3))
+        }.buttonStyle(.plain).help(title).accessibilityLabel(title)
+    }
+}
+private struct ImmersiveKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    /// The cover's colours are behind the whole window.
+    var immersive: Bool { get { self[ImmersiveKey.self] } set { self[ImmersiveKey.self] = newValue } }
+}
+/// Lets the window's content run under its title bar, and clears the bar while the cover colours the window.
+private struct WindowChrome: NSViewRepresentable {
+    let immersive: Bool
+    final class Probe: NSView {
+        var immersive = false { didSet { apply() } }
+        override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); apply() }
+        func apply() {
+            // Only the app's own main window: it can be resized, a sheet or a picture of a view cannot.
+            guard let window, window.styleMask.contains(.resizable) else { return }
+            if !window.styleMask.contains(.fullSizeContentView) { window.styleMask.insert(.fullSizeContentView) }
+            window.titlebarAppearsTransparent = immersive
+            window.titleVisibility = immersive ? .hidden : .visible
+        }
+    }
+    func makeNSView(context: Context) -> Probe { let probe = Probe(); probe.immersive = immersive; return probe }
+    func updateNSView(_ probe: Probe, context: Context) { if probe.immersive != immersive { probe.immersive = immersive } }
 }
 struct NowPlayingView: View {
     @AppStorage("artBackdrop") var backdrop=true
@@ -459,9 +504,8 @@ struct NowPlayingView: View {
     private let seat = UnitPoint(x: 0.5, y: 0.4)
     var body: some View {
         ZStack {
-            (black ? Color.black : Color.canvas)
+            // The window draws the base colour and the cover's colours, behind the sidebar and the bar as well.
             if let track = store.current {
-                if backdrop { CoverField(url: track.artwork, moving: store.isPlaying).overlay(Color.black.opacity(black ? 0.4 : 0)).allowsHitTesting(false) }
                 VStack(spacing: 0) {
                     HStack {
                         Text(showQueue ? "재생 대기열" : "지금 재생").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary); Spacer()

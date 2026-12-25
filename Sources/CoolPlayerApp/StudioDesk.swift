@@ -314,7 +314,8 @@ struct AppearanceSettings: View {
         black ? Color.black : Color.canvas
         if backdrop { CoverField(url: s.current?.artwork, moving: false).overlay(Color.black.opacity(black ? 0.4 : 0)) }
       }.clipShape(RoundedRectangle(cornerRadius: 12))
-    }.accessibilityElement(children: .ignore).accessibilityLabel("화면 예시")
+    }.environment(\.colorScheme, backdrop ? .dark : scheme)   // as on the playing screen: light words over a cover
+    .accessibilityElement(children: .ignore).accessibilityLabel("화면 예시")
   }
   var body: some View {
     Section("화면") {

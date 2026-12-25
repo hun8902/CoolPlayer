@@ -1,6 +1,9 @@
 import Foundation
 import Network
 
+/// The name this app gives to the services it asks, with the version it was built as.
+let clientName = "CoolPlayer/\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "3")"
+
 /// Where lyrics come from is no concern of the listener. The privacy notes name the services.
 enum LyricOrigin {
   static let bugs = "벅스", failure = "가사 서비스 연결 실패"
@@ -58,8 +61,7 @@ final class LyricNetwork: @unchecked Sendable {
     if wifiOnly && !shared.wifi { throw ToolFailure(message: "Wi-Fi 연결 대기") }
     var request = original
     if wifiOnly { request.allowsCellularAccess = false }
-    request.setValue(
-      "CoolPlayer/3.2.0 (https://hun8902.github.io/CoolPlayer/)", forHTTPHeaderField: "User-Agent")
+    request.setValue("\(clientName) (https://hun8902.github.io/CoolPlayer/)", forHTTPHeaderField: "User-Agent")
     let (data, response) = try await URLSession.shared.data(for: request)
     guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
     // The store answers "forbidden" when it is asked too often.

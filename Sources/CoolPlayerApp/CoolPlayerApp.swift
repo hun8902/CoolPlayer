@@ -923,7 +923,7 @@ enum LyricsService {
             do {
                 var url = URLComponents(string: "https://lrclib.net/api/search")!; url.queryItems = query
                 var req = URLRequest(url: url.url!); req.timeoutInterval = 15
-                req.setValue("CoolPlayer/3.2.0", forHTTPHeaderField: "User-Agent")
+                req.setValue(clientName, forHTTPHeaderField: "User-Agent")
                 let data = try await request(req)
                 results += try JSONDecoder().decode([LyricsResult].self, from: data); succeeded = true
             } catch { }

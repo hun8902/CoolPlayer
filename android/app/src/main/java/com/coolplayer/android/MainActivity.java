@@ -1025,7 +1025,7 @@ public class MainActivity extends Activity {
       int step = Integer.signum(TABS.indexOf(tab) - TABS.indexOf(wasTab));
       if (getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL) step = -step;
       if (step == 0 && tab.equals("설정")) frame.scene.dissolve(leaving.scene);
-      else frame.scene.follow(leaving.scene, step);
+      else frame.scene.follow(leaving.scene, step, tabs.rail);
       if (previous != null) screenHost.removeView(previous);
       if (!keys.equals(headerKeys) && android.animation.ValueAnimator.areAnimatorsEnabled()) {
         actions.setAlpha(0);

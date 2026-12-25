@@ -43,7 +43,8 @@ public final class GlassTabsRegression extends Instrumentation {
     runOnMainSync(() -> {
       check(a.tab.equals(tab), "selected " + a.tab + " instead of " + tab);
       check(a.frame.scene.getChildCount() == 1 && a.frame.scene.page == a.body, "one page left: " + tab);
-      check(a.body.getTranslationX() == 0 && a.body.getAlpha() == 1, "page at rest: " + tab);
+      check(a.body.getTranslationX() == 0 && a.body.getTranslationY() == 0 && a.body.getAlpha() == 1,
+          "page at rest: " + tab);
       check(a.tabs.getChildAt(MainActivity.TABS.indexOf(tab)).isSelected(), "tab marked: " + tab);
     });
   }
@@ -90,6 +91,41 @@ public final class GlassTabsRegression extends Instrumentation {
         settled(tab);
       }
       check(bar == a.tabs, "bar survives tab changes");
+
+      // From every tab to every other one, looked at while the pages move. This order takes each of the
+      // twenty steps once.
+      float rise = 28 * a.getResources().getDisplayMetrics().density;
+      runOnMainSync(() -> a.tabs.getChildAt(0).performClick());
+      settled("곡");
+      int from = 0;
+      for (int to : new int[] {1, 2, 3, 4, 0, 2, 4, 1, 3, 0, 3, 1, 4, 2, 0, 4, 3, 2, 1, 0}) {
+        String pair = MainActivity.TABS.get(from) + " → " + MainActivity.TABS.get(to);
+        runOnMainSync(() -> a.tabs.getChildAt(to).performClick());
+        boolean[] moving = {true};
+        int[] frames = {0};
+        for (long end = SystemClock.uptimeMillis() + 4000; moving[0] && SystemClock.uptimeMillis() < end;) {
+          runOnMainSync(() -> {
+            View in = a.frame.scene.page, out = a.frame.scene.leaving;
+            moving[0] = out != null;
+            if (out == null) return;
+            frames[0]++;
+            boolean rail = a.tabs.rail;
+            // Across the screen a page would pass under the rail and out through the margin beside it.
+            if (rail && (in.getTranslationX() != 0 || out.getTranslationX() != 0))
+              throw new AssertionError("beside the rail a page leaves its pane: " + pair);
+            if (!rail && (in.getTranslationY() != 0 || out.getTranslationY() != 0))
+              throw new AssertionError("under the bar a page moves up or down: " + pair);
+            float left = rail ? Math.abs(in.getTranslationY()) / rise : Math.abs(in.getTranslationX()) / in.getWidth();
+            // The spring's last stretch is slow: an edge of the old page still showing there hangs at the side.
+            if (left < (rail ? .6f : .25f) && out.getAlpha() != 0)
+              throw new AssertionError("the page going out is still showing near the end: " + pair + " " + left + " " + out.getAlpha());
+          });
+          SystemClock.sleep(6);
+        }
+        if (android.animation.ValueAnimator.areAnimatorsEnabled()) check(frames[0] > 3, "pages move: " + pair + " " + frames[0]);
+        settled(MainActivity.TABS.get(to));
+        from = to;
+      }
 
       // Faster than any page can finish.
       for (int index : new int[] {0, 4, 1, 3, 2, 0, 3})
@@ -141,7 +177,7 @@ public final class GlassTabsRegression extends Instrumentation {
         check(a.list.getLastVisiblePosition() == a.list.getCount() - 1
             && row[1] + last.getHeight() <= dock[1], "last song clears the floating player");
       });
-      report.putString(REPORT_KEY_STREAMRESULT, "PASS " + checks + " checks; tabs, drag, slide interruptions\n");
+      report.putString(REPORT_KEY_STREAMRESULT, "PASS " + checks + " checks; tabs, every pair of tabs, drag, slide interruptions\n");
       finish(Activity.RESULT_OK, report);
     } catch (Throwable error) {
       report.putString(REPORT_KEY_STREAMRESULT, "FAIL " + android.util.Log.getStackTraceString(error));

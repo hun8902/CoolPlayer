@@ -31,7 +31,8 @@ public final class EverydayRegression extends ScreenTest {
       check(seen("남음") != null, "remaining time");
       press("10분 더");
     });
-    check(prefs.getLong("sleepEnd", 0) - System.currentTimeMillis() > 39 * 60_000, "ten more");
+    // The service repeats each choice a moment later, in the order they were made.
+    await(() -> prefs.getLong("sleepEnd", 0) - System.currentTimeMillis() > 39 * 60_000, "ten more");
     runOnMainSync(() -> {
       press("3곡 더");
       check(prefs.getLong("sleepEnd", 0) == 0 && prefs.getString("studio.stop", "").equals("n3"), "songs replace minutes");

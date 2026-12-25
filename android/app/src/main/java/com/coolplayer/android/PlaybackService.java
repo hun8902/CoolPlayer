@@ -308,31 +308,77 @@ public class PlaybackService extends MediaLibraryService {
     return session;
   }
 
+  /** Whether Android counts this service as a foreground one at this moment. */
+  private boolean foreground() {
+    if (Build.VERSION.SDK_INT >= 29) return getForegroundServiceType() != 0;
+    for (android.app.ActivityManager.RunningServiceInfo running :
+        getSystemService(android.app.ActivityManager.class).getRunningServices(Integer.MAX_VALUE))
+      if (running.pid == android.os.Process.myPid() && getClass().getName().equals(running.service.getClassName()))
+        return running.foreground;
+    return false;
+  }
+
+  /** Shown for the moment between a start and the media notification that replaces it. */
+  private android.app.Notification placeholder() {
+    getSystemService(android.app.NotificationManager.class)
+        .createNotificationChannel(
+            new android.app.NotificationChannel(
+                "widget_playback", "Cool Player", android.app.NotificationManager.IMPORTANCE_LOW));
+    return new android.app.Notification.Builder(this, "widget_playback")
+        .setSmallIcon(R.drawable.brand_mono)
+        .setContentTitle("Cool Player")
+        .setContentText(AppLanguage.text(this, "재생"))
+        .setContentIntent(session == null ? null : session.getSessionActivity())
+        .setOnlyAlertOnce(true)
+        .build();
+  }
+
+  /**
+   * Android stops the app for not responding when a service started with startForegroundService
+   * never calls startForeground, and an intent does not say which kind of start brought it. Some
+   * starts ask for nothing this service acts on: one Media3 sent while the previous service was
+   * shutting down, a widget button older than the app's data, a headset button with nothing to
+   * play, another app. Each of them is answered here, under a number of its own so that the media
+   * notification is left alone.
+   */
+  private void answer() {
+    if (foreground()) return;
+    try {
+      startForeground(ANSWER, placeholder());
+      stopForeground(STOP_FOREGROUND_REMOVE);
+    } catch (RuntimeException refused) {
+      // Android refuses this from the background, and such a start was never a foreground one.
+    }
+  }
+
+  private static final int ANSWER = 1003;
+
+  /**
+   * Ends the service. Media3 keeps a player that has just paused in the foreground for a while,
+   * and each time it does it asks Android to start the service again. Asked while the service is
+   * on its way out, that start reaches a new service which shows no notification. Media3's own
+   * way out gives up the foreground for good before it pauses.
+   */
+  private void leave() {
+    stopForeground(STOP_FOREGROUND_REMOVE);
+    pauseAllPlayersAndStopSelf();
+  }
+
   @Override
   public int onStartCommand(Intent intent, int flags, int id) {
     // Widget PendingIntents deliver directly to the owner of the player. No transient
     // controller can disconnect before the command reaches the playback thread.
-    if (intent != null && intent.getAction() != null) {
-      String action = intent.getAction();
-      String prefix = getPackageName() + ".widget.";
-      if ((action.startsWith(prefix) || SLEEP.equals(action))
-          && !PlaybackCommands.internal(this, intent)) return START_NOT_STICKY;
-      if (action.startsWith(prefix)) {
-        android.app.NotificationManager manager =
-            getSystemService(android.app.NotificationManager.class);
-        manager.createNotificationChannel(
-            new android.app.NotificationChannel(
-                "widget_playback", "Cool Player", android.app.NotificationManager.IMPORTANCE_LOW));
-        startForeground(
-            DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID,
-            new android.app.Notification.Builder(this, "widget_playback")
-                .setSmallIcon(R.drawable.brand_mono)
-                .setContentTitle("Cool Player")
-                .setContentText(AppLanguage.text(this, "재생"))
-                .setContentIntent(session.getSessionActivity())
-                .setOnlyAlertOnce(true)
-                .build());
-      }
+    String action = intent == null ? null : intent.getAction();
+    String prefix = getPackageName() + ".widget.";
+    boolean command = action != null && (action.startsWith(prefix) || SLEEP.equals(action));
+    if (command && !PlaybackCommands.internal(this, intent)) {
+      answer();
+      return START_NOT_STICKY;
+    }
+    if (action != null) {
+      // The media notification already there says more than the placeholder would.
+      if (action.startsWith(prefix) && !foreground())
+        startForeground(DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID, placeholder());
       if (action.startsWith(prefix) && !action.equals(prefix + "play")) endRise();
       long settle = 1000;
       if (action.equals(prefix + "playlist")) {
@@ -375,10 +421,7 @@ public class PlaybackService extends MediaLibraryService {
         PlayerWidget.updateAll(this, player);
         handler.postDelayed(
             () -> {
-              if (!player.getPlayWhenReady() || player.getMediaItemCount() == 0) {
-                stopForeground(STOP_FOREGROUND_REMOVE);
-                stopSelf();
-              }
+              if (!player.getPlayWhenReady() || player.getMediaItemCount() == 0) leave();
             },
             settle);
       }
@@ -393,7 +436,9 @@ public class PlaybackService extends MediaLibraryService {
           .apply();
       syncTimer();
     }
-    return super.onStartCommand(intent, flags, id);
+    int result = super.onStartCommand(intent, flags, id);
+    if (intent != null && !command) answer();
+    return result;
   }
 
   void savePosition() {
@@ -504,13 +549,11 @@ public class PlaybackService extends MediaLibraryService {
     handler.removeCallbacks(sleep);
     restoreFade();
     getSharedPreferences("settings", 0).edit().remove("sleepEnd").apply();
+    leave();
     if (player != null) {
-      player.pause();
       saveQueue();
       PlayerWidget.updateAll(this, player);
     }
-    stopForeground(STOP_FOREGROUND_REMOVE);
-    stopSelf();
   }
 
   @Override

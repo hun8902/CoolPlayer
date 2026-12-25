@@ -34,7 +34,10 @@ public final class PlayerSheetRegression extends Instrumentation {
       if (done[0]) return;
       SystemClock.sleep(16);
     }
-    throw new AssertionError("timeout: " + what);
+    String[] state = {""};
+    runOnMainSync(() -> state[0] = " now=" + a.now + " moving=" + a.sheet.moving() + " transition=" + (a.screenTransition != null)
+        + " frame=" + (a.frame != null) + " leaving=" + (a.frame != null && a.frame.scene.leaving != null));
+    throw new AssertionError("timeout: " + what + state[0]);
   }
 
   private void library(String when) {
@@ -60,15 +63,22 @@ public final class PlayerSheetRegression extends Instrumentation {
     });
   }
 
+  private long clock, asked;
+
   private void touch(int action, float y) {
+    // A real touch carries the time the finger moved. Stamped when a busy main thread gets to it, a flick
+    // would read as a slow drag, so the times follow the pauses this test makes.
+    long called = SystemClock.uptimeMillis();
+    clock = action == MotionEvent.ACTION_DOWN ? called : clock + Math.max(1, called - asked);
+    long at = clock;
     runOnMainSync(() -> {
-      long now = SystemClock.uptimeMillis();
-      if (action == MotionEvent.ACTION_DOWN) down = now;
+      if (action == MotionEvent.ACTION_DOWN) down = at;
       // Beside the title, where no control listens.
-      MotionEvent event = MotionEvent.obtain(down, now, action, a.screenHost.getWidth() * .3f, y, 0);
+      MotionEvent event = MotionEvent.obtain(down, at, action, a.screenHost.getWidth() * .3f, y, 0);
       a.screenHost.dispatchTouchEvent(event);
       event.recycle();
     });
+    asked = SystemClock.uptimeMillis();
   }
 
   private void drag(float start, float end, int steps, int pause) {

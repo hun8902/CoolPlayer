@@ -7,7 +7,10 @@ import android.view.*;
 import android.widget.FrameLayout;
 import java.util.ArrayList;
 
-/** Holds the library page, slides pages sideways on a spring and lets glass redraw what lies behind it. */
+/**
+ * Holds the library page, moves pages on a spring and lets glass redraw what lies behind it. Under a tab bar
+ * pages slide sideways across the screen; beside a tab rail they trade places inside their own pane.
+ */
 final class GlassScene extends FrameLayout implements Choreographer.FrameCallback {
   private final ArrayList<View> glass = new ArrayList<>();
   private final Paint veil = new Paint();
@@ -17,6 +20,7 @@ final class GlassScene extends FrameLayout implements Choreographer.FrameCallbac
   private int veilHeight, veilBottom;
   private int direction;
   private float travel;
+  private boolean upright;
   private long lastFrame;
   View page, leaving;
 
@@ -92,13 +96,18 @@ final class GlassScene extends FrameLayout implements Choreographer.FrameCallbac
    * Continues from the scene being replaced. The old page moves over without being torn down, so its rows and
    * scroll position stay intact; a slide interrupted by a second tab or a refresh keeps its place and speed.
    */
-  void follow(GlassScene old, int direction) {
+  void follow(GlassScene old, int direction, boolean upright) {
     boolean sliding = old.leaving != null && old.direction != 0;
     View from = direction != 0 ? old.page : sliding ? old.leaving : null;
-    float offset = sliding ? old.slide.value : 0, speed = sliding ? old.slide.velocity : 0;
+    // A page caught half way keeps its place and speed only while it goes on moving the same way.
+    boolean carried = sliding && (direction == 0 || old.upright == upright);
+    float offset = carried ? old.slide.value : 0, speed = carried ? old.slide.velocity : 0;
     if (!adopt(old, from)) return;
     this.direction = direction != 0 ? direction : old.direction;
-    travel = direction != 0 ? from.getWidth() + getResources().getDisplayMetrics().density * 20 : old.travel;
+    this.upright = direction != 0 ? upright : old.upright;
+    float density = getResources().getDisplayMetrics().density;
+    // Beside a rail a page that crossed the screen would pass under the rail and out through the margin.
+    travel = direction == 0 ? old.travel : upright ? density * 28 : from.getWidth() + density * 20;
     slide.value = offset + direction * travel;
     slide.velocity = speed;
     move();
@@ -107,7 +116,7 @@ final class GlassScene extends FrameLayout implements Choreographer.FrameCallbac
 
   /** Same page with new content, such as a changed setting: dissolve in place. */
   void dissolve(GlassScene old) {
-    if (old.leaving != null && old.direction != 0) { follow(old, 0); return; }
+    if (old.leaving != null && old.direction != 0) { follow(old, 0, old.upright); return; }
     View from = old.page;
     if (!adopt(old, from)) return;
     page.setAlpha(0);
@@ -140,6 +149,7 @@ final class GlassScene extends FrameLayout implements Choreographer.FrameCallbac
       view.animate().cancel();
       view.setAlpha(1);
       view.setTranslationX(0);
+      view.setTranslationY(0);
     }
   }
 
@@ -152,8 +162,20 @@ final class GlassScene extends FrameLayout implements Choreographer.FrameCallbac
   }
 
   private void move() {
-    page.setTranslationX(slide.value);
-    leaving.setTranslationX(slide.value - direction * travel);
+    float done = Math.max(0, Math.min(1, 1 - Math.abs(slide.value) / travel));
+    if (upright) {
+      // The old page is gone before the new one is clear, so the two never read through each other.
+      page.setTranslationY(slide.value);
+      page.setAlpha(Math.max(0, Math.min(1, (done - .3f) / .5f)));
+      leaving.setTranslationY(slide.value - direction * travel);
+      leaving.setAlpha(Math.max(0, 1 - done / .3f));
+    } else {
+      page.setTranslationX(slide.value);
+      leaving.setTranslationX(slide.value - direction * travel);
+      // A spring spends as long on its last few points as on the rest of the way. The page going out fades
+      // before that stretch, or its last edge would hang at the side of the screen.
+      leaving.setAlpha(Math.max(0, Math.min(1, (.72f - done) / .5f)));
+    }
     refresh();
   }
 
@@ -170,7 +192,7 @@ final class GlassScene extends FrameLayout implements Choreographer.FrameCallbac
 
   @Override public boolean onInterceptTouchEvent(MotionEvent event) {
     // The page on its way out no longer answers to touches.
-    if (leaving != null && direction != 0 && event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+    if (leaving != null && direction != 0 && !upright && event.getActionMasked() == MotionEvent.ACTION_DOWN) {
       float x = event.getX() - page.getTranslationX();
       if (x < page.getLeft() || x >= page.getRight()) return true;
     }

@@ -20,4 +20,5 @@
     <instrumentation android:name="com.coolplayer.android.SoundRegression" android:targetPackage="com.coolplayer.android"/>
     <instrumentation android:name="com.coolplayer.android.NetworkRegression" android:targetPackage="com.coolplayer.android"/>
     <instrumentation android:name="com.coolplayer.android.VaultRegression" android:targetPackage="com.coolplayer.android"/>
+    <instrumentation android:name="com.coolplayer.android.ServiceRegression" android:targetPackage="com.coolplayer.android"/>
 </manifest>
